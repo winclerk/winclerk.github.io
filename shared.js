@@ -1149,3 +1149,36 @@ function seeAllHtml(totalMeetings, showingAll) {
   document.addEventListener('click', track, true);
   document.addEventListener('auxclick', track, true);
 })();
+
+/* ===== Town Hall kiosk panel =====
+   Runs only when the portal is shown inside the Records Portal panel of the Town Hall kiosk
+   (the kiosk iMac shows this site inside winchesterwi.com). Everywhere else it does nothing.
+   - Documents, recordings and any link that leaves the portal open full screen in the kiosk,
+     because SharePoint and YouTube can't be shown inside another site's page. The kiosk's
+     Back button returns to the website + portal view.
+   - Tells the kiosk which portal page is showing, so the panel reopens on the same page. */
+(function () {
+  if (window.top === window.self) return;
+  const ancestors = window.location.ancestorOrigins;
+  const kioskOrigin = ancestors && ancestors.length ? ancestors[ancestors.length - 1] : '';
+  if (!/^https:\/\/(www\.)?winchesterwi\.com$/.test(kioskOrigin)) return;
+
+  function leavesPortal(a) {
+    try {
+      const u = new URL(a.href, location.href);
+      return /^https?:$/.test(u.protocol) && u.hostname !== location.hostname;
+    } catch (e) { return false; }
+  }
+
+  document.addEventListener('click', function (e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (a && leavesPortal(a)) a.setAttribute('target', '_top');
+  }, true);
+
+  window.open = function (url) {
+    try { window.top.location.href = new URL(url, location.href).href; } catch (e) { /* ignore */ }
+    return null;
+  };
+
+  try { window.parent.postMessage({ wkPortalUrl: location.href }, kioskOrigin); } catch (e) { /* ignore */ }
+})();
