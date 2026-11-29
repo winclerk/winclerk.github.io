@@ -1,0 +1,217 @@
+(function () {
+  // Winchester kiosk page helper. Run by the kiosk app every few seconds in the kiosk's Chrome
+  // window only. Safe to run repeatedly: each piece is added once per page.
+  var SITE = 'https://winchesterwi.com/';
+  var PORTAL = 'https://records.winchesterwi.com/';
+  var PANEL_SHARE = '40vw';
+  var d = document;
+  if (!d.body || !d.head || d.readyState === 'loading') return 'loading';
+
+  var host = location.hostname.replace(/^www\./, '');
+  var onSite = host === 'winchesterwi.com';
+  var onSiteHome = onSite && (location.pathname === '/' || location.pathname === '');
+
+  function isPortalHost(h) {
+    h = (h || '').replace(/^www\./, '');
+    return h === 'records.winchesterwi.com' || h === 'winclerk.github.io';
+  }
+  function portalUrl(href) {
+    // The old winclerk.github.io address redirects; go straight to the new one.
+    try {
+      var u = new URL(href, location.href);
+      if (u.hostname === 'winclerk.github.io') u = new URL(u.pathname + u.search + u.hash, PORTAL);
+      return u.href;
+    } catch (e) { return PORTAL; }
+  }
+  function store(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+
+  // ---- Styles (once per page) ----
+  if (!d.getElementById('wk-style')) {
+    var s = d.createElement('style');
+    s.id = 'wk-style';
+    s.textContent =
+      '@keyframes wkPulse{0%{box-shadow:0 0 0 0 rgba(165,150,100,.9)}70%{box-shadow:0 0 0 14px rgba(165,150,100,0)}100%{box-shadow:0 0 0 0 rgba(165,150,100,0)}}' +
+      '.wk-hl{animation:wkPulse 2s ease-out infinite;border-radius:6px}' +
+      '#wk-dock{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:8px;font-family:Noto Sans,Arial,sans-serif}' +
+      '#wk-nav{position:fixed;left:16px;top:16px;z-index:2147483000;display:flex;align-items:center;gap:8px}' +
+      '#wk-nav button{height:44px;padding:0 16px;border:0;border-radius:22px;background:#193C3C;color:#fff;font:600 15px Noto Sans,Arial,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px}' +
+      '#wk-nav button:active{transform:scale(.97)}' +
+      '#wk-idle{height:32px;padding:0 14px;border-radius:16px;background:rgba(25,60,60,.92);color:#E6F0F1;font-size:13px;line-height:32px;box-shadow:0 4px 12px rgba(0,0,0,.2);white-space:nowrap;pointer-events:none}' +
+      '#wk-pop{position:fixed;z-index:2147483001;background:#A59664;color:#193C3C;border-radius:8px;padding:10px 16px;font:14px/1.35 Noto Sans,Arial,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}' +
+      '#wk-pop b{display:block;font-size:15px}' +
+      'html.wk-split #fl-main-content,html.wk-split .fl-page>footer{margin-right:' + PANEL_SHARE + '}' +
+      'html.wk-split #tmg-widget-iframe,html.wk-split #fl-to-top{right:calc(' + PANEL_SHARE + ' + 8px)!important}' +
+      '#wk-panel{position:fixed;right:0;bottom:0;width:' + PANEL_SHARE + ';z-index:40;display:flex;flex-direction:column;background:#F5F2EC;border-left:1px solid #D9D2C3;box-shadow:-8px 0 24px rgba(0,0,0,.08)}' +
+      '#wk-panel-bar{height:52px;flex:none;background:#193C3C;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 18px;font-family:Noto Sans,Arial,sans-serif}' +
+      '#wk-panel-bar span{font-family:Electrolize,Noto Sans,Arial,sans-serif;font-size:18px;color:#fff}' +
+      '#wk-panel-bar button{height:44px;padding:0 14px;border:1px solid rgba(230,240,241,.45);border-radius:6px;background:transparent;color:#E6F0F1;font:600 14px Noto Sans,Arial,sans-serif;cursor:pointer}' +
+      '#wk-panel iframe{flex:1;width:100%;border:0;background:#F5F2EC}';
+    d.head.appendChild(s);
+  }
+
+  // ---- Top-left Back / Home buttons (every page except the homepage) ----
+  if (!onSiteHome && !d.getElementById('wk-nav')) {
+    var nav = d.createElement('div');
+    nav.id = 'wk-nav';
+    var back = d.createElement('button');
+    back.type = 'button';
+    back.textContent = '\u2190 Back';
+    back.addEventListener('click', function () {
+      if (history.length > 1) history.back(); else location.href = SITE;
+    });
+    var home = d.createElement('button');
+    home.type = 'button';
+    home.textContent = 'Home';
+    home.addEventListener('click', function () { store('wkPanel', null); location.href = SITE; });
+    nav.appendChild(back);
+    nav.appendChild(home);
+    d.body.appendChild(nav);
+  }
+
+  // ---- Bottom-left inactivity bubble (every page) ----
+  if (!d.getElementById('wk-dock')) {
+    var dock = d.createElement('div');
+    dock.id = 'wk-dock';
+    var idle = d.createElement('div');
+    idle.id = 'wk-idle';
+    idle.textContent = 'This screen resets after 2 minutes of inactivity.';
+    dock.appendChild(idle);
+    d.body.appendChild(dock);
+  }
+
+  // ---- Keep everything in one tab (the kiosk has no tab bar) ----
+  if (!window.__wkOneTab) {
+    window.__wkOneTab = true;
+    d.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || e.defaultPrevented) return;
+      var t = (a.getAttribute('target') || '').toLowerCase();
+      if (t && t !== '_self' && t !== '_top' && t !== '_parent') a.setAttribute('target', '_self');
+    }, true);
+  }
+
+  if (!onSite) return 'page';
+
+  // ---- Records Portal panel (winchesterwi.com only) ----
+  function header() { return d.querySelector('.fl-page > header') || d.querySelector('header'); }
+  function placePanel() {
+    var p = d.getElementById('wk-panel');
+    if (!p) return;
+    var h = header();
+    var top = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
+    p.style.top = top + 'px';
+  }
+  function openPanel(url) {
+    store('wkPanel', '1');
+    store('wkPanelUrl', url || read('wkPanelUrl') || PORTAL);
+    var p = d.getElementById('wk-panel');
+    if (p) { p.querySelector('iframe').src = read('wkPanelUrl'); }
+    else {
+      p = d.createElement('div');
+      p.id = 'wk-panel';
+      var bar = d.createElement('div');
+      bar.id = 'wk-panel-bar';
+      var title = d.createElement('span');
+      title.textContent = 'Records Portal';
+      var close = d.createElement('button');
+      close.type = 'button';
+      close.textContent = '\u2715 Close portal';
+      close.addEventListener('click', closePanel);
+      bar.appendChild(title);
+      bar.appendChild(close);
+      var f = d.createElement('iframe');
+      f.title = 'Town of Winchester Records Portal';
+      f.src = read('wkPanelUrl');
+      p.appendChild(bar);
+      p.appendChild(f);
+      d.body.appendChild(p);
+    }
+    d.documentElement.classList.add('wk-split');
+    placePanel();
+    var pop = d.getElementById('wk-pop');
+    if (pop) pop.style.display = 'none';
+  }
+  function closePanel() {
+    store('wkPanel', null);
+    var p = d.getElementById('wk-panel');
+    if (p) p.parentNode.removeChild(p);
+    d.documentElement.classList.remove('wk-split');
+    if (window.__wkPlacePop) window.__wkPlacePop();
+  }
+
+  if (!window.__wkPanelWired) {
+    window.__wkPanelWired = true;
+    // Any link to the Records Portal opens it in the panel instead of leaving the website.
+    d.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var u;
+      try { u = new URL(a.href, location.href); } catch (err) { return; }
+      if (!isPortalHost(u.hostname)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPanel(portalUrl(u.href));
+      try { d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (err) {}
+      if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
+    }, true);
+    // The portal reports which page it is on, so the panel reopens there after site navigation.
+    window.addEventListener('message', function (e) {
+      var oh = '';
+      try { oh = new URL(e.origin).hostname; } catch (err) { return; }
+      if (!isPortalHost(oh)) return;
+      if (e.data && typeof e.data.wkPortalUrl === 'string') store('wkPanelUrl', e.data.wkPortalUrl);
+    });
+    window.addEventListener('scroll', placePanel, { passive: true });
+    window.addEventListener('resize', placePanel);
+  }
+  if (read('wkPanel') === '1' && !d.getElementById('wk-panel')) openPanel(null);
+  placePanel();
+  var panelOpen = !!d.getElementById('wk-panel');
+
+  // ---- Glow on the top-menu Records Portal tab (a visible link to the portal's front page) ----
+  var tab = d.querySelector('a.wk-hl');
+  if (!tab) {
+    var links = d.querySelectorAll('a[href]');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i], u;
+      try { u = new URL(a.href); } catch (err) { continue; }
+      if (isPortalHost(u.hostname) && (u.pathname === '/' || u.pathname === '/index.html') && a.offsetWidth > 0 && a.offsetHeight > 0) { tab = a; break; }
+    }
+    if (tab) tab.classList.add('wk-hl');
+  }
+  if (tab) tab.classList.toggle('wk-hl', !panelOpen);
+
+  // ---- "New!" pop-up under the tab (homepage only, while the panel is closed) ----
+  if (onSiteHome && tab && !d.getElementById('wk-pop')) {
+    var pop = d.createElement('div');
+    pop.id = 'wk-pop';
+    var ar = d.createElement('span');
+    ar.style.cssText = 'position:absolute;top:-8px;margin-left:-8px;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:8px solid #A59664';
+    var b = d.createElement('b');
+    b.textContent = 'New!';
+    var m = d.createElement('span');
+    m.textContent = 'Agendas, minutes & town records';
+    pop.appendChild(ar);
+    pop.appendChild(b);
+    pop.appendChild(m);
+    d.body.appendChild(pop);
+    var placePop = function () {
+      var el = d.querySelector('a[href].wk-hl') || tab;
+      var r = el.getBoundingClientRect();
+      if (d.getElementById('wk-panel') || r.bottom < 0 || r.width === 0) { pop.style.display = 'none'; return; }
+      pop.style.display = 'block';
+      pop.style.top = (r.bottom + 12) + 'px';
+      var left = r.left + r.width / 2 - pop.offsetWidth / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - pop.offsetWidth - 8));
+      pop.style.left = left + 'px';
+      ar.style.left = (r.left + r.width / 2 - left) + 'px';
+    };
+    window.__wkPlacePop = placePop;
+    window.addEventListener('scroll', placePop, { passive: true });
+    window.addEventListener('resize', placePop);
+    placePop();
+    setTimeout(placePop, 300);
+  }
+  return panelOpen ? 'panel' : 'site';
+})();
