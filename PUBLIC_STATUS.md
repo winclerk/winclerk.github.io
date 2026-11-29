@@ -21,6 +21,7 @@ The block's code is `public/status-block.html`. It goes in a WordPress **Custom 
 | Microsoft 365 | Microsoft 365 | `microsoft` | `public_status.microsoft()` |
 | Records portal sync | SharePoint → portal sync | `portal` | `public_status.portal_sync()` |
 | Window sign(s) | Window sign | `sign-<name>` (one per sign) | `public_status.window_sign()` |
+| Records kiosk(s) | Records kiosk | `kiosk-<check name>` (one per Healthchecks.io check tagged `kiosk`; hidden until its first check-in) | `public_status.kiosks()` |
 
 ## Adding a system: do both, every time
 

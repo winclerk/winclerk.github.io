@@ -10,8 +10,8 @@ It keeps only a plain light and a short note for each system. Nothing private
 goes in: no account names, error messages, Wi-Fi or temperature readings,
 or Make details.
 
-The levels follow the Clerk Hub's own rules (its evalMicrosoft, evalSync and
-evalSign), so the public lights and the hub's lights agree. If a rule changes
+The levels follow the Clerk Hub's own rules (its evalMicrosoft, evalSync,
+evalSign and evalKiosk), so the public lights and the hub's lights agree. If a rule changes
 in the hub, change it here too.
 
 ADDING A SYSTEM: add a function that returns {"id","name","level","note"},
@@ -161,6 +161,53 @@ def window_sign(sign, label, many, now):
     return dict(name, level=w["level"], note=w["note"])
 
 
+# ---------------------------------------------------------------- records kiosk
+KIOSK_STALE_FRESH = timedelta(hours=3)   # untouched kiosk reloads every 30 min; 3 h without one is odd
+
+
+def kiosk_checks(k, now):
+    """The hub's kiosk rules (evalKiosk). Returns a list of {level, key, note} for the public file."""
+    st = k.get("status")
+    b = k.get("body") or {}
+    failed = k.get("last_ping_type") == "fail" or b.get("ok") is False
+    out = []
+    if st == "new":
+        return [{"level": "gray", "note": "Waiting for its first check-in"}]
+    if st == "paused":
+        return [{"level": "gray", "note": "Paused for maintenance"}]
+    if st == "down" and not failed:
+        return [{"level": "red", "note": f"Not heard from since {_clock(k.get('last_ping'), now)}"}]
+    out.append({"level": "yellow" if st == "grace" else "green", "note": "Checking in late"})
+    if not b:
+        out.append({"level": "gray", "note": "Details not available"})
+        return out
+    if failed:
+        out.append({"level": "red", "note": "Not working right now" if b.get("problem") in ("chrome", "app") else "Not showing the town website"})
+    elif b.get("kiosk_app") is False or b.get("chrome") is False or b.get("page") == "error" or (b.get("page") == "unknown" and b.get("js") is not False):
+        out.append({"level": "yellow", "note": "Recovering from a problem"})
+    elif b.get("page") == "unknown" and b.get("js") is False:
+        out.append({"level": "yellow", "note": "Can't confirm which page is showing"})
+    sent = _parse(b.get("sent"))
+    fresh = [d for d in (_parse(b.get("started")), _parse(b.get("last_reset")), _parse(b.get("last_reload"))) if d]
+    if sent and fresh and not b.get("in_use") and sent - max(fresh) > KIOSK_STALE_FRESH:
+        out.append({"level": "yellow", "note": "Routine refresh overdue"})
+    return out
+
+
+def kiosk(k, now):
+    name = k.get("name") or "Records kiosk"
+    base = {"id": "kiosk-" + "".join(ch if ch.isalnum() else "-" for ch in name.lower()).strip("-"), "name": name}
+    w = _worst(kiosk_checks(k, now))
+    if w["level"] == "green":
+        w = {"level": "green", "note": "Ready for visitors"}
+    return dict(base, level=w["level"], note=w["note"])
+
+
+def kiosks(report, now):
+    ks = [k for k in ((report.get("kiosks") or {}).get("kiosks") or []) if k.get("status") != "new"]
+    return [kiosk(k, now) for k in ks]
+
+
 # ---------------------------------------------------------------- the file
 def build_public_status(report, signs, now=None):
     """report: the dict system_health.py builds. signs: {filename: sign check-in dict}."""
@@ -171,6 +218,7 @@ def build_public_status(report, signs, now=None):
         sg = signs[n] or {}
         label = sg.get("sign") or n.replace("winchester-status-sign-", "").replace(".json", "")
         systems.append(window_sign(sg, label, len(names) > 1, now))
+    systems.extend(kiosks(report, now))   # only once the kiosk has checked in; nothing shows before that
     systems = [{k: s[k] for k in PUBLIC_FIELDS} for s in systems]
     return {"version": 1, "generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "systems": systems}
 

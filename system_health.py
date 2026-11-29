@@ -9,7 +9,10 @@ It checks, as the Winchester Sync app:
     Entra and the Microsoft 365 suite (needs ServiceHealth.Read.All; until
     that is granted it reports "no_permission" instead of failing),
   * the last 10 runs of the "Sync SharePoint to data.json" workflow, and when
-    data.json last changed.
+    data.json last changed,
+  * the Town Hall records kiosk(s): their Healthchecks.io check (tagged "kiosk")
+    and the status the kiosk sent with its latest ping (needs HC_API_KEY; until
+    it's set the kiosk shows as "not set up").
 
 It writes everything to ClerkHubStatus/winchester-status-portal.json in the
 System Status SharePoint site's Documents library. The Clerk Hub decides red/yellow/green;
@@ -23,7 +26,7 @@ in the file. If it can't sign in at all, it can't write the file either, and
 the hub shows the report as overdue, which is the warning.
 
 Env: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, GITHUB_TOKEN,
-     GITHUB_REPOSITORY (set by Actions).
+     GITHUB_REPOSITORY (set by Actions), HC_API_KEY (Healthchecks.io, optional).
 """
 
 import html
@@ -48,6 +51,13 @@ STATUS_FILE = "winchester-status-portal.json"
 SYNC_WORKFLOW_FILE = "sync.yml"
 WATCH_SERVICES = ("exchange", "sharepoint", "onedrive", "teams", "entra", "microsoft 365 suite")
 TIMEOUT = 20
+
+# Records kiosk (the Town Hall iMac). It pings a Healthchecks.io check every minute with a short
+# status in the ping body; this script reads the check and that body. HC_API_KEY must be a
+# read-write key (Healthchecks only hands ping bodies to read-write keys). It stays in GitHub's
+# secrets and is never put on the kiosk.
+HC_API = "https://healthchecks.io/api/v3"
+KIOSK_TAG = "kiosk"
 
 # Email alerts (same rules as the Clerk Hub's red lights)
 ALERT_TO = "luke@winchester.wi.gov"
@@ -178,6 +188,79 @@ def check_sync(repo):
     return out
 
 
+# Only these fields of the kiosk's ping body are kept (it sends nothing personal: no pages
+# beyond the site name, no typing, no IP addresses).
+KIOSK_TEXT = ("app", "problem", "problem_text", "page", "host", "started", "last_reset", "last_reload", "sent")
+KIOSK_BOOL = ("ok", "kiosk_app", "chrome", "in_use", "js", "attract")
+KIOSK_INT = ("v", "idle_s")
+KIOSK_DAY = ("date", "visits", "resets", "reloads")
+
+
+def _clean_kiosk_body(raw):
+    try:
+        b = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(b, dict):
+        return None
+    out = {}
+    for k in KIOSK_TEXT:
+        if isinstance(b.get(k), str):
+            out[k] = b[k][:200]
+    for k in KIOSK_BOOL:
+        if isinstance(b.get(k), bool):
+            out[k] = b[k]
+    for k in KIOSK_INT:
+        if isinstance(b.get(k), (int, float)) and not isinstance(b.get(k), bool):
+            out[k] = int(b[k])
+    for day in ("today", "yesterday"):
+        d = b.get(day)
+        if isinstance(d, dict):
+            out[day] = {k: (str(d[k])[:10] if k == "date" else int(d[k]))
+                        for k in KIOSK_DAY if k in d and (k == "date" or isinstance(d[k], (int, float)))}
+    return out
+
+
+def check_kiosks():
+    key = os.environ.get("HC_API_KEY", "")
+    if not key:
+        return {"state": "not_set_up", "checked": now_iso()}
+    headers = {"X-Api-Key": key}
+    r = requests.get(f"{HC_API}/checks/", headers=headers, params={"tag": KIOSK_TAG}, timeout=TIMEOUT)
+    r.raise_for_status()
+    kiosks = []
+    for c in r.json().get("checks", []):
+        k = {"name": str(c.get("name") or "Records kiosk")[:80], "status": c.get("status"),
+             "last_ping": c.get("last_ping"), "n_pings": c.get("n_pings")}
+        uuid = c.get("uuid")
+        if not uuid:
+            k["body_error"] = "read-only API key (ping details need a read-write key)"
+            kiosks.append(k)
+            continue
+        try:
+            pr = requests.get(f"{HC_API}/checks/{uuid}/pings/", headers=headers, timeout=TIMEOUT)
+            pr.raise_for_status()
+            latest = next((p for p in pr.json().get("pings", []) if p.get("type") in ("success", "fail")), None)
+            if latest:
+                k["last_ping_type"] = latest.get("type")
+                k["last_ping_at"] = latest.get("date")
+                url = latest.get("body_url") or f"{HC_API}/checks/{uuid}/pings/{latest.get('n')}/body"
+                br = requests.get(url, headers=headers, timeout=TIMEOUT)
+                if br.status_code == 404:
+                    k["body_error"] = "no status sent with the last ping"
+                else:
+                    br.raise_for_status()
+                    body = _clean_kiosk_body(br.text)
+                    if body is None:
+                        k["body_error"] = "the last ping's status couldn't be read"
+                    else:
+                        k["body"] = body
+        except Exception as e:  # noqa: BLE001 - the check's own status is still useful
+            k["body_error"] = short_error(e)
+        kiosks.append(k)
+    return {"state": "ok", "checked": now_iso(), "kiosks": kiosks}
+
+
 def write_report(token, report):
     drive = graph_get(token, f"/sites/{HOST}:{STATUS_SITE}:/drive", {"$select": "id"})
     body = json.dumps(report, indent=1).encode("utf-8")
@@ -257,6 +340,17 @@ def sign_problem(sign, now):
     return None
 
 
+def kiosk_problem(k):
+    """Same rule as the hub's red kiosk light. Healthchecks.io also emails these within minutes."""
+    if k.get("status") != "down":
+        return None
+    b = k.get("body") or {}
+    if k.get("last_ping_type") == "fail" and b.get("problem_text"):
+        return b["problem_text"] + " (reported " + _clock(k.get("last_ping_at") or k.get("last_ping")) + ")"
+    return (f"It hasn't checked in since {_clock(k.get('last_ping'))}. "
+            "The iMac may be off, asleep, logged out, or off the internet, or the kiosk app isn't running.")
+
+
 def microsoft_problems(report):
     out = {}
     sp = report.get("sharepoint_read") or {}
@@ -316,6 +410,11 @@ def current_problems(report, signs, now):
         if p:
             title = "Window sign" if len(names) == 1 else f"Window sign ({label})"
             probs["sign:" + label] = (title, p)
+    ks = (report.get("kiosks") or {}).get("kiosks") or []
+    for k in ks:
+        p = kiosk_problem(k)
+        if p:
+            probs["kiosk:" + k.get("name", "")] = (k.get("name") or "Records kiosk", p)
     return probs
 
 
@@ -397,6 +496,11 @@ def build_report(token, token_error, repo):
         report["sync"] = check_sync(repo)
     except Exception as e:  # noqa: BLE001
         report["sync"] = {"ok": False, "checked": now_iso(), "error": short_error(e), "runs": []}
+
+    try:
+        report["kiosks"] = check_kiosks()
+    except Exception as e:  # noqa: BLE001
+        report["kiosks"] = {"state": "error", "checked": now_iso(), "message": short_error(e)}
     return report
 
 
