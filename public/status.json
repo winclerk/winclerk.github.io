@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated": "2026-11-29T00:52:13Z",
+ "generated": "2026-11-29T01:35:57Z",
  "systems": [
   {
    "id": "microsoft",
@@ -17,8 +17,8 @@
   {
    "id": "sign-winchester-sign-1",
    "name": "Window sign",
-   "level": "green",
-   "note": "Showing current postings"
+   "level": "yellow",
+   "note": "Showing saved postings"
   }
  ]
 }
