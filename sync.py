@@ -1175,9 +1175,13 @@ def parse_folder_name(name, mtype):
 # Agenda_2027-Budget-Meeting_20261202.pdf (6:00 PM, covering the budget
 # hearing, the electors meeting and the special board meeting after it).
 # Each posted agenda becomes its own upcoming meeting. Every other file and
-# subfolder goes with the agenda whose meeting code or name it shares
-# (STBM files with the STBM, Budget files with the budget meeting); anything
-# that matches neither goes with the latest meeting of the day.
+# subfolder is placed by, in order:
+#   1. its "Meeting" column in SharePoint (STBM, Budget, ...), matched to the
+#      agenda with the same Meeting value, or to the agenda's code/name;
+#   2. its name: the agenda whose meeting code or name it shares
+#      (STBM files with the STBM, Budget files with the budget meeting);
+#   3. otherwise the latest meeting of the day.
+# A folder goes as a whole, by the folder's own Meeting value or name.
 
 # Words too common to tell two meetings apart when matching files by name.
 _MATCH_STOPWORDS = {"agenda", "meeting", "meetings", "special", "regular", "town",
@@ -1278,6 +1282,59 @@ def _assign(name, meetings):
     return best
 
 
+# The "Meeting" choice column on the Town Board library (added 2026-12-01).
+# On a day with more than one agenda in Next Meeting, it says which meeting a
+# file or folder belongs with. Set it on each agenda too (e.g. STBM, Budget);
+# a file whose Meeting value matches an agenda's goes with that agenda's
+# meeting. Blank = use the file name rules below. Options are edited in
+# SharePoint (column header > Column settings > Edit); nothing here needs
+# changing when a choice is added.
+MEETING_COLUMN = "Meeting"
+
+
+def _meeting_values(token, drive_id, folder_path=NEXT_MEETING_PATH):
+    """{file or folder name: Meeting value} for the items directly in
+    Next Meeting. Any problem reading the column -> {} (name rules only)."""
+    try:
+        encoded = requests.utils.quote(folder_path)
+        url = (f"https://graph.microsoft.com/v1.0/drives/{drive_id}/root:/{encoded}:/children"
+               f"?$expand=listItem($expand=fields($select={MEETING_COLUMN}))")
+        values = {}
+        while url:
+            data = graph_get(token, url)
+            for it in data.get("value", []):
+                v = ((it.get("listItem") or {}).get("fields") or {}).get(MEETING_COLUMN)
+                if isinstance(v, str) and v.strip():
+                    values[it["name"]] = v.strip()
+            url = data.get("@odata.nextLink")
+        print(f"    {MEETING_COLUMN} column: {len(values)} item(s) tagged in Next Meeting")
+        return values
+    except Exception as e:
+        print(f"    Note: could not read the {MEETING_COLUMN} column ({e}); using file names only.")
+        return {}
+
+
+def _by_meeting_value(value, meetings):
+    """Index of the one meeting a Meeting value points to, else None.
+    First the agenda's own Meeting value, then the agenda's code or name
+    (so STBM works even if the agenda itself was left blank)."""
+    if not value:
+        return None
+    v = value.strip().lower()
+    hits = [i for i, m in enumerate(meetings) if (m.get("_tag") or "").lower() == v]
+    if not hits:
+        hits = [i for i, m in enumerate(meetings)
+                if v == m["_key"].lower() or v in m["_words"]
+                or (_key_code(m["_key"]) or ("",))[0].lower() == v]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _place(name, value, meetings):
+    """Meeting column first; file/folder name second; latest meeting last."""
+    i = _by_meeting_value(value, meetings)
+    return i if i is not None else _assign(name, meetings)
+
+
 def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events):
     """One upcoming meeting per posted agenda when Next Meeting holds agendas
     for two or more meetings. Returns None when there are fewer than two, so
@@ -1294,6 +1351,7 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
         return None
 
     print(f"  Next Meeting has {len(groups)} agendas; listing each as its own meeting.")
+    tags = _meeting_values(token, drive_id)
     meetings = []
     used_ids = set()
     for g in groups.values():
@@ -1326,6 +1384,8 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
             "location": location or "Winchester Town Hall",
             "documents": list(g["agendas"]),
             "_words": _match_words(g["key"]),
+            "_key": g["key"],
+            "_tag": next((tags[a["filename"]] for a in g["agendas"] if a["filename"] in tags), ""),
         })
 
     # Soonest first: by date, then by time on the same day.
@@ -1335,12 +1395,14 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
     for d in next_docs:
         if d["filename"] in agenda_names:
             continue
-        meetings[_assign(d["filename"], meetings)]["documents"].append(d)
+        meetings[_place(d["filename"], tags.get(d["filename"]), meetings)]["documents"].append(d)
     for sf in next_subfolders or []:
-        meetings[_assign(sf.get("name", ""), meetings)].setdefault("subfolders", []).append(sf)
+        name = sf.get("name", "")
+        meetings[_place(name, tags.get(name), meetings)].setdefault("subfolders", []).append(sf)
 
     for m in meetings:
-        m.pop("_words", None)
+        for k in ("_words", "_key", "_tag"):
+            m.pop(k, None)
         newest_first(m["documents"])
         print(f"    {m['id']}: {m['title']} at {m['time']} - "
               f"{len(m['documents'])} file(s), {len(m.get('subfolders', []))} folder(s)")
