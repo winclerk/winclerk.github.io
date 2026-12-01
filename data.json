@@ -235,17 +235,17 @@
           "name": "8. New Business",
           "documents": [
             {
-              "label": "Contract ToW Republic Services Exp 20271231",
-              "filename": "Contract_ToW-Republic-Services-Exp-20271231_20230101.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCyaZbgObM4T5VJu_2IUOPQAboeJ8d3V6YXGCQvItFYptk",
-              "date": "2027-12-31",
-              "posted": "2026-11-11"
-            },
-            {
               "label": "ToW Employee Handbook (revised)",
               "filename": "Handbook_ToW-Employee_20260910.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCVIBKOixd4TK9LikSJ5ywRAUBATBUbvcM4JanLTjYuK0Y",
               "date": "2026-09-10",
+              "posted": "2026-11-11"
+            },
+            {
+              "label": "Contract ToW Republic Services Exp 20271231",
+              "filename": "Contract_ToW-Republic-Services-Exp-20271231_20230101.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCyaZbgObM4T5VJu_2IUOPQAboeJ8d3V6YXGCQvItFYptk",
+              "date": "2023-01-01",
               "posted": "2026-11-11"
             }
           ],
