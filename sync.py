@@ -813,10 +813,20 @@ def parse_date(filename):
     # be "...20260724.pdf") used to have its first 8 digits blindly accepted
     # as YYYYMMDD, producing nonsense like "2002-60-72"; now it's rejected
     # and the caller falls back to the file's actual SharePoint date instead.
+    #
+    # When a name holds more than one valid date, the LAST one wins: files
+    # end with their date stamp (..._YYYYMMDD.pdf), and an earlier date is
+    # part of the description, e.g. the expiration in
+    # "Contract_ToW-Republic-Services-Exp-20271231_20230101.pdf" -> 2023-01-01.
+    # (Taking the first one dated that contract 2027-12-31, which put it at
+    # the top of the homepage's Most recent documents.)
+    found = None
     for m in re.finditer(r"(\d{8})", filename):
         d = m.group(1)
         if _valid_ymd(d[:4], d[4:6], d[6:]):
-            return f"{d[:4]}-{d[4:6]}-{d[6:]}"
+            found = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    if found:
+        return found
     # Try YYMMDD format (e.g. 260715 = 2026-07-15)
     m = re.search(r"_(\d{6})(?:\.|$)", filename)
     if m:
