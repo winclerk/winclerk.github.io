@@ -186,13 +186,15 @@ async function init() {
     const data = await loadData();
     allMeetings = data.meetings || [];
 
-    const upcoming = allMeetings.find(m => m.status === 'upcoming');
+    // Usually one upcoming meeting; more when Next Meeting has several agendas.
+    const upcomingAll = upcomingMeetings(data);
+    const upcoming = upcomingAll[0];
     // Shows only when the meeting is today or later and its agenda is uploaded
     renderNextBar(data, 'townBoard');
 
     // Stat tiles: Next meeting, Most recent meeting, Years available
     const nextDate = upcoming ? formatDate(upcoming.date) : 'TBD';
-    const nextTime = upcoming ? (upcoming.time || '') : '';
+    const nextTime = upcoming ? upcomingTimesText(data) : '';
     const nextLocation = upcoming ? (upcoming.location || '') : '';
     const nextSub = [nextTime, nextLocation].filter(Boolean).join(' &middot; ');
 
@@ -228,7 +230,7 @@ async function init() {
       </div>`;
 
     // Folder cards with subfolder-aware counts
-    const nextMtgDocs = upcoming ? meetingTotalDocs(upcoming) : 0;
+    const nextMtgDocs = upcomingAll.reduce((s, m) => s + meetingTotalDocs(m), 0);
     const regMeetings = allMeetings.filter(m => m.type === 'regular' && m.status === 'complete');
     const spMeetings = allMeetings.filter(m => m.type === 'special');
     const regDocs = regMeetings.reduce((s, m) => s + meetingTotalDocs(m), 0);

@@ -65,8 +65,10 @@ async function init() {
     document.title = meeting.title + ' — Town Board Meetings';
     document.getElementById('page-title').textContent = meeting.title;
     const isSpecial = meeting.type === 'special';
-    const backHref = isSpecial ? 'previous-special.html' : 'previous-regular.html';
-    const backLabel = isSpecial ? 'Previous Special Meetings' : 'Previous Regular Meetings';
+    // A meeting that hasn't happened yet lives in Next Meeting.
+    const isUpcoming = meeting.status === 'upcoming';
+    const backHref = isUpcoming ? 'next-meeting.html' : isSpecial ? 'previous-special.html' : 'previous-regular.html';
+    const backLabel = isUpcoming ? 'Next Meeting' : isSpecial ? 'Previous Special Meetings' : 'Previous Regular Meetings';
     document.getElementById('breadcrumb').innerHTML = `
       <a href="index.html">Home</a>
       <span>/</span>

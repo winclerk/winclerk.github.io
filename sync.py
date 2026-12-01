@@ -1160,22 +1160,186 @@ def parse_folder_name(name, mtype):
                 "date": date_str}
 
 
-def build_data(token, drive_id):
+# ── Next Meeting folder with more than one agenda ──────────────────────────
+# Example (December 2, 2026): Agenda_STBM_20261202.pdf (8:00 AM) and
+# Agenda_2027-Budget-Meeting_20261202.pdf (6:00 PM, covering the budget
+# hearing, the electors meeting and the special board meeting after it).
+# Each posted agenda becomes its own upcoming meeting. Every other file and
+# subfolder goes with the agenda whose meeting code or name it shares
+# (STBM files with the STBM, Budget files with the budget meeting); anything
+# that matches neither goes with the latest meeting of the day.
+
+# Words too common to tell two meetings apart when matching files by name.
+_MATCH_STOPWORDS = {"agenda", "meeting", "meetings", "special", "regular", "town",
+                    "board", "the", "and", "of", "for", "draft", "revised", "final"}
+_MEETING_CODES = ("RTBM", "STBM", "TBSM", "BOR")
+
+
+def _is_agenda_filename(fn):
+    return (fn or "").lower().startswith("agenda") and not is_template(fn)
+
+
+def _agenda_key(fn):
+    """The part of an agenda filename that names its meeting:
+    Agenda_STBM_20261202.pdf -> 'STBM', Agenda_STBM-2_20261202.pdf -> 'STBM-2',
+    Agenda_2027-Budget-Meeting_20261202_DRAFT.pdf -> '2027-Budget-Meeting'."""
+    name = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", fn or "")
+    name = re.sub(r"^Agenda[_\-\s]*", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"[_\-\s]*DRAFT$", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"[_\-\s]*\d{8}$", "", name)
+    return name.strip("_- ")
+
+
+def _key_code(key):
+    """('STBM', '2') for 'STBM-2', ('STBM', None) for 'STBM', None for a named meeting."""
+    m = re.fullmatch(r"(?i)(RTBM|STBM|TBSM|BOR)(?:[-_](\d+))?", key or "")
+    return (m.group(1).upper(), m.group(2)) if m else None
+
+
+def _name_tokens(s):
+    return [t for t in re.split(r"[^a-z0-9]+", (s or "").lower()) if t]
+
+
+def _match_words(key):
+    """Words that tie a file to this meeting: its code (stbm) or the
+    distinctive words of its name (budget), never years or common words."""
+    code = _key_code(key)
+    if code:
+        return {code[0].lower()}
+    return {t for t in _name_tokens(key)
+            if t not in _MATCH_STOPWORDS and not t.isdigit() and len(t) > 2}
+
+
+def _time_minutes(t):
+    """'8:00 AM' -> 480, for putting same-day meetings in order. Unknown -> end of day."""
+    m = re.match(r"\s*(\d{1,2}):(\d{2})\s*([AaPp])", t or "")
+    if not m:
+        return 24 * 60
+    h = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "p" else 0)
+    return h * 60 + int(m.group(2))
+
+
+def _details_for_agenda(token, drive_id, fn):
+    """Time and location read from one agenda PDF in Next Meeting."""
+    if not fn.lower().endswith(".pdf"):
+        return {}
+    try:
+        encoded = requests.utils.quote(f"{NEXT_MEETING_PATH}/{fn}")
+        item = graph_get(token, f"https://graph.microsoft.com/v1.0/drives/{drive_id}/root:/{encoded}")
+        pdf_bytes = download_file(token, drive_id, item["id"])
+        return extract_meeting_details_from_pdf(pdf_bytes) if pdf_bytes else {}
+    except Exception as e:
+        print(f"    Warning: could not parse {fn}: {e}")
+        return {}
+
+
+def _identity_for_key(key, date_str):
+    """id, title and type for one agenda's meeting. The id matches what the
+    meeting gets once its folder moves to Previous Special/Regular Meetings
+    (see parse_folder_name), so links keep working after it is archived:
+    STBM -> special-2026-12-02, 2027-Budget-Meeting -> 2027-budget-meeting-2026-12-02."""
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    pretty = dt.strftime("%B %-d, %Y")
+    code = _key_code(key)
+    if code and code[0] == "RTBM":
+        return f"regular-{date_str}", f"Regular Town Board Meeting - {pretty}", "regular"
+    if code and code[0] in ("STBM", "TBSM"):
+        part = f" (Part {code[1]})" if code[1] else ""
+        mid = f"special-{date_str}" + (f"-{code[1]}" if code[1] else "")
+        return mid, f"Special Town Board Meeting{part} - {pretty}", "special"
+    if code and code[0] == "BOR":
+        return f"board-of-review-{date_str}", f"Board of Review - {pretty}", "special"
+    words = re.sub(r"[_\-]+", " ", key).strip()
+    if not words:
+        return f"special-{date_str}", f"Town Board Meeting - {pretty}", "special"
+    slug = re.sub(r"[^a-z0-9]+", "-", words.lower()).strip("-")
+    return f"{slug}-{date_str}", words, "special"
+
+
+def _assign(name, meetings):
+    """Index of the meeting a file or folder belongs with: the one whose
+    match words appear most in its name; ties and no match -> the latest."""
+    tokens = set(_name_tokens(name))
+    best, best_score = len(meetings) - 1, 0
+    for i, m in enumerate(meetings):
+        score = len(m["_words"] & tokens)
+        if score > best_score:
+            best, best_score = i, score
+    return best
+
+
+def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events):
+    """One upcoming meeting per posted agenda when Next Meeting holds agendas
+    for two or more meetings. Returns None when there are fewer than two, so
+    the folder is handled as one meeting exactly as before. Only published
+    agendas count (nothing in Internal Only can create a public meeting)."""
+    groups = {}   # key -> agenda docs (a draft and final of one agenda share a key)
+    for d in next_docs:
+        fn = d.get("filename", "")
+        if not _is_agenda_filename(fn):
+            continue
+        key = _agenda_key(fn)
+        groups.setdefault(key.lower(), {"key": key, "agendas": []})["agendas"].append(d)
+    if len(groups) < 2:
+        return None
+
+    print(f"  Next Meeting has {len(groups)} agendas; listing each as its own meeting.")
     meetings = []
+    used_ids = set()
+    for g in groups.values():
+        # Prefer the final agenda over a draft when both are posted.
+        g["agendas"].sort(key=lambda d: bool(d.get("draft")))
+        lead = g["agendas"][0]
+        date_str = parse_date(lead["filename"]) or lead.get("date") or datetime.today().strftime("%Y-%m-%d")
+        mid, title, mtype = _identity_for_key(g["key"], date_str)
+        base_id, n = mid, 2
+        while mid in used_ids:
+            mid, n = f"{base_id}-{n}", n + 1
+        used_ids.add(mid)
 
-    print("Fetching Events Calendar...")
-    ical_events = _fetch_ical_events()
+        time_str, location = "", ""
+        for a in g["agendas"]:
+            details = _details_for_agenda(token, drive_id, a["filename"])
+            if details:
+                time_str = details.get("time", "")
+                location = details.get("location", "")
+                print(f"    {a['filename']}: {details}")
+                break
+        if not time_str:
+            ev = get_next_meeting_from_ical(ical_events, match_date=date_str)
+            if ev and ev.get("date") == date_str:
+                time_str = ev["time"]
+                location = location or ev["location"]
+        meetings.append({
+            "id": mid, "title": title, "type": mtype, "status": "upcoming",
+            "date": date_str, "time": time_str or "6:00 PM",
+            "location": location or "Winchester Town Hall",
+            "documents": list(g["agendas"]),
+            "_words": _match_words(g["key"]),
+        })
 
-    print("Scanning Next Meeting...")
-    next_docs, next_subfolders = scan_folder(token, drive_id, NEXT_MEETING_PATH)
+    # Soonest first: by date, then by time on the same day.
+    meetings.sort(key=lambda m: (m["date"], _time_minutes(m["time"])))
 
-    # Collect ALL filenames (including Internal Only) for date/title extraction.
-    # scan_folder skips Internal Only for publishing, but we still need those
-    # filenames to determine the meeting date and title.
-    print("  Collecting all filenames for date extraction...")
-    all_next_filenames = collect_all_next_meeting_filenames(token, drive_id)
-    print(f"  Found {len(all_next_filenames)} total file(s) (including internal)")
+    agenda_names = {d["filename"] for g in groups.values() for d in g["agendas"]}
+    for d in next_docs:
+        if d["filename"] in agenda_names:
+            continue
+        meetings[_assign(d["filename"], meetings)]["documents"].append(d)
+    for sf in next_subfolders or []:
+        meetings[_assign(sf.get("name", ""), meetings)].setdefault("subfolders", []).append(sf)
 
+    for m in meetings:
+        m.pop("_words", None)
+        newest_first(m["documents"])
+        print(f"    {m['id']}: {m['title']} at {m['time']} - "
+              f"{len(m['documents'])} file(s), {len(m.get('subfolders', []))} folder(s)")
+    return meetings
+
+
+def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, all_next_filenames, ical_events):
+    """The Next Meeting folder as ONE upcoming meeting (the usual case: one
+    agenda, or none posted yet). Unchanged from before multi-agenda support."""
     next_date = None
     next_type = "regular"
     next_title = "Upcoming Town Board Meeting"
@@ -1241,7 +1405,34 @@ def build_data(token, drive_id):
     }
     if next_subfolders:
         next_meeting["subfolders"] = next_subfolders
-    meetings.append(next_meeting)
+    return next_meeting
+
+
+def build_data(token, drive_id):
+    meetings = []
+
+    print("Fetching Events Calendar...")
+    ical_events = _fetch_ical_events()
+
+    print("Scanning Next Meeting...")
+    next_docs, next_subfolders = scan_folder(token, drive_id, NEXT_MEETING_PATH)
+
+    # Collect ALL filenames (including Internal Only) for date/title extraction.
+    # scan_folder skips Internal Only for publishing, but we still need those
+    # filenames to determine the meeting date and title.
+    print("  Collecting all filenames for date extraction...")
+    all_next_filenames = collect_all_next_meeting_filenames(token, drive_id)
+    print(f"  Found {len(all_next_filenames)} total file(s) (including internal)")
+
+    # Two or more posted agendas in Next Meeting (e.g. an 8 AM special meeting
+    # and an evening budget hearing on the same day) become one upcoming
+    # meeting each. Otherwise the folder is one meeting, exactly as before.
+    split = build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events)
+    if split:
+        meetings.extend(split)
+    else:
+        meetings.append(_build_single_upcoming(token, drive_id, next_docs, next_subfolders,
+                                               all_next_filenames, ical_events))
 
     print("Scanning Previous Regular Meetings...")
     try:

@@ -454,7 +454,7 @@ async function renderNextMeeting() {
 
   try {
     const data = await loadData();
-    const upcoming = (data.meetings || []).find(m => m.status === 'upcoming');
+    const upcoming = upcomingMeetings(data)[0];
     if (upcoming && upcoming.date) {
       el.textContent = formatDateShort(upcoming.date);
       el.title = upcoming.title || '';

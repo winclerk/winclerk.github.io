@@ -8,6 +8,13 @@
   <link rel="icon" href="records-portal-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="shared.css">
+  <style>
+    /* One section per meeting when Next Meeting holds more than one agenda */
+    .upcoming-meeting + .upcoming-meeting { margin-top: 36px; }
+    .upcoming-title { font-family: 'Electrolize', monospace; font-size: 18px; font-weight: 400; color: var(--td); margin: 0 0 4px; }
+    .upcoming-when { font-size: 13px; color: var(--text-muted); margin: 0 0 14px; }
+    .upcoming-meeting .subfolder-section, .upcoming-meeting .agenda-items { margin-top: 14px; }
+  </style>
 </head>
 <body>
 <div class="topbar topbar-portal">
@@ -62,13 +69,20 @@
 async function init() {
   try {
     const data = await loadData();
-    const meetings = data.meetings || [];
-    const upcoming = meetings.find(m => m.status === 'upcoming');
+    // Usually one upcoming meeting. When Next Meeting holds more than one
+    // agenda (e.g. an 8 AM special meeting and a 6 PM budget hearing), each
+    // meeting gets its own section below, soonest first.
+    const ups = upcomingMeetings(data);
+    const upcoming = ups[0];
     if (upcoming) {
-      document.getElementById('page-title').textContent = 'Next Meeting — ' + formatDate(upcoming.date);
+      const sameDay = ups.every(m => m.date === upcoming.date);
+      document.getElementById('page-title').textContent =
+        (ups.length > 1 ? 'Next Meetings — ' : 'Next Meeting — ') +
+        formatDate(upcoming.date) + (ups.length > 1 && !sameDay ? ' and later' : '');
     }
     // Shows only when the meeting is today or later and its agenda is uploaded
     renderNextBar(data, 'townBoard');
+    if (ups.length > 1) { renderSeveral(data, ups); return; }
     const docs = upcoming ? (upcoming.documents || []) : [];
     const subfolders = upcoming ? (upcoming.subfolders || []) : [];
     const totalDocsHere = docs.length + subfolders.reduce((sum, sf) => sum + (sf.documents || []).length, 0);
@@ -92,6 +106,33 @@ async function init() {
   } catch (e) {
     document.getElementById('file-list').innerHTML = '<div class="error-msg">Unable to load documents. Please try again later.</div>';
   }
+}
+
+// Two or more upcoming meetings: one section each, with its title, time and
+// place, its files, and its folders. The All / Agendas / Minutes filter and
+// Expand all work across every section.
+function renderSeveral(data, ups) {
+  const total = ups.reduce((s, m) => s + meetingTotalDocs(m), 0);
+  document.getElementById('stat-tiles-container').innerHTML = renderStatTiles(data, total);
+  const parts = ups.map(m => ({ m, folders: renderMeetingFolders(m.subfolders || []) }));
+  document.getElementById('filter-bar').innerHTML = `
+      <button class="filter-btn active" onclick="filterFiles('all', this, 'meeting-docs')">All files</button>
+      <button class="filter-btn" onclick="filterFiles('agenda', this, 'meeting-docs')">Agendas</button>
+      <button class="filter-btn" onclick="filterFiles('minutes', this, 'meeting-docs')">Minutes</button>
+      ${parts.some(p => p.folders.accordion) ? agendaToggleAllHtml() : ''}`;
+  document.getElementById('meeting-docs').innerHTML = parts.map(({ m, folders }, i) => {
+    const docs = m.documents || [];
+    const when = [formatDate(m.date), m.time, m.location].filter(Boolean).map(escHtml).join(' &middot; ');
+    const empty = !docs.length && !(m.subfolders || []).length;
+    return `
+      <section class="upcoming-meeting" aria-labelledby="upcoming-${i}">
+        <h2 class="upcoming-title" id="upcoming-${i}">${escHtml(m.title)}</h2>
+        <p class="upcoming-when">${when}</p>
+        ${empty ? '<div class="file-list"><div class="no-docs">No documents posted yet.</div></div>'
+                : `<div class="file-list"${docs.length ? '' : ' hidden'}>${docs.map(doc => renderFileRow(doc)).join('')}</div>`}
+        ${folders.html}
+      </section>`;
+  }).join('');
 }
 init();
 </script>

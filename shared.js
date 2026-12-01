@@ -13,12 +13,38 @@ async function loadData() {
   return data;
 }
 
+// "8:00 AM" -> 480, so meetings on the same day sort by start time.
+// A missing or unreadable time sorts to the end of the day.
+function timeMinutes(t) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*([AaPp])/.exec(t || '');
+  if (!m) return 24 * 60;
+  return (Number(m[1]) % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + Number(m[2]);
+}
+
+// Every upcoming Town Board meeting, soonest first. Usually one; two or more
+// when Next Meeting holds more than one agenda (e.g. an 8 AM special meeting
+// and a 6 PM budget hearing on the same day).
+function upcomingMeetings(data) {
+  return ((data && data.meetings) || [])
+    .filter(m => m.status === 'upcoming')
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '') || timeMinutes(a.time) - timeMinutes(b.time));
+}
+
+// The times of every upcoming meeting on the soonest meeting's day, e.g.
+// "8:00 AM and 6:00 PM", for the Next meeting tiles.
+function upcomingTimesText(data) {
+  const ups = upcomingMeetings(data);
+  if (!ups.length) return '';
+  const times = ups.filter(m => m.date === ups[0].date).map(m => m.time).filter(Boolean);
+  return Array.from(new Set(times)).join(' and ');
+}
+
 // Inner pages: the next-meeting dot only pulses when the next meeting
 // is within 7 calendar days (matches the homepage Town Board tile).
 function updateNextDot(data) {
   const dot = document.querySelector('.next-dot');
   if (!dot) return;
-  const upcoming = ((data && data.meetings) || []).find(m => m.status === 'upcoming');
+  const upcoming = upcomingMeetings(data)[0];
   let active = false;
   if (upcoming && upcoming.date) {
     const today = new Date();
@@ -74,7 +100,7 @@ function nextMeetings(data, scope) {
     });
   }
 
-  return found.sort((a, b) => a.date.localeCompare(b.date));
+  return found.sort((a, b) => a.date.localeCompare(b.date) || timeMinutes(a.time) - timeMinutes(b.time));
 }
 
 function renderNextBar(data, scope) {
@@ -218,11 +244,11 @@ function meetingTotalDocs(m) {
 }
 
 function renderStatTiles(data, folderDocCount) {
-  const upcoming = (data.meetings || []).find(m => m.status === 'upcoming');
+  const upcoming = upcomingMeetings(data)[0];
   const totalDocs = (data.meetings || []).reduce((sum, m) => sum + meetingTotalDocs(m), 0);
 
   const nextDate = upcoming ? formatDate(upcoming.date) : 'TBD';
-  const nextTime = upcoming ? (upcoming.time || '') : '';
+  const nextTime = upcoming ? upcomingTimesText(data) : '';
   const nextLoc = upcoming ? (upcoming.location || '') : '';
   const nextSub = [nextTime, nextLoc].filter(Boolean).join(' &middot; ');
   // Opens the Next Meeting folder page, except on that page itself.
