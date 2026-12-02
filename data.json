@@ -4792,6 +4792,24 @@
           "name": "Winchester Town Lakes Committee (WTLC)",
           "documents": [
             {
+              "label": "TAISP Annual Report 2026",
+              "filename": "TAISP_Annual_Report_2026.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBbBpTmBnHlQZHAOa8YA5eZAQ5PL1CtGtCCJqVZ4icyaRQ",
+              "date": "2026-11-20",
+              "posted": "2026-11-20",
+              "folder": "Presentations",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
+              "label": "Winchester Lakes Talk Share",
+              "filename": "Winchester Lakes Talk_Share.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC9zXGshNJKTIIwiWWuLbU6AcbxxGj5jJQqmvC8o9lXHZM",
+              "date": "2026-10-11",
+              "posted": "2026-10-11",
+              "folder": "Presentations",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
               "label": "WTLC Agenda",
               "filename": "Agenda_WTLC_20260923.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQDYEOSKfsEbSYh3I9FkJfACAUVYpKX4hMo9hRNyoC5zVFE",
@@ -6021,6 +6039,10 @@
               "posted": "2026-09-21"
             }
           ]
+        },
+        {
+          "name": "Meeting Minutes Archive",
+          "documents": []
         }
       ]
     }
