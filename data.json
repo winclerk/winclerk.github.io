@@ -2872,6 +2872,882 @@
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAhffSZuUvmTI9ldaQ-4n5NAabQlb7YeeqxxogdDOejA0g"
         }
       ]
+    },
+    {
+      "id": "special-2025-12-31",
+      "title": "Special Town Board Meeting - December 31, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-12-31",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251231.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAzxEr0x0DhQYiHvxl0mjFlAYnXOMLf1Ubdz1P6UALz0wg",
+          "date": "2025-12-31",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDjttEQNnfQT6IHi1Y7QW8BAR_Nuak_G_uDePlyyQeC7I0"
+        },
+        {
+          "label": "Minutes - December 31, 2025",
+          "filename": "Minutes_STBM_20251231.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAA2vXOKpSIRLpzyFzRYBfQAfHqK3lHnUf3YFgzd8RixXg",
+          "date": "2025-12-31",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDjttEQNnfQT6IHi1Y7QW8BAR_Nuak_G_uDePlyyQeC7I0"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-12-16",
+      "title": "Special Town Board Meeting - December 16, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-12-16",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251216.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDrIr6KexK6QbWCbaPRJEiZATlOGJUBmPbMeGnrda21F74",
+          "date": "2025-12-16",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCKKUWqzfNyQLe2RP2M0kciAVK6ruhFVWLyvtBoIxwYhmg"
+        },
+        {
+          "label": "Minutes - December 16, 2025",
+          "filename": "Minutes_STBM_20251216.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCywFr2RE6oRpZJtriuM2i3ASiNnWqdf9uIEqCy4TYn8Hk",
+          "date": "2025-12-16",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCKKUWqzfNyQLe2RP2M0kciAVK6ruhFVWLyvtBoIxwYhmg"
+        }
+      ]
+    },
+    {
+      "id": "public-hearing-atv-utv-ordinance-2025-12-13",
+      "title": "Public Hearing ATV UTV Ordinance - December 13, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-12-13",
+      "documents": [
+        {
+          "label": "Public Hearing All-Terrain Vehicle Utility Terrain Vehicle Ordinance Notice",
+          "filename": "Notice_Public-Hearing-ATV-UTV-Ordinance_20251213.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBjZM6uptdDT4xl5WEcukBMAYfDSjoLCohDSrP95jyAyiA",
+          "date": "2025-12-13",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCwQjpgN7OQRrVHcReSCt-KAYL2LqIY4iOKHVQOh_ACfu4"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-12-08",
+      "title": "Regular Town Board Meeting - December 8, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-12-08",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20251208.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDryEbWgaFhQ6GIe5_ypfPFAdQRzppTfQHonmVK82iQZUI",
+          "date": "2025-12-08",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDVYH6SsyvkQqv9s32la2_fAZ_KndNhCe1KWaFVO0hAnl0"
+        },
+        {
+          "label": "Minutes (Draft) - December 8, 2025",
+          "filename": "Minutes_RTBM_20251208_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAabU8pEkXoTJ7kW9AYvHwBASqn5WTbDIc-Tlouf8dUDhw",
+          "date": "2025-12-08",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDVYH6SsyvkQqv9s32la2_fAZ_KndNhCe1KWaFVO0hAnl0"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-12-02",
+      "title": "Special Town Board Meeting - December 2, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-12-02",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251202.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDH4XhdNgOeQIn7i-7qvNpRAYk0lMIOv-hUATrvJGXErP0",
+          "date": "2025-12-02",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgApUHjS4jG8RLWAN2h6oW8XASUFZu7gQdRdFSskTLirqvc"
+        },
+        {
+          "label": "Minutes (Draft) - December 2, 2025",
+          "filename": "Minutes_STBM_20251202_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCREJ1i8TpbRp4nVLB32C9JAU3OhjoRN7bxbU3V7fCh02s",
+          "date": "2025-12-02",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgApUHjS4jG8RLWAN2h6oW8XASUFZu7gQdRdFSskTLirqvc"
+        }
+      ]
+    },
+    {
+      "id": "budget-hearing-and-electors-meeting-2025-11-17",
+      "title": "Budget Hearing and Electors Meeting - November 17, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-11-17",
+      "documents": [
+        {
+          "label": "Minutes (Draft) - November 17, 2025",
+          "filename": "Minutes_STBM_20251117_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCIe-zf9qviTYpaQIEvinZLAWJnk8Ag_WMm2UYjGTq5MfA",
+          "date": "2025-11-17",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBLbrhfz7iMTI-j_7m9CSEJAXNubuDls_dqYXBWSLQyFj0"
+        },
+        {
+          "label": "Budget Hearing 2026 Notice",
+          "filename": "Notice_Budget-Hearing-2026_20251117.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDabjXbSNP_SYtKaDqZ75mBAczj59ErRRqrXUguzp2o6V8",
+          "date": "2025-11-17",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBLbrhfz7iMTI-j_7m9CSEJAXNubuDls_dqYXBWSLQyFj0"
+        },
+        {
+          "label": "Special Town Meeting of Electors Notice",
+          "filename": "Notice_Special-Town-Meeting-of-Electors_20251117.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCQ1Y740CI8R67AgWqjuVp0AeQUeFi8K1bQJ9d75MuYmNY",
+          "date": "2025-11-17",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBLbrhfz7iMTI-j_7m9CSEJAXNubuDls_dqYXBWSLQyFj0"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-11-10",
+      "title": "Regular Town Board Meeting - November 10, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-11-10",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20251110.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBqpw92lpjETod4Ox1SRq8fAehlFg0QEuNHa7q3VWibVRs",
+          "date": "2025-11-10",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB7CnQvomQTR62mntAhrrPYAV9QWGoQ8MwSudAsZQrIRxc"
+        },
+        {
+          "label": "Minutes - November 10, 2025",
+          "filename": "Minutes_RTBM_20251110.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCxguvSQQiNRL1hcEvKCvEKAfC19QLdtw7pUyVOsyfZbDE",
+          "date": "2025-11-10",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB7CnQvomQTR62mntAhrrPYAV9QWGoQ8MwSudAsZQrIRxc"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-10-30",
+      "title": "Special Town Board Meeting - October 30, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-10-30",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251030.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCE9ADg8aDBTKt6rLvvDTn6ASka03IDjlITXqeRGKt2rjE",
+          "date": "2025-10-30",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB_ZyxsB1ORQ51LbgOjYGbHARodSy18nSc60UkmsQuLRT8"
+        },
+        {
+          "label": "Minutes (Draft) - October 30, 2025",
+          "filename": "Minutes_STBM_20251030_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC80uvCTjxjRLv2pOeFxzcjAeWOowemab5yBsGCkL4idVA",
+          "date": "2025-10-30",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB_ZyxsB1ORQ51LbgOjYGbHARodSy18nSc60UkmsQuLRT8"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-10-24",
+      "title": "Special Town Board Meeting - October 24, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-10-24",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251024.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDgaJix_SnhRLNXF6G-V2eSAbLekTBSE07D90Nb4PTslE0",
+          "date": "2025-10-24",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCW1PXOrz6hQJjkkdSXM0F9Aa91yu5UJCaXUA3b_iONvUs"
+        },
+        {
+          "label": "Minutes - October 24, 2025",
+          "filename": "Minutes_STBM_20251024.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBDU4u4ivOoQJuzGsHFnKSaAX1ZedsjAImJLIttSMzJ2s4",
+          "date": "2025-10-24",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCW1PXOrz6hQJjkkdSXM0F9Aa91yu5UJCaXUA3b_iONvUs"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-10-17",
+      "title": "Special Town Board Meeting - October 17, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-10-17",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251017.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB8Lac6ObhqRZnCuSOtiiCRAVPJk8vo4nL9-J84j_KE2SM",
+          "date": "2025-10-17",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCH_okTiQMKRJcUelMnTyfVAX5waEUn85kpfnWvHEK6lLg"
+        },
+        {
+          "label": "Minutes - October 17, 2025",
+          "filename": "Minutes_STBM_20251017.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCr5vmIanTXRbGPkVSv7hJ3AZG_hQZTjsbZ4QKRaCQbAEg",
+          "date": "2025-10-17",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCH_okTiQMKRJcUelMnTyfVAX5waEUn85kpfnWvHEK6lLg"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-10-13",
+      "title": "Regular Town Board Meeting - October 13, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-10-13",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20251013.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDXRINKsX53Rbnq8CjyxfADAeM3hImIlCWunTasoJMwYqk",
+          "date": "2025-10-13",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCAv1DYf4OLSYaTzvPPZKcOASqvAEh8X21dLlz0kCrQc3s"
+        },
+        {
+          "label": "Minutes - October 13, 2025",
+          "filename": "Minutes_RTBM_20251013.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB5VqeRVm_1T6GnlVjARRdVASGAvqPbqLPGR3Lxb01ijIw",
+          "date": "2025-10-13",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCAv1DYf4OLSYaTzvPPZKcOASqvAEh8X21dLlz0kCrQc3s"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-10-07",
+      "title": "Special Town Board Meeting - October 7, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-10-07",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20251007.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDoW8pM2Z2cSrKOMX6GwYzYARb8FjqB3_CMQnLCNDlQcpY",
+          "date": "2025-10-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAgji5Tmss_TYa39iTw0OskAVGQLH7ovM_ZvAW3UXEyzzc"
+        },
+        {
+          "label": "Minutes - October 7, 2025",
+          "filename": "Minutes_STBM_20251007.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDM2f0psuWIT7Cz2U2nKUREAVVoIKZkxTjTgmw2WdFk8kc",
+          "date": "2025-10-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAgji5Tmss_TYa39iTw0OskAVGQLH7ovM_ZvAW3UXEyzzc"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-09-10",
+      "title": "Special Town Board Meeting - September 10, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-09-10",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250910.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB9zzqUmJw-QZMJFmNN9YSxAVU_-SodJxjGYJ2xgc0DOwI",
+          "date": "2025-09-10",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAODA2uX2w6Ta-1zqddp9W7AUKf-_Ro-ymn88xWg0oyXqI"
+        },
+        {
+          "label": "Minutes (Draft) - September 10, 2025",
+          "filename": "Minutes_STBM_20250910_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDVt6H0xvSeTrtGnBjM6O5jAZEjJqjZ4Aw7K67NGIeQz2o",
+          "date": "2025-09-10",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAODA2uX2w6Ta-1zqddp9W7AUKf-_Ro-ymn88xWg0oyXqI"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-09-08",
+      "title": "Regular Town Board Meeting - September 8, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-09-08",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250908.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBZc4rMri8XTYmcYNoZPFEVAd748ydjACQWsHzZ-i3ELyY",
+          "date": "2025-09-08",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBL-SnxqN64RakqjNFfRoGkAU72lMyTPyNJ5caRwP3_X8A"
+        },
+        {
+          "label": "Minutes (Draft) - September 8, 2025",
+          "filename": "Minutes_RTBM_20250908_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDEhyqhaQwxS7x6C8SbwDMSActDu6PGSMCiMYRVkWwGAzk",
+          "date": "2025-09-08",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBL-SnxqN64RakqjNFfRoGkAU72lMyTPyNJ5caRwP3_X8A"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-08-11",
+      "title": "Regular Town Board Meeting - August 11, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-08-11",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250811.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDwS39wRRtkS5A1FUahu86KAbSHM1O6CITO99l2tAVLfeQ",
+          "date": "2025-08-11",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmt2Gvn2JsQY3U6FtZaMjSAfzDGA0vfpkN5CYUzVIJx7g"
+        },
+        {
+          "label": "Minutes (Draft) - August 11, 2025",
+          "filename": "Minutes_RTBM_20250811_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQANkCo8y1iQSrRUNy56hJ1eAdx5Ul_HAXcYxlc1PQB9XI0",
+          "date": "2025-08-11",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmt2Gvn2JsQY3U6FtZaMjSAfzDGA0vfpkN5CYUzVIJx7g"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-07-30",
+      "title": "Special Town Board Meeting - July 30, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-07-30",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250730.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCZPMbpWGx5T7yo6cgqea4kAZi4PpJNxyqjpBOEVnKM5r4",
+          "date": "2025-07-30",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAe8CQCTslSSIohNrJZ363zAXQjoCRhnjoPEIDHO7r8szc"
+        },
+        {
+          "label": "Minutes - July 30, 2025",
+          "filename": "Minutes_STBM_20250730.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDqVLWuoMHPSKgekwRHuEIHAXh7uWhpwwbz79VdRncMUsk",
+          "date": "2025-07-30",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAe8CQCTslSSIohNrJZ363zAXQjoCRhnjoPEIDHO7r8szc"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-07-14",
+      "title": "Regular Town Board Meeting - July 14, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-07-14",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250714.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA9CInC8COPQ57hezwzzVOXAfar4s8KtCqe3t2troiOBiU",
+          "date": "2025-07-14",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAhYXzCCCt0Qat9MJSYxqGSAY4Z3CmRRdpYeGDXOYQK-Sw"
+        },
+        {
+          "label": "Minutes - July 14, 2025",
+          "filename": "Minutes_RTBM_20250714.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQD3CtcFyaqzR477DseJdZEPAYcRVr5KYfixjEwCUtFh2NQ",
+          "date": "2025-07-14",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAhYXzCCCt0Qat9MJSYxqGSAY4Z3CmRRdpYeGDXOYQK-Sw"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-07-01",
+      "title": "Special Town Board Meeting - July 1, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-07-01",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250701.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAoiRCE1v8tTaEz1YWH_Yq4AaPd9I4WBND4NpKH6HSb4KQ",
+          "date": "2025-07-01",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBcw7GHIKWCSIxyXoWyo-IoAUqbGvUq7p8hzeFyt7wfK9o"
+        },
+        {
+          "label": "Minutes - July 1, 2025",
+          "filename": "Minutes_STBM_20250701.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAWmv4rRoSkR7gj4NZcYZX7AXfcWpamFg_k5HQ0bTLl6ME",
+          "date": "2025-07-01",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBcw7GHIKWCSIxyXoWyo-IoAUqbGvUq7p8hzeFyt7wfK9o"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-06-18",
+      "title": "Special Town Board Meeting - June 18, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-06-18",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250618.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAwJOLqXv3TSZzzGGTnbrvrAVVKSIOu8gVrD5AoUCA1k6w",
+          "date": "2025-06-18",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDw9KKUAyUmQ7ME_9Q2skb6AQRSj9kRBN9ZcJMAJ0QRgQE"
+        },
+        {
+          "label": "Minutes - June 18, 2025",
+          "filename": "Minutes_STBM_20250618.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCODMuLf7yvTolMxQGMK6SwAcpX8lQ0T3R5-RdUiysMSAo",
+          "date": "2025-06-18",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDw9KKUAyUmQ7ME_9Q2skb6AQRSj9kRBN9ZcJMAJ0QRgQE"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-06-02",
+      "title": "Regular Town Board Meeting - June 2, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-06-02",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250602.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAv6SJRH-GCSprZwTGkyK0vAZkvDABV4kTdzde6PsH7ebA",
+          "date": "2025-06-02",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAN7iiK77yqQL-rkMs5POxsAeW1wbayQcjNPTNR7M5WJBM"
+        },
+        {
+          "label": "Minutes - June 2, 2025",
+          "filename": "Minutes_RTBM_20250602.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDi5C-rhQ0kS516MqmImKFxAVsZaSH1-hAK7uXiphsAjHY",
+          "date": "2025-06-02",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAN7iiK77yqQL-rkMs5POxsAeW1wbayQcjNPTNR7M5WJBM"
+        }
+      ]
+    },
+    {
+      "id": "board-of-review-2025-06-02",
+      "title": "Board of Review - June 2, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-06-02",
+      "documents": [
+        {
+          "label": "Board of Review Agenda",
+          "filename": "Agenda_BOR_20250602.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCRd47S1vjFT61-VktRvWUcAT-Mza52auQKKCDmdwsf6p8",
+          "date": "2025-06-02",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBkl6OCJP_CT6rY_a_WOJjAAdycf8Ad1oAfR_DJzWfmRx8"
+        },
+        {
+          "label": "Board of Review Minutes - June 2, 2025",
+          "filename": "Minutes_BOR_20250602.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCi9yKF1DNUR4gKwKcdXEw1AZEaFBolaJ07EYHPgeqj0iw",
+          "date": "2025-06-02",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBkl6OCJP_CT6rY_a_WOJjAAdycf8Ad1oAfR_DJzWfmRx8"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-05-05",
+      "title": "Regular Town Board Meeting - May 5, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-05-05",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250505.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCh35Ub-hmHSJxOOC93AT5kAQir_CrzyLAYIBpaL1pY0DY",
+          "date": "2025-05-05",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCKNy2ig1jMTqLV1u4KNSY3ARI0RClEjSQ2HkZA349CQpg"
+        },
+        {
+          "label": "Minutes - May 5, 2025",
+          "filename": "Minutes_RTBM_20250505.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDCAHDa7hMSSIoRmVfCho48AUD2YhusmRohq94tEsVWI54",
+          "date": "2025-05-05",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCKNy2ig1jMTqLV1u4KNSY3ARI0RClEjSQ2HkZA349CQpg"
+        }
+      ]
+    },
+    {
+      "id": "annual-town-meeting-2025-05-05",
+      "title": "Annual Town Meeting - May 5, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-05-05",
+      "documents": [
+        {
+          "label": "Annual Town Meeting Agenda",
+          "filename": "Agenda_Annual-Town-Meeting_20250505.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBI5CyjcAd-RbzMaYtZS3a0AV2jMOop2NiwFRF7Up6JDZY",
+          "date": "2025-05-05",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmJt0aLwVzS7nTgCKOoeVGAY_UMjg0YCRV-88LD94un7Y"
+        },
+        {
+          "label": "Minutes Annual Town Meeting 20250505 DRAFT",
+          "filename": "Minutes_Annual-Town-Meeting_20250505_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA1PTyN0-TMQZfej36q3g03AfUnF-F_qGODMhcSf98_KwM",
+          "date": "2025-05-05",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmJt0aLwVzS7nTgCKOoeVGAY_UMjg0YCRV-88LD94un7Y"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-04-21",
+      "title": "Special Town Board Meeting - April 21, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-04-21",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250421.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC-oMaSz4eeTrblQ-FOiadrAXznKltisMz867TsO2dNk_w",
+          "date": "2025-04-21",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgD8SXmd0tEnTI-1AlLJjxRMATFeIEmQkO8NHntYxSxMqWs"
+        },
+        {
+          "label": "Minutes (Draft) - April 21, 2025",
+          "filename": "Minutes_STBM_20250421_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBXzy8xvdAmSaMWanlZV3ZhARqFoOf9qhMs9tSx0nWfohE",
+          "date": "2025-04-21",
+          "posted": "2026-12-02",
+          "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgD8SXmd0tEnTI-1AlLJjxRMATFeIEmQkO8NHntYxSxMqWs"
+        }
+      ]
+    },
+    {
+      "id": "annual-town-meeting-2025-04-15",
+      "title": "Annual Town Meeting - April 15, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-04-15",
+      "documents": [
+        {
+          "label": "Annual Town Meeting Agenda",
+          "filename": "Agenda_Annual-Town-Meeting_20250415.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCAdbx-puYORosTv-uFAdxVAedNA1XLg5hQQS5vS9cCEFg",
+          "date": "2025-04-15",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBpn5fyXz-yQJbaB6g8E3WDATpEuJ4gUiO2UUfpRlkj7_Q"
+        },
+        {
+          "label": "Minutes Annual Town Meeting",
+          "filename": "Minutes_Annual-Town-Meeting_20250415.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAciV8jvqDZRJhcbGL-oESDAZiE4eERfsWEBIxsV-3QWko",
+          "date": "2025-04-15",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBpn5fyXz-yQJbaB6g8E3WDATpEuJ4gUiO2UUfpRlkj7_Q"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-04-15",
+      "title": "Special Town Board Meeting - April 15, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-04-15",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250415.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAvvuITgO0_R6F_HWD10Zl5AbkqQBWAFr22SGL7Dk9YraU",
+          "date": "2025-04-15",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCEtsMsBJvwR5pWPCubE8wLARR2Nv3viovnmxSicxXbyNw"
+        },
+        {
+          "label": "Minutes - April 15, 2025",
+          "filename": "Minutes_STBM_20250415.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCW_bik_MwtSrfNRCpClybUAdhiWAPGrMG62dRfm5vDAkA",
+          "date": "2025-04-15",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCEtsMsBJvwR5pWPCubE8wLARR2Nv3viovnmxSicxXbyNw"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-04-07",
+      "title": "Regular Town Board Meeting - April 7, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-04-07",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250407.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCBlD_IcsybR6sZ7A6O81aTAdfOeFSaonmlisXRlz_RpgQ",
+          "date": "2025-04-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB9-cqHU4HUQ4uA6QnCP214AViiJYLpvGsXI6CS3bs6lss"
+        },
+        {
+          "label": "Minutes - April 7, 2025",
+          "filename": "Minutes_RTBM_20250407.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQApnXClmewNRL2b-0kEt6xlAXHQEJZLaFs5uCYmkr4gMa8",
+          "date": "2025-04-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB9-cqHU4HUQ4uA6QnCP214AViiJYLpvGsXI6CS3bs6lss"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-03-10",
+      "title": "Special Town Board Meeting - March 10, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-03-10",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250310.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCPLRZvpMhHR4YsVfFayKvcAeEVcJ8QIIQu5H34R_3u9Ss",
+          "date": "2025-03-10",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAyJIVqdsAXTJFW3hzvOKKVAQTcoUL6-QL_IeOPOzzLTZ8"
+        },
+        {
+          "label": "Minutes - March 10, 2025",
+          "filename": "Minutes_STBM_20250310.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDczRGjhs9VSrf6aFb2m2wfAQWAVCXINGXECOYXDgOJkss",
+          "date": "2025-03-10",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAyJIVqdsAXTJFW3hzvOKKVAQTcoUL6-QL_IeOPOzzLTZ8"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-03-07",
+      "title": "Special Town Board Meeting - March 7, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-03-07",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250307.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDzuZAPRG03SqOLeUeACM81Ac-nH1M54Q8zLh8JF8DagKU",
+          "date": "2025-03-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDc1bbBPzxHSplo9UDC6WOBATzphUnsHyowkCm3vI0iXBI"
+        },
+        {
+          "label": "Minutes - March 7, 2025",
+          "filename": "Minutes_STBM_20250307.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAVY9Ph6HrQSa1iWU1LFXsMAbm8vFmokoFgxx1l9cyeu1M",
+          "date": "2025-03-07",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDc1bbBPzxHSplo9UDC6WOBATzphUnsHyowkCm3vI0iXBI"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-03-03",
+      "title": "Regular Town Board Meeting - March 3, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-03-03",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250303.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBsU_OSMiCQQ4vJD1Be5iZNAR8rpjhg230s7RAXG-tj0g4",
+          "date": "2025-03-03",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCnHKVO2jWTR5O6mmuZg_1xAfBxj0-QLYKdkAevSo87Y_4"
+        },
+        {
+          "label": "Minutes - March 3, 2025",
+          "filename": "Minutes_RTBM_20250303.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC0YV_Hb4JuTLkpnqezSu_nAXa_4_dBriJ5H1F9l2zx29I",
+          "date": "2025-03-03",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCnHKVO2jWTR5O6mmuZg_1xAfBxj0-QLYKdkAevSo87Y_4"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-02-22",
+      "title": "Special Town Board Meeting - February 22, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-02-22",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250222.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDLJZC-7KVpQYISC0l2vGtrAfwsGt8VkKSJ-I0Z0hhVrH8",
+          "date": "2025-02-22",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAJMjLzmCnESISijzFS25MxAbCgnhKJ57n3sZmdlxWYoTs"
+        },
+        {
+          "label": "Minutes - February 22, 2025",
+          "filename": "Minutes_STBM_20250222.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDf5AJZBV-fQ6zvszt8p8SKAda8BL1VkI8Z28H8d0uAarA",
+          "date": "2025-02-22",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAJMjLzmCnESISijzFS25MxAbCgnhKJ57n3sZmdlxWYoTs"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-02-12",
+      "title": "Special Town Board Meeting - February 12, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-02-12",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250212.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQALfh32oXsKSqiY8setwBBhAdhMiwkMdrOTgKzwOv4iO9c",
+          "date": "2025-02-12",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBSJyge-wAGRbrzC3qXwYCfASa9VL9uZnY4PlmkRQz6hMg"
+        },
+        {
+          "label": "Minutes - February 12, 2025",
+          "filename": "Minutes_STBM_20250212.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCgsa1CXDdNS6jh5h4msmVKAS8sPvHVGoTCXHiSL6XCsQs",
+          "date": "2025-02-12",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBSJyge-wAGRbrzC3qXwYCfASa9VL9uZnY4PlmkRQz6hMg"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-02-03",
+      "title": "Regular Town Board Meeting - February 3, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-02-03",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250203.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCmYxxLRpjrQ575Nao5vKc2AU3Ic3t90GqLYo1hY9QQVS0",
+          "date": "2025-02-03",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCE1gT6yy1kSrNs5QoyhVIGARSw2QIRewy143sCKtB8OqI"
+        },
+        {
+          "label": "Minutes - February 3, 2025",
+          "filename": "Minutes_RTBM_20250203.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCPYi8stiVOTLLmaOtcSx3XATRpAzQ6ZIxmO1Lv53BPsf0",
+          "date": "2025-02-03",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCE1gT6yy1kSrNs5QoyhVIGARSw2QIRewy143sCKtB8OqI"
+        }
+      ]
+    },
+    {
+      "id": "special-2025-01-08",
+      "title": "Special Town Board Meeting - January 8, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-01-08",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20250108.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB191XaRS74Ra8s5i1jdXW6ATtmlVL6_VswLm49K7SC7RM",
+          "date": "2025-01-08",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAB2TysRNsDTbgDmzbv8zdwAQpH_F0q0eVZj3nyJakZCC4"
+        }
+      ]
+    },
+    {
+      "id": "regular-2025-01-06",
+      "title": "Regular Town Board Meeting - January 6, 2025",
+      "type": "regular",
+      "status": "complete",
+      "date": "2025-01-06",
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20250106.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC-jwumwA5kTbCq9RwATp_HATbxNqMh2Rirzpjbyft0K0k",
+          "date": "2025-01-06",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB76LoTBbm-SJ43IZoGDNtMAbw9RnOgzhdra80uD8nv9-Q"
+        },
+        {
+          "label": "Minutes - January 6, 2025",
+          "filename": "Minutes_RTBM_20250106.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDqSKYXREVeRbXeYyJbS-eYARGSvPUApT-4xg4Dvm-g4Sk",
+          "date": "2025-01-06",
+          "posted": "2026-12-02",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB76LoTBbm-SJ43IZoGDNtMAbw9RnOgzhdra80uD8nv9-Q"
+        }
+      ]
     }
   ],
   "sites": {
@@ -2975,6 +3851,158 @@
               "date": "2026-01-26",
               "posted": "2026-09-30",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20251124.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQB2I6DLNHcAT7KDzbFgQG_SAa5lSfmfKJO26V5g13oeEaM",
+              "date": "2025-11-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20251027.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBsfmwzr1jlTYQPXby5uBOfAeL4w8-kTf8j3GJCaDorLyg",
+              "date": "2025-10-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission All-Terrain Vehicle Utility Terrain Vehicle Sign Committee Agenda",
+              "filename": "Agenda_PC-ATV-UTV-Sign-Committee_20251027.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAZHm8pKoWCR5tp1yH_xc6XAbCEY07VOrLteR2QmiH0sog",
+              "date": "2025-10-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission 20251027 DRAFT",
+              "filename": "Minutes_PC_20251027_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDFkXAfFZkES7GgC9mRiBbTAX1wbgHyQ0c1ScwRv5qaK9Y",
+              "date": "2025-10-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250922.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAdzI-OcnAhS4ye7-HTlrJqAdscKAJrSAFbhAxRgtM3gPg",
+              "date": "2025-09-22",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission",
+              "filename": "Minutes_PC_20250922.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC8ccZl5NktQY7q2f8JtJKuAYAWAx84DjHIgeTTmthGaBg",
+              "date": "2025-09-22",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250825.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDTKZa4jHA-RZ40F0ksn5XuAUHr7Iy4tH4egvBop80Zf6U",
+              "date": "2025-08-25",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission 20250825 DRAFT",
+              "filename": "Minutes_PC_20250825_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDWwDTkHhZBQ5f3Wxn1Jwz_AULsRD6X5GXFz9mADTbVbSI",
+              "date": "2025-08-25",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250728.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBLEh-Rm3avQpcgI-cKVi1cAaFYXDMhxzsaPfEJMQFYPhc",
+              "date": "2025-07-28",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250623.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDUr9n5JEFySoI9yam6zKTnAWsKGPBgeUcqEm3--zLG9UQ",
+              "date": "2025-06-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission 20250623 DRAFT",
+              "filename": "Minutes_PC_20250623_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCV30SHQV9zSKf0H1Q6YwA6AfWMTJHmWPfDv-C1riUZJ1I",
+              "date": "2025-06-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250519.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAKrCYuYbXqQrkqLAfPYeYKASSsAMLKbIEADswgQ9dQ9bY",
+              "date": "2025-05-19",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission",
+              "filename": "Minutes_PC_20250519.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBT3fOi5edBSJwb5HeNrJeqAZDMlQdMkeEn-zHSXwKwDts",
+              "date": "2025-05-19",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250428.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC7jdOdXiNNRqWVpNJ8kkXNAeg0eoi3NbXvjgev_Ea1yFY",
+              "date": "2025-04-28",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission",
+              "filename": "Minutes_PC_20250428.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQD83ukGzAJJRZaqkCeoxlyDASeiH42Wh1O4coCQLlKq-9U",
+              "date": "2025-04-28",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250324.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAH4s1TP6WgTZVcqLTgV1xtAWZY97nYuabl1Cf9vpBjkIU",
+              "date": "2025-03-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission",
+              "filename": "Minutes_PC_20250324.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCjYHBCr9jTQJpXybQE0cJyAQgwposRulf1wiCngpEaCOc",
+              "date": "2025-03-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250224.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAXtQuMeY2iRL6LiSNZb5ryAbm5awmEwlLjGOdlnSCdJws",
+              "date": "2025-02-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20250127.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQDgOR0PAIncRYxxWcMjYyauAfHjLWt5NQ3oxPn_ZEMKzlY",
+              "date": "2025-01-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
             }
           ]
         },
@@ -3075,6 +4103,118 @@
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQCIqdE3HR9JR7GsDwnXcvTVAUkmeVqXIuNZ2xmZsPr8BuA",
               "date": "2026-01-28",
               "posted": "2026-09-30",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250924.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBpdJI1p0RjT6Z34WHdA91UAcJIFyO6jVETO6sCWKLsFGs",
+              "date": "2025-09-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250924.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDGeKIhx4JPRp4tRjm5Ty15AbT5E7jnzgXpuszWpbTmm04",
+              "date": "2025-09-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250827.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAnnVc5g491Sodq6LXrJv6RAbITUDBoSEUIbns3KPK0piI",
+              "date": "2025-08-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250827.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC6JkJQzvlDTY3FPfz-zxLzAUu3fameUNlkas8BkBXqwW0",
+              "date": "2025-08-27",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250723.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAodLEyLkIwSZpSc35nFjHpASRolzDinqzkWhM4sfBCqmc",
+              "date": "2025-07-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250723.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAx9vw_YxHcTZUoR19Ob87BAdL5IyIx82jJjY7J-ZSvBL8",
+              "date": "2025-07-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250625.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAQt-KUz04NTII8msvzol8ZAQRylGOouc9pPknRzOJu-v8",
+              "date": "2025-06-25",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250625.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCjeVqu7rJeSr0ZW4oUAMd_AZI-jwBnLxY2_KAGLw9lEKc",
+              "date": "2025-06-25",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250528.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAzmAUzQ3k6Tb7bwvoG6hF_AVPhjoibSTkkiV6d14G2WUA",
+              "date": "2025-05-28",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250528.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBk_-8mK0I2Q6bRPYoAEYuCATewO8_l37dXBx7qoU8qFDY",
+              "date": "2025-05-28",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250423.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDUQ_2kSt8oTqSlGhjeXxehAbVnIda43Ik0CXKTDgMS0hU",
+              "date": "2025-04-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250423.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAEZ3qNIpEWTLv7u58NOt4ZAT1mFE4VlYv7H3Za8fidkRM",
+              "date": "2025-04-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20250115.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDXrB0ZRv0kR6gA2pxSWv7GASOWwBbgFO1SVTYnngg__qM",
+              "date": "2025-01-15",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20250115.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDVIMmkJRlNR795XNHMEHh2AcAGSn70V4N-dW0pEeJ8JUs",
+              "date": "2025-01-15",
+              "posted": "2026-12-02",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
             }
           ]
@@ -3179,6 +4319,27 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCjhF5qf7uIR7Oj50bYMUuBAXofC-qXf2S3vlpuuhnLvI4",
               "date": "2026-01-08",
               "posted": "2026-09-30"
+            },
+            {
+              "label": "NEMSD Agenda",
+              "filename": "Agenda_NEMSD_20251217.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAYkBaJ6b3iQrwO81TeozlUAXlt6IVyFAyClAOuittspq4",
+              "date": "2025-12-17",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "NEMSD Agenda",
+              "filename": "Agenda_NEMSD_20250826.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDgTy8tQ1Z6RZhAdYrxyUBRAbVbmZqwxJTRt1sQvejbZOs",
+              "date": "2025-08-26",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "NEMSD Agenda",
+              "filename": "Agenda_NEMSD_20250117.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDUfB2qgf1hQKmdqdjwQ4iCAZDl-wI-ddFizO02LSVGYjU",
+              "date": "2025-01-17",
+              "posted": "2026-12-02"
             }
           ]
         },
@@ -3240,6 +4401,48 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCX05euw_aqRLdFC-g_O8yxAROenKQKPhUf9lSa8aEQCSc",
               "date": "2026-01-13",
               "posted": "2026-09-30"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20251014.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBLdwd1h7OAT4CS1UWEGra6AYCInp8b1Q5jEQMq8AzoTP4",
+              "date": "2025-10-14",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20250909.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC8ojZXEdq3QrkPYclZw3N1AUXtCG37Vb5s6DTf27ka9AE",
+              "date": "2025-09-09",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20250812.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBfS8du0HmhTKTtKGGEIzY1AdfB94zdxwsD9Ph3pec3ELM",
+              "date": "2025-08-12",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20250708.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC-BgeJAnpkRa7TK_Ugdp0GAbk8_vPUP1rpQFUbY6ylMRU",
+              "date": "2025-07-08",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20250610.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBZthiG-zLOQLS3OEuFz36_AZhm_gCbZYzQthSoowEVHEc",
+              "date": "2025-06-10",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20250513.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBZMVHm9aKJQaSe4J-ZOp6FASEXQFtP0idb6eD3ZAVEr7w",
+              "date": "2025-05-13",
+              "posted": "2026-12-02"
             }
           ]
         }
