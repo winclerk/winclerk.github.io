@@ -3321,11 +3321,12 @@
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBcw7GHIKWCSIxyXoWyo-IoAUqbGvUq7p8hzeFyt7wfK9o"
         },
         {
-          "label": "Minutes - July 1, 2025",
-          "filename": "Minutes_STBM_20250701.pdf",
+          "label": "Minutes (Draft) - July 1, 2025",
+          "filename": "Minutes_STBM_20250701_DRAFT.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAWmv4rRoSkR7gj4NZcYZX7AXfcWpamFg_k5HQ0bTLl6ME",
           "date": "2025-07-01",
           "posted": "2026-12-02",
+          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBcw7GHIKWCSIxyXoWyo-IoAUqbGvUq7p8hzeFyt7wfK9o"
         }
       ]
@@ -3893,8 +3894,8 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
             },
             {
-              "label": "Minutes Planning Commission",
-              "filename": "Minutes_PC_20250922.pdf",
+              "label": "Minutes Planning Commission 20250922 DRAFT",
+              "filename": "Minutes_PC_20250922_DRAFT.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC8ccZl5NktQY7q2f8JtJKuAYAWAx84DjHIgeTTmthGaBg",
               "date": "2025-09-22",
               "posted": "2026-12-02",
