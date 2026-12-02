@@ -2,59 +2,6 @@
   "meetings": [
     {
       "id": "special-2026-12-02",
-      "title": "Special Town Board Meeting - December 2, 2026",
-      "type": "special",
-      "status": "upcoming",
-      "date": "2026-12-02",
-      "time": "8:00 AM",
-      "location": "Winchester Town Hall",
-      "documents": [
-        {
-          "label": "Special Meeting Agenda",
-          "filename": "Agenda_STBM_20261202.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDCfPdilGGgTpZgbA2uo0QQAbJNBiJENuSDjyFQFqAd--g",
-          "date": "2026-12-02",
-          "posted": "2026-11-30"
-        },
-        {
-          "label": "Contract ToW NLDC AIS 2027",
-          "filename": "Contract_ToW-NLDC-AIS_2027.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDM69Xif48YT4iPq_FQ3UjpAWdjZC9F-7zjiXUQGID31t4",
-          "date": "2026-12-01",
-          "posted": "2026-12-01"
-        },
-        {
-          "label": "Report NLDC AIS 2026",
-          "filename": "Report_NLDC-AIS_2026.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQChccFRN2d9QbeCGcf6CkHUAXGr7yrnhfVaa_Y3mQGxJH8",
-          "date": "2026-12-01",
-          "posted": "2026-12-01"
-        },
-        {
-          "label": "2026-07 Transportation Funding Resolution",
-          "filename": "Resolution_2026-07_Transportation-Funding_20261118.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDKEOj5MoPsT5iFWpdpQf2CAad3fLfUBpA3A1NsFdPWw08",
-          "date": "2026-11-18",
-          "posted": "2026-12-01"
-        },
-        {
-          "label": "Danny Dye Form Associated Bank 100",
-          "filename": "Form_AB-100_Danny-Dye_20261021.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDYD04G-_c3Tpr518RR3YWvAQ-f7xT24CE9kl0uNp6RNK8",
-          "date": "2026-10-21",
-          "posted": "2026-12-01"
-        },
-        {
-          "label": "Danny Dye Form Associated Bank 101",
-          "filename": "Form_AB-101_Danny-Dye_20261021.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCg_C29euvpTYdAcOMS7vBEAfX2ctvBrPDX7qcahnFHntg",
-          "date": "2026-10-21",
-          "posted": "2026-12-01"
-        }
-      ]
-    },
-    {
-      "id": "budget-hearing-and-special-meetings-2026-12-02",
       "title": "Budget Hearing and Special Meetings",
       "type": "special",
       "status": "upcoming",
@@ -125,6 +72,57 @@
             }
           ],
           "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAGfnahinW2SJqJHm5jte--AXHlg4nLOCdRMBrYEDhA7rw"
+        }
+      ]
+    },
+    {
+      "id": "special-2026-12-02",
+      "title": "Special Town Board Meeting - December 2, 2026",
+      "type": "special",
+      "status": "complete",
+      "date": "2026-12-02",
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20261202.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBtMf6VdoXNS4nxcuFISgXbAUr0ShucTKwgJgZ2aZzp-ZU",
+          "date": "2026-12-02",
+          "posted": "2026-12-02"
+        },
+        {
+          "label": "Contract ToW NLDC AIS 2027",
+          "filename": "Contract_ToW-NLDC-AIS_2027.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA02es1smfTQ6zrL529CB1tAZj9lcIvgqdAogsr3oRhm9k",
+          "date": "2026-12-02",
+          "posted": "2026-12-02"
+        },
+        {
+          "label": "Report NLDC AIS 2026",
+          "filename": "Report_NLDC-AIS_2026.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBNvXkC8B2PSpjvfXlF19VkAS62ZKh8bNoiKtu1p2HAuBA",
+          "date": "2026-12-02",
+          "posted": "2026-12-02"
+        },
+        {
+          "label": "2026-07 Transportation Funding Resolution",
+          "filename": "Resolution_2026-07_Transportation-Funding_20261118.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDiiPHi6vjhTLgteQVvdIxfAYNdZ-BmpGXGjpL1Iw5jbKI",
+          "date": "2026-11-18",
+          "posted": "2026-12-02"
+        },
+        {
+          "label": "Danny Dye Form Associated Bank 100",
+          "filename": "Form_AB-100_Danny-Dye_20261021.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQABOPP7AwkvRaizsoUo-5YCAaASf9EF5fFoJgXNhnxPD1I",
+          "date": "2026-10-21",
+          "posted": "2026-12-02"
+        },
+        {
+          "label": "Danny Dye Form Associated Bank 101",
+          "filename": "Form_AB-101_Danny-Dye_20261021.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC0qZMsrihBQZNpmdPYzoBFAad3hfwial3q8yl2zM6Pye0",
+          "date": "2026-10-21",
+          "posted": "2026-12-02"
         }
       ]
     },
@@ -5634,6 +5632,13 @@
         {
           "name": "Resolutions",
           "documents": [
+            {
+              "label": "2026-07 Transportation Funding Resolution",
+              "filename": "Resolution_2026-07_Transportation-Funding_20261118.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQD2a5eg7zv2QoG6P6SHr6gmAa1LJ6VrVF-iUG1yb7U4K8w",
+              "date": "2026-11-18",
+              "posted": "2026-12-02"
+            },
             {
               "label": "2026-06 Veterans Day Resolution",
               "filename": "Resolution_2026-06_Veterans-Day_20261012.pdf",
