@@ -14,7 +14,8 @@ on:
         type: choice
         options:
           - "2025"
-        default: "2025"
+          - "2024"
+        default: "2024"
         required: true
       dry_run:
         description: "Dry run: list the plan, copy nothing"
