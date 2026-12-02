@@ -597,7 +597,7 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
 }
 
 /* ---------- Records Portal topbar (inner pages) ---------- */
-.topbar-portal { height: 64px; }
+.topbar-portal { height: 86px; }  /* tall enough for the 70px town seal */
 .portal-brand {
   display: flex;
   align-items: center;
@@ -655,10 +655,11 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   transition: color 0.15s;
 }
 .town-link:hover { color: var(--td); }
-.town-link .seal-logo { width: 28px; height: 28px; }
+.town-link .seal-logo { width: 70px; height: 70px; }
 
 @media (max-width: 700px) {
   .topbar-portal { height: 56px; }
+  .town-link .seal-logo { width: 28px; height: 28px; }
   .portal-brand-icon { width: 32px; height: 32px; }
   .portal-brand-name { font-size: 16px; }
   .portal-brand-sub { font-size: 8.5px; letter-spacing: 0.08em; }
@@ -669,19 +670,20 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
 .town-link-solo { padding-left: 0; border-left: 0; }
 
 /* ---------- Site-wide search (top bar) ---------- */
-/* The top bar is a 3-column grid: brand | search | links. The two outer
-   columns share the leftover space equally, so the search box sits at the
-   exact center of the page whenever there is room. Each column is at least
-   as wide as its content, so nothing can overlap: on tighter screens the
-   right-side links shrink first (see breakpoints below), then the search
-   box narrows, and under 700px it becomes an icon. */
+/* The top bar is a 3-column grid: brand | search | links. The outer
+   columns are exactly as wide as their content and the middle column takes
+   all the space between them, so the search box sits centered between the
+   end of the "Records Portal" text and the links/seal on the right (equal
+   gap on each side). Nothing can overlap: on tighter screens the right-side
+   links shrink first (see breakpoints below), then the search box narrows,
+   and under 700px it becomes an icon. */
 .topbar-portal {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   column-gap: 24px;
 }
 .topbar-portal .portal-brand { grid-column: 1; justify-self: start; }
-.topbar-portal .portal-search { grid-column: 2; }
+.topbar-portal .portal-search { grid-column: 2; justify-self: center; }
 .topbar-portal .topbar-links { grid-column: 3; justify-self: end; }
 .portal-search {
   display: flex;
@@ -690,6 +692,7 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
      logo and the links for as long as possible. Capped at 310px so the
      links fit inside the 1100px content column on wide screens. */
   width: clamp(200px, calc(100vw - 740px), 310px);
+  max-width: 100%;
   min-width: 0;
 }
 .ps-open { display: none; }
