@@ -41,12 +41,13 @@ FLAT_SITES = [
         # SharePoint library ("name"), the heading shown on the portal
         # ("label"), and what to publish:
         #   "folder": only files inside that one folder (no subfolders)
+        #   "folders": only files inside each of these folders (no subfolders)
         #   "max_depth": 0 -> only files at the library root (no subfolders)
         # Anything else in the library (working files, recordings, maps,
         # Internal Only, etc.) is never published.
         "libraries": [
             {"name": "Planning Commission",   "label": "Planning Commission",     "folder": "Agendas & Minutes"},
-            {"name": "WTLC",                  "label": "Winchester Town Lakes Committee (WTLC)", "max_depth": 0},
+            {"name": "WTLC",                  "label": "Winchester Town Lakes Committee (WTLC)", "folders": ["Agendas", "Minutes"]},
             {"name": "NEMSD",                 "label": "Northwoods EMS District", "max_depth": 0},
             {"name": "Fire Department",       "label": "Fire & Rescue",           "max_depth": 0},
         ],
@@ -95,9 +96,21 @@ FLAT_SITES = [
 
 ICAL_URL = "https://winchesterwi.com/?post_type=tribe_events&ical=1&eventDisplay=list"
 
-# Meeting recordings (YouTube links) are listed in the Video column of the
-# website's Board Agendas & Minutes table. The table is server-rendered, so
-# its rows can be read straight from the page HTML.
+# Meeting recordings (YouTube links).
+# recordings.json in this repo is the permanent list. Each sync adds to it:
+#   1. New videos on the town's YouTube channel ("Winchester Meetings",
+#      @WinchesterMeetings). The meeting date is read from the video title,
+#      e.g. "Regular Town Board Meeting - November 9, 2026". A video whose
+#      title has no date is skipped and named in the sync log.
+#   2. Until the website cutover, the Video column of the website's Board
+#      Agendas & Minutes table. Set READ_WEBSITE_RECORDINGS to False once the
+#      website's agendas pages are retired.
+# A link is never removed automatically; to correct or remove one, edit
+# recordings.json in GitHub.
+YOUTUBE_CHANNEL_ID = "UCkK22rMaFDnYY6bWEkrK2Hw"
+YOUTUBE_FEED_URL = f"https://www.youtube.com/feeds/videos.xml?channel_id={YOUTUBE_CHANNEL_ID}"
+RECORDINGS_FILE = "recordings.json"
+READ_WEBSITE_RECORDINGS = True
 RECORDINGS_PAGE_URL = "https://winchesterwi.com/your-government/board-agendas-minutes/"
 WTLC_LABEL = "Winchester Town Lakes Committee (WTLC)"
 MEETING_KEYWORDS = ["regular town board meeting", "special town board meeting"]
@@ -394,7 +407,7 @@ def _recording_body(title, committees):
     return "Town Board"
 
 
-def fetch_recordings():
+def fetch_website_recordings():
     """Read every row with a video link from the website's agendas table.
     Returns [{date, title, url, body}], newest first, one entry per
     recording per date (the same video is sometimes listed under several
@@ -430,6 +443,133 @@ def fetch_recordings():
                     "body": _recording_body(title, committees)})
     out.sort(key=lambda x: x["date"], reverse=True)
     return out
+
+
+_MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july",
+     "august", "september", "october", "november", "december"], 1)}
+_MONTHS.update({m[:3]: i for m, i in list(_MONTHS.items())})
+_MONTHS["sept"] = 9
+
+
+def _video_id(url):
+    """YouTube video ID from any common link form, or None."""
+    m = re.search(r"(?:youtu\.be/|[?&]v=|youtube\.com/(?:live|shorts|embed)/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else None
+
+
+def _date_from_title(title):
+    """Meeting date written in a video title, as YYYY-MM-DD, or None.
+    Reads "November 9, 2026", "Nov 9 2026", "9 November 2026",
+    "11/9/2026", "11-9-26" and "11.9.26"."""
+    t = (title or "").lower()
+    m = re.search(r"\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", t)
+    if m and m.group(1) in _MONTHS:
+        return _ymd(int(m.group(3)), _MONTHS[m.group(1)], int(m.group(2)))
+    m = re.search(r"\b(\d{1,2})\s+([a-z]{3,9})\.?,?\s+(\d{4})\b", t)
+    if m and m.group(2) in _MONTHS:
+        return _ymd(int(m.group(3)), _MONTHS[m.group(2)], int(m.group(1)))
+    m = re.search(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b", t)
+    if m:
+        y = int(m.group(3))
+        return _ymd(y + 2000 if y < 100 else y, int(m.group(1)), int(m.group(2)))
+    return None
+
+
+def _ymd(y, mo, d):
+    try:
+        return datetime(y, mo, d).strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+
+
+def fetch_youtube_recordings():
+    """Videos on the town's YouTube channel feed (the newest 15 public
+    videos). Returns [{date, title, url, body}] for every video whose title
+    has a meeting date; names the others in the log."""
+    import xml.etree.ElementTree as ET
+    try:
+        r = requests.get(YOUTUBE_FEED_URL, timeout=20,
+            headers={"User-Agent": "Winchester-Sync/1.0"})
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+    except Exception as e:
+        print(f"  Warning: could not read the YouTube channel feed: {e}")
+        return []
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    out = []
+    for entry in root.findall("a:entry", ns):
+        vid = (entry.findtext("yt:videoId", default="", namespaces=ns) or "").strip()
+        title = (entry.findtext("a:title", default="", namespaces=ns) or "").strip()
+        if not vid:
+            continue
+        date = _date_from_title(title)
+        if not date:
+            print(f"  Note: YouTube video skipped, no meeting date in its title: \"{title}\" (https://youtu.be/{vid})")
+            continue
+        out.append({"date": date, "title": title, "url": f"https://youtu.be/{vid}",
+                    "body": _recording_body(title, "")})
+    return out
+
+
+def load_saved_recordings():
+    """The permanent list in recordings.json (empty if the file is missing
+    or unreadable, so a bad edit can never stop the sync)."""
+    try:
+        with open(RECORDINGS_FILE, encoding="utf-8") as f:
+            saved = json.load(f)
+        return [r for r in saved if isinstance(r, dict) and r.get("url") and r.get("date")]
+    except FileNotFoundError:
+        return []
+    except Exception as e:
+        print(f"  Warning: could not read {RECORDINGS_FILE}: {e}")
+        return None
+
+
+def collect_recordings():
+    """recordings.json plus anything new from the website table (until the
+    cutover) and the YouTube channel. New links are saved back to
+    recordings.json. Returns the full list, newest first."""
+    saved = load_saved_recordings()
+    if saved is None:
+        # The file exists but could not be read. Publish what the live
+        # sources give this run and leave the file alone for Luke to fix.
+        live = (fetch_website_recordings() if READ_WEBSITE_RECORDINGS else []) + fetch_youtube_recordings()
+        live.sort(key=lambda x: x["date"], reverse=True)
+        return live
+
+    merged = list(saved)
+    have = {(_video_id(r["url"]) or r["url"], r["date"]) for r in merged}
+    known_ids = {k[0] for k in have}
+    added = []
+
+    if READ_WEBSITE_RECORDINGS:
+        # The website lists the same video under each meeting it covers
+        # (e.g. an annual meeting and a regular meeting on one recording),
+        # so new website rows are matched on video and date together.
+        for r in fetch_website_recordings():
+            key = (_video_id(r["url"]) or r["url"], r["date"])
+            if key not in have:
+                have.add(key)
+                known_ids.add(key[0])
+                merged.append(r)
+                added.append(r)
+
+    # A channel video is new only if its video is not listed at all yet.
+    for r in fetch_youtube_recordings():
+        vid = _video_id(r["url"])
+        if vid in known_ids:
+            continue
+        known_ids.add(vid)
+        merged.append(r)
+        added.append(r)
+
+    merged.sort(key=lambda x: (x["date"], x.get("title", "")), reverse=True)
+    for r in added:
+        print(f"  New recording: {r['date']} {r['body']}: {r['title']} ({r['url']})")
+    if added or not os.path.exists(RECORDINGS_FILE):
+        write_github_file(RECORDINGS_FILE, json.dumps(merged, indent=2, ensure_ascii=False) + "\n")
+    return merged
 
 
 def _fetch_ical_events():
@@ -1095,11 +1235,12 @@ def _lib_cfg(lib):
     """Normalize a FLAT_SITES library entry. Plain strings (Governance,
     Elections) keep the original behavior: whole library, MAX_SCAN_DEPTH."""
     if isinstance(lib, str):
-        return {"name": lib, "label": lib, "folder": None, "max_depth": None}
+        return {"name": lib, "label": lib, "folder": None, "folders": None, "max_depth": None}
     return {
         "name": lib["name"],
         "label": lib.get("label", lib["name"]),
         "folder": lib.get("folder"),
+        "folders": lib.get("folders"),
         "max_depth": lib.get("max_depth"),
     }
 
@@ -1123,7 +1264,15 @@ def build_flat_site_data(token, site_config):
             print(f"    Warning: {e}")
             libraries_out.append({"name": label, "documents": []})
             continue
-        if cfg["folder"]:
+        if cfg["folders"]:
+            # Publish only the files directly inside each named folder
+            # (e.g. WTLC's "Agendas" and "Minutes"), never their subfolders
+            # or the library's other folders (Presentations, Resources,
+            # Internal Only).
+            docs = []
+            for folder in cfg["folders"]:
+                docs.extend(scan_library(token, drive_id, folder, None, depth=0, max_depth=0))
+        elif cfg["folder"]:
             # Publish only this folder's files. folder_label stays None so the
             # docs read as the library's own documents, not a sub-group.
             # max_depth (if given) lets subfolders inside that folder publish too.
@@ -1611,8 +1760,9 @@ def main():
         sites_data[site_config["key"]] = build_flat_site_data(token, site_config)
     data["sites"] = sites_data
 
-    print("Collecting meeting recordings from winchesterwi.com...")
-    data["recordings"] = fetch_recordings()
+    print("Collecting meeting recordings (recordings.json, YouTube channel"
+          + (", website" if READ_WEBSITE_RECORDINGS else "") + ")...")
+    data["recordings"] = collect_recordings()
     print(f"Found {len(data['recordings'])} recording(s).")
     sites_total = sum(
         len(lib["documents"])

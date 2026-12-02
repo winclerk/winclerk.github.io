@@ -274,12 +274,8 @@
 
 <script src="shared.js"></script>
 <script>
-// Next WTLC meeting banner: shows when an Agenda_WTLC_YYYYMMDD file dated
-// today or later is in the WTLC library (via data.json).
-loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WTLC)')).catch(() => {});
-</script>
-<script>
 (function () {
+  const WTLC = 'Winchester Town Lakes Committee (WTLC)';
   // Content copied from winchesterwi.com/your-government/lakes-committee/ (Oct 10, 2026).
   const UP = 'https://winchesterwi.com/wp-content/uploads/';
   const RECENT = 5;
@@ -391,12 +387,18 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
     ]}
   ];
 
-  // Meetings, newest first: [date YYYY-MM-DD (or YYYY for a yearly archive), title, agenda path, minutes path, video URL]
-  // Empty string = nothing posted.
-  const MEETINGS = [
+  // Website copies of past meetings, newest first:
+  // [date YYYY-MM-DD (or YYYY for a yearly archive), title, agenda path, minutes path, video URL]
+  // Empty string = nothing posted. Once data.json loads, any agenda, minutes
+  // or recording for the same date in SharePoint (WTLC › Agendas and
+  // WTLC › Minutes) or on the YouTube channel is shown instead of the
+  // website copy, and SharePoint meetings not listed here are added.
+  // The Jul 22, 2026 minutes are left out: the website row links to the
+  // June 24 minutes by mistake.
+  const WEBSITE_MEETINGS = [
     ['2026-09-23', 'Lakes Committee Meeting', '2026/09/Agenda-SEPTEMBER-23-2026-Winchester-Town-Lakes-Committee.docx', '2026/09/WTLC-min-9.23.2026.docx', ''],
     ['2026-08-26', 'Lakes Committee Meeting', '2026/09/Agenda-AUGUST-26-2026-Winchester-Town-Lakes-Committee.docx', '2026/09/WTLC-mins-8.26.2026.docx', ''],
-    ['2026-07-22', 'Lakes Committee Meeting', '2026/07/Agenda-JULY-22-2026-Winchester-Town-Lakes-Committee.docx', '2026/07/WTLCmin6.24.26.docx', ''],
+    ['2026-07-22', 'Lakes Committee Meeting', '2026/07/Agenda-JULY-22-2026-Winchester-Town-Lakes-Committee.docx', '', ''],
     ['2026-06-24', 'Lakes Committee Meeting', '2026/06/index.pdf', '2026/06/WTLCmin6.24.26.docx', ''],
     ['2026-05-27', 'Lakes Committee Meeting', '2026/05/Agenda-May-27-2026-Winchester-Town-Lakes-Committee-2.pdf', '2026/05/WTLC-mtg-05.27.2026.docx', ''],
     ['2026-04-22', 'Lakes Committee Meeting', '2026/04/Agenda-April-22-2026.pdf', '2026/04/WTLC.minutes.4-22-26.DRAFT_.pdf', ''],
@@ -421,6 +423,34 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
     ['2020-10-01', 'Lakes Committee Meeting', '', '2024/02/WTLC-Minutes-10-01-20.pdf', '']
   ];
 
+  // A posted file: { url, file } (file = file name, for the type icon and Draft tag)
+  const webFile = path => path ? { url: UP + path, file: path.split('/').pop() } : null;
+  const fromWebsite = () => WEBSITE_MEETINGS.map(([date, title, agenda, minutes, video]) =>
+    ({ date, title, agenda: webFile(agenda), minutes: webFile(minutes), video: video || '' }));
+
+  let MEETINGS = fromWebsite();
+
+  // SharePoint files and channel recordings replace the website copy for
+  // the same meeting date; SharePoint-only meetings are added.
+  function mergeLive(data) {
+    const lib = (((data.sites || {}).boardsCommissions || {}).libraries || []).find(l => l.name === WTLC);
+    const byDate = new Map(fromWebsite().map(m => [m.date, m]));
+    const get = date => {
+      if (!byDate.has(date)) byDate.set(date, { date, title: 'Lakes Committee Meeting', agenda: null, minutes: null, video: '' });
+      return byDate.get(date);
+    };
+    ((lib && lib.documents) || []).forEach(d => {
+      const m = /^(agenda|minutes)_wtlc_(\d{4})(\d{2})(\d{2})/i.exec(d.filename || '');
+      if (!m || !/^https:\/\//i.test(d.url || '')) return;
+      const date = `${m[2]}-${m[3]}-${m[4]}`;
+      get(date)[m[1].toLowerCase()] = { url: d.url, file: d.filename };
+    });
+    (data.recordings || []).forEach(r => {
+      if (r && /^https:\/\//i.test(r.url || '') && r.body === WTLC && isFullDate(r.date || '')) get(r.date).video = r.url;
+    });
+    MEETINGS = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const MONTHS = MONTHS_LONG.map(m => m.slice(0, 3));
   const ARROW = '<svg class="btn-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5"/></svg>';
@@ -434,23 +464,25 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
   const ext = path => (path.split('.').pop() || '').toLowerCase();
   const iconClass = e => e === 'pdf' ? 'icon-pdf' : (e === 'doc' || e === 'docx') ? 'icon-doc' : 'icon-file';
   const iconLabel = e => (e === 'docx' || e === 'doc') ? 'DOC' : (e.toUpperCase() || 'FILE');
-  const isDraft = path => /draft/i.test(path);
+  const isDraft = name => /draft/i.test(name);
   const isFullDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
   const parts = d => d.split('-').map(Number);
   const longDate = d => { const [y, m, day] = parts(d); return `${MONTHS_LONG[m - 1]} ${day}, ${y}`; };
   const shortDate = d => isFullDate(d) ? (() => { const [y, m, day] = parts(d); return `${MONTHS[m - 1]} ${day}, ${y}`; })() : d;
-  const headTitle = m => isFullDate(m[0]) ? `${m[1]} - ${longDate(m[0])}` : `${m[1]} - ${m[0]}`;
+  const todayYmd = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })();
+  const isUpcoming = m => isFullDate(m.date) && m.date >= todayYmd;
+  const headTitle = m => isFullDate(m.date) ? `${m.title} - ${longDate(m.date)}` : `${m.title} - ${m.date}`;
 
   /* ---------- Stat tiles ---------- */
   function renderStats() {
-    const latest = MEETINGS.filter(m => isFullDate(m[0])).sort((a, b) => b[0].localeCompare(a[0]))[0];
-    const years = MEETINGS.map(m => m[0].slice(0, 4)).sort();
+    const latest = MEETINGS.filter(m => isFullDate(m.date) && !isUpcoming(m)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const years = MEETINGS.map(m => m.date.slice(0, 4)).sort();
     document.getElementById('stat-tiles-container').innerHTML = `
       <div class="stat-tiles">
         <div class="stat-tile stat-tile-accent">
           <div class="stat-label">Most recent meeting</div>
-          <div class="stat-value">${esc(longDate(latest[0]))}</div>
-          <div class="stat-sub">${esc(latest[1])}</div>
+          <div class="stat-value">${esc(longDate(latest.date))}</div>
+          <div class="stat-sub">${esc(latest.title)}</div>
         </div>
         <div class="stat-tile">
           <div class="stat-label">Lake reports &amp; studies</div>
@@ -483,9 +515,9 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
   /* ---------- Meetings (quick cards, like town-board.html) ---------- */
   let showAll = false;
 
-  function fileQuickRow(name, path, typeClass, typeLabel, dateText) {
-    const e = ext(path);
-    const draft = isDraft(path) ? '<span class="file-tag tag-draft">Draft</span>' : '';
+  function fileQuickRow(name, f, typeClass, typeLabel, dateText) {
+    const e = ext(f.file);
+    const draft = isDraft(f.file) ? '<span class="file-tag tag-draft">Draft</span>' : '';
     return `
       <div class="quick-row">
         <div class="quick-left">
@@ -495,12 +527,12 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
             <div class="quick-meta file-meta"><span class="file-date">${esc(dateText)}</span><span class="file-tag ${typeClass}">${typeLabel}</span>${draft}</div>
           </div>
         </div>
-        <a class="quick-view" href="${esc(UP + path)}" target="_blank" rel="noopener">View${ARROW}</a>
+        <a class="quick-view" href="${esc(f.url)}" target="_blank" rel="noopener">View${ARROW}</a>
       </div>`;
   }
 
   function meetingCard(m) {
-    const [date, title, agenda, minutes, video] = m;
+    const { date, agenda, minutes, video } = m;
     const full = headTitle(m);
     const dateText = shortDate(date);
     const watch = video
@@ -523,7 +555,7 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
       <div class="quick-card">
         <div class="quick-head">
           <span class="quick-head-title">${esc(full)}</span>
-          <span class="quick-head-right">${watch}<span class="meeting-badge badge-complete">Complete</span></span>
+          <span class="quick-head-right">${watch}${isUpcoming(m) ? '<span class="meeting-badge badge-upcoming">Upcoming</span>' : '<span class="meeting-badge badge-complete">Complete</span>'}</span>
         </div>
         ${rows.join('')}
       </div>`;
@@ -642,6 +674,17 @@ loadData().then(data => renderNextBar(data, 'Winchester Town Lakes Committee (WT
   renderMeetings();
   renderDocs();
   renderContacts();
+
+  // Live data: SharePoint agendas/minutes, channel recordings, and the
+  // next-meeting banner (shown when an Agenda_WTLC_YYYYMMDD file dated today
+  // or later is in WTLC › Agendas). If data.json can't load, the website
+  // list above stays on the page.
+  loadData().then(data => {
+    renderNextBar(data, WTLC);
+    mergeLive(data);
+    renderStats();
+    renderMeetings();
+  }).catch(() => {});
 })();
 </script>
 
