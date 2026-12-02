@@ -10,10 +10,22 @@
   <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="election-timeline.css">
   <style>
+    /* Homepage hero: same 3-column grid as the tiles below, so the
+       records request box lines up exactly with the third tile column.
+       The logo + intro take the first two columns. */
     .hero-home {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 14px;
+      align-items: center;
+    }
+    .hero-main {
+      grid-column: 1 / span 2;
       display: flex;
       align-items: center;
       gap: 24px;
+      min-width: 0;
+      padding-right: 26px;
     }
     .hero-logo {
       width: 71px;
@@ -24,9 +36,104 @@
     }
     .hero-text { min-width: 0; }
     .hero-home p { margin-bottom: 0; }
+    /* ---------- Records request box (hero, right) ----------
+       To change where the button goes, edit the href on the
+       "hero-request-btn" link in the page below. */
+    .hero-request {
+      grid-column: 3;
+      box-sizing: border-box;
+      min-height: 132px;      /* same height as the tiles below */
+      padding: 14px 20px;
+      border: 1px solid rgba(165,150,100,0.6);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .hero-request-title {
+      margin: 0;
+      font-weight: 400;
+      font-family: 'Electrolize', monospace;
+      font-size: 15px;
+      line-height: 1.25;
+      color: #fff;
+    }
+    .hero-home .hero-request-text {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: rgba(255,255,255,0.72);
+      margin: 4px 0 0;
+      max-width: none;
+    }
+    .hero-request-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 0 14px;
+      border-radius: 17px;
+      background: var(--tan, #F5F2EC);
+      color: var(--td);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 0.15s ease, transform 0.16s ease-out;
+    }
+    .hero-request-btn svg { flex-shrink: 0; }
+    @media (hover: hover) and (pointer: fine) {
+      .hero-request-btn:hover { background: #fff; }
+    }
+    .hero-request-btn:active { transform: scale(0.97); }
+    .hero-request-btn:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+    /* Finger-sized button on touch screens */
+    @media (pointer: coarse) {
+      .hero-request-btn { min-height: 44px; border-radius: 22px; padding: 0 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-request-btn { transition: background-color 0.15s ease; }
+      .hero-request-btn:active { transform: none; }
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    /* Tablet: the third column gets too narrow, so the box moves under
+       the intro as a full-width row (text left, button right). */
+    @media (max-width: 960px) {
+      .hero-home { grid-template-columns: minmax(0, 1fr); row-gap: 20px; }
+      .hero-main { grid-column: 1; padding-right: 0; }
+      .hero-request {
+        grid-column: 1;
+        min-height: 0;
+        flex-direction: row;
+        justify-content: space-between;
+        text-align: left;
+        gap: 20px;
+      }
+    }
     @media (max-width: 700px) {
-      .hero-home { gap: 14px; align-items: flex-start; }
+      .hero-main { gap: 14px; align-items: flex-start; }
       .hero-logo { width: 45px; height: 56px; }
+      /* Phone: stack the box and give the button the full width */
+      .hero-request {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+        padding: 16px;
+        gap: 12px;
+      }
+      .hero-request-btn { min-height: 44px; border-radius: 22px; font-size: 14px; }
     }
     .portal-grid {
       display: grid;
@@ -276,11 +383,21 @@
 </div>
 
 <div class="hero hero-home">
-  <img class="hero-logo" src="records-portal-doc.svg" alt="" width="71" height="88">
-  <div class="hero-text">
-    <div class="hero-label">Public records</div>
-    <h1>Winchester Public Records Portal</h1>
-    <p>Meetings, ordinances, elections, and public documents for the Town of Winchester. No sign-in required.</p>
+  <div class="hero-main">
+    <img class="hero-logo" src="records-portal-doc.svg" alt="" width="71" height="88">
+    <div class="hero-text">
+      <div class="hero-label">Public records</div>
+      <h1>Winchester Public Records Portal</h1>
+      <p>Meetings, ordinances, elections, and public documents for the Town of Winchester. No sign-in required.</p>
+    </div>
+  </div>
+  <div class="hero-request">
+    <div>
+      <h2 class="hero-request-title">Can&rsquo;t find what you&rsquo;re looking for?</h2>
+      <p class="hero-request-text">Ask the Clerk&rsquo;s office for any public record not yet available online.</p>
+    </div>
+    <!-- RECORDS REQUEST FORM LINK (Microsoft Forms): to change it, replace the href below -->
+    <a class="hero-request-btn" href="https://forms.cloud.microsoft/pages/responsepage.aspx?id=s2ZKxKMx2kiPdN28wO3gfmPRErThn6ZBvxEbZpC_kqtUQ042WUQyWEtDMkdQMURGRUZHRjc2SEtCMy4u&amp;route=shorturl" target="_blank" rel="noopener">Submit a records request<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span class="sr-only"> (opens in a new tab)</span></a>
   </div>
 </div>
 
