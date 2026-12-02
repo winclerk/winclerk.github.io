@@ -1,0 +1,693 @@
+{
+ "batch": "2024",
+ "files": [
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/Minutes-January-8-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240108",
+   "name": "Minutes_RTBM_20240108.pdf",
+   "note": "No agenda on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/04/Minutes-Feb-5-20241.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240205",
+   "name": "Minutes_RTBM_20240205.pdf",
+   "note": "No agenda on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/Agenda-Special-Meeting-February-21-20241.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240221",
+   "name": "Agenda_STBM_20240221.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/Minutes-Special-Meeting-February-21-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240221",
+   "name": "Minutes_STBM_20240221.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/04/Minutes-March-4-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240304",
+   "name": "Minutes_RTBM_20240304.pdf",
+   "note": "No agenda on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/04/Agenda-Special-Meeting-April-25-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240425",
+   "name": "Agenda_STBM_20240425.pdf",
+   "note": "No minutes on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/Agenda-May-6-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240506",
+   "name": "Agenda_RTBM_20240506.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/Minutes-May-6-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240506",
+   "name": "Minutes_RTBM_20240506.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2025/05/Minutes-2024-Annual-Meeting-May-13-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/Annual-Town-Meeting_20240513",
+   "name": "Minutes_Annual-Town-Meeting_20240513_DRAFT.pdf",
+   "note": "Document says 'Pending Approval of the Electorate in 2025'"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/Agenda-Special-Meeting-May-13-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240513",
+   "name": "Agenda_STBM_20240513.pdf",
+   "note": "Special Town Board meeting immediately after the 2024 Annual Meeting; no minutes on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Amended-Agenda-June-3-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240603",
+   "name": "Agenda_RTBM_20240603.pdf",
+   "note": "Amended agenda"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Minutes-June-3-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240603",
+   "name": "Minutes_RTBM_20240603.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Agenda-Special-Meeting-June-26-2024-Liquor.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240626",
+   "name": "Agenda_STBM_20240626.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Minutes-Special-Meeting-June-26-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240626",
+   "name": "Minutes_STBM_20240626.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Agenda.7.1.2024.Town-Board.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240701",
+   "name": "Agenda_RTBM_20240701.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Minutes-July-1-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240701",
+   "name": "Minutes_RTBM_20240701.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Agenda-Special-Meeting-July-22-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240722",
+   "name": "Agenda_STBM_20240722.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Minutes-Special-Meeting-July-22-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240722",
+   "name": "Minutes_STBM_20240722.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Agenda-August-5-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240805",
+   "name": "Agenda_RTBM_20240805.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Minutes-August-5-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240805",
+   "name": "Minutes_RTBM_20240805.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Agenda-Special-Meeting-August-19-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240819",
+   "name": "Agenda_STBM_20240819.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Minutes-Special-Meeting-August-19-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240819",
+   "name": "Minutes_STBM_20240819.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Agenda-September-4-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240904",
+   "name": "Agenda_RTBM_20240904.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Town-Board.minutes-9-4-24.draft_.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240904",
+   "name": "Minutes_RTBM_20240904_DRAFT.pdf",
+   "note": "Website copy labeled draft"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/Agenda-Special-Meeting-September.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240926",
+   "name": "Agenda_STBM_20240926.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/Town-Board.minutes-Special-Meeting-9-26-24.draft_.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20240926",
+   "name": "Minutes_STBM_20240926_DRAFT.pdf",
+   "note": "Website copy labeled draft"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Town-Board.agenda.10-7-24.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241007",
+   "name": "Agenda_RTBM_20241007.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Minutes-October-7-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241007",
+   "name": "Minutes_RTBM_20241007.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Agenda-Special-Meeting-October-10-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241010",
+   "name": "Agenda_STBM_20241010.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Minutes-Special-Meeting-October-10-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241010",
+   "name": "Minutes_STBM_20241010.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Town-Board.agenda.Special-Meeting.10-21-24.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241021",
+   "name": "Agenda_STBM_20241021.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Minutes-Special-Meeting-October-21-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241021",
+   "name": "Minutes_STBM_20241021.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Agenda-Special-Meeting-October-28-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241028",
+   "name": "Agenda_STBM_20241028.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Minutes-Special-Meeting-October-28-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241028",
+   "name": "Minutes_STBM_20241028.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Amended-Agenda-November-4-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241104",
+   "name": "Agenda_RTBM_20241104.pdf",
+   "note": "Amended agenda"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2025/01/Minutes-November-4-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241104",
+   "name": "Minutes_RTBM_20241104.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Special-Meeting-November-8-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241108",
+   "name": "Agenda_STBM_20241108.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Minutes-Special-Meeting-November-8-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241108",
+   "name": "Minutes_STBM_20241108.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Agenda-Special-Meeting-November-13-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241113",
+   "name": "Agenda_STBM_20241113.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Minutes-Special-Meeting-November-13-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241113",
+   "name": "Minutes_STBM_20241113.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Agenda-Special-Closed-Session-Meeting-November-25-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241125",
+   "name": "Agenda_STBM_20241125.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Minutes-Special-Meeting-November-25-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241125",
+   "name": "Minutes_STBM_20241125.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Agenda-December-2-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241202",
+   "name": "Agenda_RTBM_20241202.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Minutes-December-2-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20241202",
+   "name": "Minutes_RTBM_20241202.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2025/03/Minutes-Budget-Electors-Meeting-December-2-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/Special-Town-Meeting-of-Electors_20241202",
+   "name": "Minutes_Special-Town-Meeting-of-Electors_20241202.pdf",
+   "note": "Website row: Special Town Meeting of the Electors and Special Town Board Meeting"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Notice-Spec-Town-Mtg-of-the-Electors-Spec-Town-Board-Mtg-December-2-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/Special-Town-Meeting-of-Electors_20241202",
+   "name": "Notice_Special-Town-Meeting-of-Electors_20241202.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2025/03/Minutes-Budget-Meeting-December-2-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/Budget-Hearing_20241202",
+   "name": "Minutes_Budget-Hearing_20241202.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/11/Notice-of-Public-Budget-Hearing-2025-111424.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/Budget-Hearing_20241202",
+   "name": "Notice_Budget-Hearing-2025_20241202.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/12/Agenda-Special-Meeting-December-19-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241219",
+   "name": "Agenda_STBM_20241219.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/12/Minutes-Special-Meeting-December-19-2024.pdf",
+   "site": "/sites/TownBoard",
+   "library": "Documents",
+   "folder": "All Town Board Files/Previous Special Meetings/STBM_20241219",
+   "name": "Minutes_STBM_20241219.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/PC-agenda-1-22-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240122.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/PC-1-22-24-Minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240122.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-2-26-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240226.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-2-26-24-Minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240226.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-3-25-24-1.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240325.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-3-25-24-Minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240325.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/PC-agenda-5-20-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240520.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/PC-5-20-24-Minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240520.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/PC-6-24-24-1.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240624.pdf",
+   "note": "No minutes on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Planning-Commission-July-22-2024.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240722.pdf",
+   "note": "No minutes on the website"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-8-26-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240826.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/PC-8-26-24-minutes.draft_.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240826_DRAFT.pdf",
+   "note": "Website copy labeled draft"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/PC-agenda-9-23-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20240923.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/Sept-PC-meeting-minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20240923.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/PC-agenda.10-28-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Agenda_PC_20241028.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/10-24-PC-minutes.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "Planning Commission",
+   "folder": "Agendas & Minutes",
+   "name": "Minutes_PC_20241028.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/lakes-Agenda-1-31-2024-WTLC1.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240131.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/MInutes-1-31-24-WTLCA-final.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240131.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Agenda-4-24-2024-WTLC.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240424.pdf",
+   "note": "Website title says 'April 24, 2004'"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Minutes-4-24-24-WTLCA-final.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240424.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/05/Agenda-5-22-24-WTLC.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240522.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Minutes-5-22-2024-WTLC.final_.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240522.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/06/Agenda-6-26-24-WTLC-1.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240626.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Minutes-6-26-24-WTLC-final.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240626.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/Agenda-7-24-2024-WTLC.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240724.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/WTLC.minutes.7-24-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240724.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/Agenda-8-28-2024-WTLC.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240828.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/WTLC.minutes.8-24-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240828.pdf",
+   "note": "Website file name says 8-24-24; the meeting was Aug 28"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/Agenda-9-25-2024-WTLC.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Agendas",
+   "name": "Agenda_WTLC_20240925.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2025/02/WTLC.9-25-24.Minutes-final.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "WTLC",
+   "folder": "Minutes",
+   "name": "Minutes_WTLC_20240925.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/07/NEMSD-Agenda-July-20-2024.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20240720.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/NEMSD-Agenda-8-29-24_.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20240829.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/08/NEMSD-Agenda-9-12-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20240912.pdf",
+   "note": "Website lists this under the Aug 29 row as minutes; it is the Sep 12 agenda"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/NEMSD-Board-Meeting-9-16-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20240916.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/09/NEMSD-Agenda-9-23-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20240923.pdf",
+   "note": ""
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/10/NEMSD-Board-Meeting-10-30-24.pdf",
+   "site": "/sites/BoardsCommitteesCommissions",
+   "library": "NEMSD",
+   "folder": "",
+   "name": "Agenda_NEMSD_20241030.pdf",
+   "note": ""
+  }
+ ]
+}

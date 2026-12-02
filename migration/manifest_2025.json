@@ -278,8 +278,8 @@
    "site": "/sites/TownBoard",
    "library": "Documents",
    "folder": "All Town Board Files/Previous Special Meetings/STBM_20250701",
-   "name": "Minutes_STBM_20250701.pdf",
-   "note": "Posted without DRAFT label; approval motion not found in Jul 14 or Aug 11 minutes"
+   "name": "Minutes_STBM_20250701_DRAFT.pdf",
+   "note": "Posted without DRAFT label; approval motion not found in Jul 14 or Aug 11 minutes; document footer says DRAFT minutes submitted 08/09/2025"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2025/07/Town-Board-agenda-7-14-25.pdf",
@@ -670,8 +670,8 @@
    "site": "/sites/BoardsCommitteesCommissions",
    "library": "Planning Commission",
    "folder": "Agendas & Minutes",
-   "name": "Minutes_PC_20250922.pdf",
-   "note": "Posted without DRAFT label"
+   "name": "Minutes_PC_20250922_DRAFT.pdf",
+   "note": "Posted without DRAFT label, but the document is marked DRAFT and its header reads August 25, 2025; Oct 27 minutes say the Sep 22 minutes were amended before approval"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2025/10/PC-agenda-10-27-25.pdf",

@@ -76,8 +76,8 @@ tb("regular", "RTBM", "20250602", "2025/05/Town.Board_.agenda.6-2-25.pdf",
 tb("special", "STBM", "20250618", "2025/06/Town.Board_.agenda.special-meeting.6-18.pdf",
    "2025/06/Town.Board_.minutes.special-meeting-6-18.final_.pdf", note="Approved as presented 2025-07-14")
 tb("special", "STBM", "20250701", "2025/06/Town.Board_.agenda.special-meeting.7-1.pdf",
-   "2025/06/Town.Board_.minutes-special-meeting-7.01.25.pdf",
-   note="Posted without DRAFT label; approval motion not found in Jul 14 or Aug 11 minutes")
+   "2025/06/Town.Board_.minutes-special-meeting-7.01.25.pdf", minutes_status="draft",
+   note="Posted without DRAFT label; approval motion not found in Jul 14 or Aug 11 minutes; document footer says DRAFT minutes submitted 08/09/2025")
 tb("regular", "RTBM", "20250714", "2025/07/Town-Board-agenda-7-14-25.pdf",
    "2025/07/Town.Board_.minutes-7.14.25.final_.pdf", note="Approved 2025-08-11 with a typo fix; this is the final copy")
 tb("special", "STBM", "20250730", "2025/07/Town-Board-agenda-special-meeting-7.30.25.pdf",
@@ -152,7 +152,8 @@ for src, nm, note in [
     ("2025/08/PC-minutes-draft-8-25-251.pdf", "Minutes_PC_20250825_DRAFT.pdf",
      "Sep 22 minutes record approving 'July 28' minutes; unclear whether Aug 25 was approved"),
     ("2025/09/PC-agenda-9-22-25.pdf", "Agenda_PC_20250922.pdf", ""),
-    ("2025/09/cass-PC-minutes-Sept-22.pdf", "Minutes_PC_20250922.pdf", "Posted without DRAFT label"),
+    ("2025/09/cass-PC-minutes-Sept-22.pdf", "Minutes_PC_20250922_DRAFT.pdf",
+     "Posted without DRAFT label, but the document is marked DRAFT and its header reads August 25, 2025; Oct 27 minutes say the Sep 22 minutes were amended before approval"),
     ("2025/10/PC-agenda-10-27-25.pdf", "Agenda_PC_20251027.pdf", ""),
     ("2025/10/PC-October-2025-minutes.DRAFT_.pdf", "Minutes_PC_20251027_DRAFT.pdf",
      "No approval found (Nov 24 minutes not posted)"),
