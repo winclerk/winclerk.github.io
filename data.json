@@ -4412,10 +4412,26 @@
           "documents": [
             {
               "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20261123.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBmpDme7zGlRqD83I_Iy0WeAZyJFjHIqLKWicgccTMCmig",
+              "date": "2026-11-23",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Planning Commission Agenda",
               "filename": "Agenda_PC_20261026.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBEz-lWzKLTQKzJ3-VqLQy6AS-M4iCz6A55xBcEsm2nnBo",
               "date": "2026-10-26",
               "posted": "2026-10-24",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
+              "label": "Minutes Planning Commission 20261026 DRAFT",
+              "filename": "Minutes_PC_20261026_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQB4y2zm1dK4TruBunoe3lFgAZciMlniEekEfQl3443tSdE",
+              "date": "2026-10-26",
+              "posted": "2026-12-02",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
             },
             {
@@ -4851,6 +4867,31 @@
             },
             {
               "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20260722.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAdNF_1oVr6SL2E8w8q55iBATRfOm3tIyDOt81x-GbzLRE",
+              "date": "2026-07-22",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
+            },
+            {
+              "label": "Presentation GLIFWC Fish Population and Harvest Monitoring",
+              "filename": "Presentation_GLIFWC-Fish-Population-and-Harvest-Monitoring_20260722.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDQlYOceTlNQaEpnLxlG0voATMs3F4Gc6LgRL6XpUugcTk",
+              "date": "2026-07-22",
+              "posted": "2026-12-02",
+              "folder": "Presentations",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
+              "label": "WTLC Agenda",
+              "filename": "Agenda_WTLC_20260624.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCATGXZV7JNSZ6kahL8hfnTAfA1YUTCS6tm6xivSrhFNwI",
+              "date": "2026-06-24",
+              "posted": "2026-12-02",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
+            },
+            {
+              "label": "Minutes WTLC",
               "filename": "Minutes_WTLC_20260624.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQCCtCeLAJn-R5h1UTFvtqzzAbcusmk44C0oIGSvhLuZh04",
               "date": "2026-06-24",
@@ -4882,8 +4923,8 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
             },
             {
-              "label": "Minutes WTLC 20260422 DRAFT",
-              "filename": "Minutes_WTLC_20260422_DRAFT.pdf",
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20260422.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBIgYucF0wlRrXH6M98vs_hAQxNDVvFW4TGVoswnYb_NOE",
               "date": "2026-04-22",
               "posted": "2026-09-30",
@@ -4898,8 +4939,8 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDiEhA-Y_8TQKdQgN6QlWTTAXNvoD_WjJHzFvjkrvpjq60"
             },
             {
-              "label": "Minutes WTLC 20260128 DRAFT",
-              "filename": "Minutes_WTLC_20260128_DRAFT.docx",
+              "label": "Minutes WTLC",
+              "filename": "Minutes_WTLC_20260128.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQCIqdE3HR9JR7GsDwnXcvTVAUkmeVqXIuNZ2xmZsPr8BuA",
               "date": "2026-01-28",
               "posted": "2026-09-30",
@@ -5136,6 +5177,13 @@
           "documents": [
             {
               "label": "NEMSD Agenda",
+              "filename": "Agenda_NEMSD_20261119.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBCjAu5O_ZjQ5-jmGVIi5nXAXIXwWCmtlBxrDp7vvly0bI",
+              "date": "2026-11-19",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "NEMSD Agenda",
               "filename": "Agenda_NEMSD_20260923.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCNXLcLbmhSS5FR9zlGcTyWAX0KHzbRjcYG9fonc5M9hHQ",
               "date": "2026-09-23",
@@ -5302,24 +5350,45 @@
           "documents": [
             {
               "label": "Fire Rescue Agenda",
-              "filename": "Agenda_Fire-Rescue_20260908",
-              "url": "https://townofwinchester54557.sharepoint.com/:u:/s/BoardsCommitteesCommissions/IQB1OEPPaQQMQozUps1gx7JCAQctDVrIvE7NZzArptHyfM8",
+              "filename": "Agenda_Fire-Rescue_20261110.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQB14xPEgR9aQJMgcP_vO0zLAWA2fUKtsiTapIypf56zMl4",
+              "date": "2026-11-10",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Minutes Fire Rescue 20261110 DRAFT",
+              "filename": "Minutes_Fire-Rescue_20261110_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDIdyFGNhpNT5MqdM8bsvVcAfGBLAKW7KJBUuxexdZA9KQ",
+              "date": "2026-11-10",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20261013.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAzr4cLNN-xRbkTxiDemHLyAfA1uOxLgPYPczVIOTt_65E",
+              "date": "2026-10-13",
+              "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20260908.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCoeWuyzgk0RpxkJ2--N9UYAVwrY7XtOWkdD_exh1HBAOA",
               "date": "2026-09-08",
-              "posted": "2026-09-30"
+              "posted": "2026-12-02"
             },
             {
               "label": "Fire Rescue Agenda",
-              "filename": "Agenda_Fire-Rescue_20260811",
-              "url": "https://townofwinchester54557.sharepoint.com/:u:/s/BoardsCommitteesCommissions/IQDcS6QlMfnoSY236gF4UE35AdJgIz3dnU4VfCVQqRe7gAc",
+              "filename": "Agenda_Fire-Rescue_20260811.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAq-TBCeLuJRK-hKTwdUsp3AbfN5GckhTVqjU67_zxpalk",
               "date": "2026-08-11",
-              "posted": "2026-09-30"
+              "posted": "2026-12-02"
             },
             {
               "label": "Fire Rescue Agenda",
-              "filename": "Agenda_Fire-Rescue_20260714",
-              "url": "https://townofwinchester54557.sharepoint.com/:u:/s/BoardsCommitteesCommissions/IQC2mtrcoap1T6UbN-m5tW_iAXPU3UAt6B5-dmjTOrBHiFA",
+              "filename": "Agenda_Fire-Rescue_20260714.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDDXVILIZBeSIG9AbyaneGYATXLsgTEvy3ThA8bCvErNZA",
               "date": "2026-07-14",
-              "posted": "2026-09-30"
+              "posted": "2026-12-02"
             },
             {
               "label": "Fire Rescue Agenda",
