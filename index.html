@@ -36,6 +36,31 @@
     }
     .hero-text { min-width: 0; }
     .hero-home p { margin-bottom: 0; }
+    /* ---------- Portal tally (hero, under the intro) ----------
+       Numbers are counted from data.json on every page load, so they
+       update on their own after each portal sync. Hidden until counted. */
+    .hero-stats {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: rgba(255,255,255,0.85);
+    }
+    .hero-stats[hidden] { display: none; }
+    .hero-stats li {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .hero-stats svg { color: var(--gold); flex-shrink: 0; }
+    .hero-stats strong { font-weight: 600; color: #fff; }
+
     /* ---------- Records request box (hero, right) ----------
        To change where the button goes, edit the href on the
        "hero-request-btn" link in the page below. */
@@ -81,7 +106,7 @@
       color: var(--td);
       font-family: 'Inter', sans-serif;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 400;
       white-space: nowrap;
       text-decoration: none;
       transition: background-color 0.15s ease, transform 0.16s ease-out;
@@ -389,6 +414,11 @@
       <div class="hero-label">Public records</div>
       <h1>Winchester Public Records Portal</h1>
       <p>Meetings, ordinances, elections, and public documents for the Town of Winchester. No sign-in required.</p>
+      <ul class="hero-stats" id="hero-stats" aria-label="About this portal" hidden>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6"/><path d="M9 17.5h4"/></svg><span><strong id="stat-docs"></strong> documents online</span></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="stat-years"></span></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg><span>New documents added weekly</span></li>
+      </ul>
     </div>
   </div>
   <div class="hero-request">
@@ -638,6 +668,39 @@ function humanizeSiteKey(key) {
   return key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()).trim();
 }
 
+// Hero tally: every published document (meetings, their subfolders and every
+// site library), each counted once by its link, the same way search counts
+// them. Years run from the oldest to the newest document date.
+function renderPortalStats(data) {
+  const box = document.getElementById('hero-stats');
+  if (!box) return;
+  try {
+    const seen = new Set();
+    let minYear = Infinity, maxYear = -Infinity;
+    const add = d => {
+      if (!d || !d.url || seen.has(d.url)) return;
+      seen.add(d.url);
+      const y = parseInt(String(d.date || '').slice(0, 4), 10);
+      if (y > 1900) { minYear = Math.min(minYear, y); maxYear = Math.max(maxYear, y); }
+    };
+    (data.meetings || []).forEach(m => {
+      (m.documents || []).forEach(add);
+      (m.subfolders || []).forEach(sf => (sf.documents || []).forEach(add));
+    });
+    Object.keys(data.sites || {}).forEach(key =>
+      ((data.sites[key] || {}).libraries || []).forEach(lib => (lib.documents || []).forEach(add)));
+    if (!seen.size) return;
+    document.getElementById('stat-docs').textContent = seen.size.toLocaleString('en-US');
+    const yearsEl = document.getElementById('stat-years');
+    if (isFinite(minYear)) {
+      yearsEl.textContent = 'Records from ' + minYear + (maxYear > minYear ? '\u2013' + maxYear : '');
+    } else {
+      yearsEl.closest('li').hidden = true;   // no dated documents: skip this item
+    }
+    box.hidden = false;
+  } catch (e) { /* leave the tally hidden rather than show a wrong number */ }
+}
+
 async function loadRecentDocs() {
   try {
     const data = await loadData();
@@ -663,6 +726,8 @@ async function loadRecentDocs() {
         });
       });
     });
+
+    renderPortalStats(data);
 
     all.sort((a, b) => b.date.localeCompare(a.date));
     const recent = all.slice(0, 8);
