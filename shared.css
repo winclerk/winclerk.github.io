@@ -325,6 +325,51 @@ a.stat-tile-link:focus-visible { outline: 2px solid var(--tm); outline-offset: 2
   transition: background-color 150ms ease, color 150ms ease, transform 120ms ease-out;
 }
 .see-all:active { transform: scale(0.97); }
+/* "Older meetings": collapsed section under a meeting list for meetings
+   older than the 36-month window (olderMeetingsHtml in shared.js) */
+.older-meetings {
+  margin-top: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--white);
+}
+.older-meetings > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 40px 12px 16px;
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tm);
+}
+.older-meetings > summary::-webkit-details-marker { display: none; }
+.older-meetings > summary::after {
+  content: "";
+  width: 8px; height: 8px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  position: absolute;
+  right: 18px;
+  top: 16px;
+}
+.older-meetings[open] > summary::after { transform: rotate(-135deg); top: 20px; }
+.older-meetings > summary:focus-visible { outline: 2px solid var(--tm); outline-offset: 2px; border-radius: 8px; }
+.older-when { font-weight: 400; color: var(--text-muted); margin-left: 6px; }
+.older-count { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--text-muted); }
+.older-body { padding: 0 16px 14px; }
+.older-sub {
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-muted); margin: 10px 0 8px;
+}
+@media (max-width: 560px) {
+  .older-meetings > summary { flex-wrap: wrap; }
+  .older-when { display: block; margin-left: 0; }
+}
+
 .see-all:focus-visible { outline: 2px solid var(--tm); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .see-all:hover { background: var(--tm); color: #fff; }

@@ -550,6 +550,96 @@ function seeAllHtml(totalMeetings, showingAll) {
   return `<div class="see-all-wrap"><button type="button" class="see-all" aria-expanded="${showingAll ? 'true' : 'false'}">${label}</button></div>`;
 }
 
+/* ---------- Rolling 3-year window + "Older meetings" ----------
+   Meeting lists show meetings from the last 36 months (counted back from
+   today, so the window moves forward every month on its own). Anything
+   older goes in a collapsed "Older meetings" section under the list,
+   together with that body's yearly minutes compilations from the
+   Records Archive site (Meeting Minutes Archive library, one folder per
+   body). Nothing is moved or hidden from search. To change the window,
+   change WINDOW_MONTHS. */
+const WINDOW_MONTHS = 36;
+const ARCHIVE_LIBRARY = 'Meeting Minutes Archive';
+
+function ymdOf(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// First date (YYYY-MM-DD) inside the window. Dec 2, 2026 -> 2023-12-02.
+function windowCutoff(today) {
+  const t = today || new Date();
+  const c = new Date(t.getFullYear(), t.getMonth() - WINDOW_MONTHS, 1);
+  const lastDay = new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate();
+  c.setDate(Math.min(t.getDate(), lastDay));   // Feb 29 -> Feb 28 etc.
+  return ymdOf(c);
+}
+
+// Splits items into { recent, older }. dateFn returns YYYY-MM-DD (or a
+// bare year for yearly items). Undated items stay with the recent ones.
+function splitByWindow(items, dateFn, today) {
+  const cut = windowCutoff(today);
+  const recent = [], older = [];
+  (items || []).forEach(it => {
+    const d = (dateFn(it) || '').trim();
+    if (!d) { recent.push(it); return; }
+    const full = /^\d{4}$/.test(d) ? d + '-12-31' : d;
+    (full >= cut ? recent : older).push(it);
+  });
+  return { recent, older, cutoff: cut };
+}
+
+// "Dec 2, 2023": the first day inside the window, for the section title.
+function windowStartLabel(today) {
+  const c = windowCutoff(today);
+  return new Date(c + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// Yearly compilations for one body ("Town Board", "Planning Commission",
+// "Lakes Committee", "Broadband Committee"), newest first.
+function archiveDocsFor(data, folderName) {
+  const libs = (((data || {}).sites || {}).recordsArchive || {}).libraries || [];
+  const lib = libs.find(l => l.name === ARCHIVE_LIBRARY);
+  const long = ymd => new Date(ymd + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return ((lib && lib.documents) || [])
+    .filter(d => d.folder === folderName)
+    .map(d => {
+      // Minutes-Archive_<Body>_2023.pdf -> "2023 minutes (full year)";
+      // Minutes_<Body>_20201001.pdf     -> "Minutes – October 1, 2020"
+      const fn = d.filename || '';
+      const year = /_(\d{4})\.[a-z0-9]+$/i.exec(fn);
+      const day = /_(\d{4})(\d{2})(\d{2})(?:_DRAFT)?\.[a-z0-9]+$/i.exec(fn);
+      const kind = /^agenda/i.test(fn) ? 'Agenda' : 'Minutes';
+      const label = year ? `${year[1]} minutes (full year)`
+        : day ? `${kind} \u2013 ${long(`${day[1]}-${day[2]}-${day[3]}`)}` : d.label;
+      const sortKey = year ? year[1] + '-12-31' : day ? `${day[1]}-${day[2]}-${day[3]}` : (d.date || '');
+      return Object.assign({}, d, { label, sortKey });
+    })
+    .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+}
+
+// The collapsed section under a list. olderHtml = the page's own rows for
+// meetings older than the window; archiveDocs = yearly compilations.
+// Returns '' when there is nothing older to show.
+function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
+  const nArchive = (archiveDocs || []).length;
+  if (!olderHtml && !nArchive) return '';
+  const parts = [];
+  if (olderMeetingCount) parts.push(`${olderMeetingCount} meeting${olderMeetingCount !== 1 ? 's' : ''}`);
+  if (nArchive) parts.push(`${nArchive} yearly archive${nArchive !== 1 ? 's' : ''}`);
+  const archive = nArchive
+    ? `<div class="older-sub">Yearly minutes archives</div><div class="file-list">${archiveDocs.map(renderFileRow).join('')}</div>`
+    : '';
+  const meetings = olderHtml ? `<div class="older-sub">Meetings</div>${olderHtml}` : '';
+  return `
+    <details class="older-meetings">
+      <summary>
+        <span class="older-title">Older meetings <span class="older-when">before ${windowStartLabel(today)}</span></span>
+        <span class="older-count">${parts.join(' · ')}</span>
+      </summary>
+      <div class="older-body">${meetings}${archive}</div>
+    </details>`;
+}
+
 /* =====================================================================
    Site-wide search
    ---------------------------------------------------------------------

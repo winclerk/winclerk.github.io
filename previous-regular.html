@@ -74,18 +74,22 @@ async function init() {
     let showAll = false;
     const grid = document.getElementById('folder-grid');
     const more = document.getElementById('see-all-slot');
+    // Last 36 months in the grid; older meetings go in "Older meetings".
+    const { recent, older } = splitByWindow(regular, m => m.date);
+    const card = m => {
+      const docCount = meetingTotalDocs(m);
+      return renderFolderCard(
+        m.title,
+        formatDate(m.date),
+        `${docCount} document${docCount !== 1 ? 's' : ''}`,
+        `meeting.html?id=${encodeURIComponent(m.id)}`
+      );
+    };
     const draw = () => {
-      const shown = showAll ? regular : regular.slice(0, RECENT_MEETINGS);
-      grid.innerHTML = shown.map(m => {
-        const docCount = meetingTotalDocs(m);
-        return renderFolderCard(
-          m.title,
-          formatDate(m.date),
-          `${docCount} document${docCount !== 1 ? 's' : ''}`,
-          `meeting.html?id=${encodeURIComponent(m.id)}`
-        );
-      }).join('');
-      more.innerHTML = seeAllHtml(regular.length, showAll);
+      const shown = showAll ? recent : recent.slice(0, RECENT_MEETINGS);
+      grid.innerHTML = recent.length ? shown.map(card).join('') : '<div class="no-docs">No meetings in the last three years.</div>';
+      more.innerHTML = seeAllHtml(recent.length, showAll)
+        + olderMeetingsHtml(older.length ? `<div class="folder-grid">${older.map(card).join('')}</div>` : '', older.length, []);
     };
     more.addEventListener('click', e => {
       if (!e.target.closest('.see-all')) return;

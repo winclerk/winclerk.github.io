@@ -256,12 +256,22 @@
       </section>
     </div>
 
+    <section class="page-section" id="pres-section" hidden>
+      <div class="section-label">Presentations</div>
+      <div class="file-list">
+        <div id="pres-top"></div>
+        <div class="more" id="pres-more" inert><div class="more-inner" id="pres-rest"></div></div>
+        <button type="button" class="more-btn" id="pres-btn" aria-controls="pres-more" aria-expanded="false" hidden></button>
+      </div>
+    </section>
+
     <section class="page-section quick-section">
       <div class="section-label">Recent meetings — agendas &amp; minutes</div>
       <div id="quick-list"></div>
       <div class="see-all-wrap">
         <button type="button" class="see-all" id="see-all" hidden></button>
       </div>
+      <div id="older-slot"></div>
     </section>
 
   </div>
@@ -296,6 +306,8 @@
     ['Town Aquatic Invasive Species Partnership Report 2023', '2024/07/TAISP_Annual_Report_2023_Final_compressed26801.pdf'],
     ['Lakes Comprehensive Management Plan', '2024/02/ComprehensivePlan-Lakes.pdf']
   ];
+  // Website copies until WTLC › Resources has files (see mergeLive)
+  let DOC_ITEMS = DOCUMENTS.map(([name, path]) => ({ name, url: UP + path, file: path }));
 
   const ICONS = {
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -429,6 +441,8 @@
     ({ date, title, agenda: webFile(agenda), minutes: webFile(minutes), video: video || '' }));
 
   let MEETINGS = fromWebsite();
+  let LAKES_ARCHIVE = [];                       // yearly archives (Records Archive)
+  let PRES_ITEMS = [];                          // WTLC › Presentations
 
   // SharePoint files and channel recordings replace the website copy for
   // the same meeting date; SharePoint-only meetings are added.
@@ -449,6 +463,38 @@
       if (r && /^https:\/\//i.test(r.url || '') && r.body === WTLC && isFullDate(r.date || '')) get(r.date).video = r.url;
     });
     MEETINGS = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+
+    // 2020–2023 yearly archives on the Records Archive site replace the
+    // website copies of those years.
+    LAKES_ARCHIVE = archiveDocsFor(data, 'Lakes Committee');
+    if (LAKES_ARCHIVE.length) MEETINGS = MEETINGS.filter(m => isFullDate(m.date) && m.date >= '2021-01-01');
+
+    // Reports & studies from WTLC › Resources, talks from WTLC › Presentations
+    // (newest first). Until Resources has files, the website list stays.
+    const inFolder = name => ((lib && lib.documents) || [])
+      .filter(d => d.folder === name && /^https:\/\//i.test(d.url || ''))
+      .map(d => ({ name: fileTitle(d.filename), url: d.url, file: d.filename, date: d.date || '' }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const resources = inFolder('Resources');
+    if (resources.length) DOC_ITEMS = resources;
+    PRES_ITEMS = inFolder('Presentations');
+
+    // Resource cards open the SharePoint copy once it's there.
+    const find = (items, re) => items.find(i => re.test(i.file));
+    const guide = find(resources, /lake-user-guide/i);
+    const shore = find(PRES_ITEMS.concat(resources), /shoreline/i);
+    RESOURCES.forEach(r => {
+      if (r.label === 'Winchester Lake User Guide' && guide) r.href = guide.url;
+      if (r.label === 'Shoreline Restoration' && shore) r.href = shore.url;
+    });
+  }
+
+  // "Report_Rock-Lake-Point-Intercept-2025_20260201.pdf" -> "Rock Lake Point Intercept 2025"
+  function fileTitle(fn) {
+    const base = String(fn || '').replace(/\.[a-z0-9]+$/i, '');
+    const parts = base.split('_');
+    const mid = parts.length >= 3 ? parts.slice(1, -1).join(' ') : parts.length === 2 ? parts[1] : base;
+    return mid.replace(/-/g, ' ').trim() || base;
   }
 
   const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -486,7 +532,7 @@
         </div>
         <div class="stat-tile">
           <div class="stat-label">Lake reports &amp; studies</div>
-          <div class="stat-value">${DOCUMENTS.length}</div>
+          <div class="stat-value">${DOC_ITEMS.length}</div>
           <div class="stat-sub">documents on file</div>
         </div>
         <div class="stat-tile">
@@ -562,12 +608,19 @@
   }
 
   function renderMeetings() {
-    const list = showAll ? MEETINGS : MEETINGS.slice(0, RECENT);
-    document.getElementById('quick-list').innerHTML = list.map(meetingCard).join('');
+    // Last 36 months here; older meetings and yearly archives go in
+    // "Older meetings" (shared.js).
+    const { recent, older } = splitByWindow(MEETINGS, m => m.date);
+    const list = showAll ? recent : recent.slice(0, RECENT);
+    document.getElementById('quick-list').innerHTML = recent.length
+      ? list.map(meetingCard).join('')
+      : '<div class="no-docs">No meetings in the last three years.</div>';
     const btn = document.getElementById('see-all');
-    btn.hidden = MEETINGS.length <= RECENT;
-    btn.textContent = showAll ? 'Show recent meetings only' : `See all meetings (${MEETINGS.length})`;
+    btn.hidden = recent.length <= RECENT;
+    btn.textContent = showAll ? 'Show recent meetings only' : `See all meetings (${recent.length})`;
     btn.setAttribute('aria-expanded', String(showAll));
+    document.getElementById('older-slot').innerHTML =
+      olderMeetingsHtml(older.map(meetingCard).join(''), older.filter(m => isFullDate(m.date)).length, LAKES_ARCHIVE);
   }
 
   document.getElementById('see-all').addEventListener('click', () => {
@@ -583,8 +636,15 @@
     document.getElementById(key + '-top').innerHTML = topHtml;
     document.getElementById(key + '-rest').innerHTML = restHtml;
     const more = document.getElementById(key + '-more');
-    const btn = document.getElementById(key + '-btn');
-    if (!restCount) { more.hidden = true; return; }
+    // Fresh button each time, so a re-render doesn't stack click handlers
+    const old = document.getElementById(key + '-btn');
+    const btn = old.cloneNode(false);
+    old.replaceWith(btn);
+    more.classList.remove('open');
+    more.setAttribute('inert', '');
+    btn.setAttribute('aria-expanded', 'false');
+    if (!restCount) { more.hidden = true; btn.hidden = true; return; }
+    more.hidden = false;
     const label = open => (open ? 'Show less' : `View all (${restCount} more)`) + CHEVRON;
     btn.hidden = false;
     btn.innerHTML = label(false);
@@ -599,22 +659,29 @@
   }
 
   /* ---------- Lake reports (newest first; 5 shown) ---------- */
-  function docRow([name, path]) {
-    const e = ext(path);
+  function docRow(it) {
+    const e = ext(it.file);
+    const when = it.date && isFullDate(it.date) ? `<div class="file-date">${esc(shortDate(it.date))}</div>` : '';
     return `
       <div class="file-row">
         <div class="file-left">
           <div class="file-icon ${iconClass(e)}">${iconLabel(e)}</div>
-          <div class="file-info"><div class="file-name">${esc(name)}</div></div>
+          <div class="file-info"><div class="file-name">${esc(it.name)}</div>${when}</div>
         </div>
-        <a class="file-view" href="${esc(UP + path)}" target="_blank" rel="noopener">View${ARROW}</a>
+        <a class="file-view" href="${esc(it.url)}" target="_blank" rel="noopener">View${ARROW}</a>
       </div>`;
   }
 
   function renderDocs() {
-    const top = DOCUMENTS.slice(0, RECENT);
-    const rest = DOCUMENTS.slice(RECENT);
+    const top = DOC_ITEMS.slice(0, RECENT);
+    const rest = DOC_ITEMS.slice(RECENT);
     setupExpander('doc', top.map(docRow).join(''), rest.map(docRow).join(''), rest.length);
+    const pres = document.getElementById('pres-section');
+    pres.hidden = !PRES_ITEMS.length;
+    if (PRES_ITEMS.length) {
+      setupExpander('pres', PRES_ITEMS.slice(0, RECENT).map(docRow).join(''),
+        PRES_ITEMS.slice(RECENT).map(docRow).join(''), Math.max(0, PRES_ITEMS.length - RECENT));
+    }
   }
 
   /* ---------- Representatives ---------- */
@@ -684,6 +751,8 @@
     mergeLive(data);
     renderStats();
     renderMeetings();
+    renderDocs();
+    renderResources();
   }).catch(() => {});
 })();
 </script>

@@ -237,6 +237,9 @@ function collectItems(data) {
   const bc = (data.sites && data.sites.boardsCommissions && data.sites.boardsCommissions.libraries) || [];
   bc.forEach(lib => {
     (lib.documents || []).forEach(doc => {
+      // Files in a library's extra folders (Resources, Presentations) aren't
+      // agendas or minutes; they're listed on the committee's own page.
+      if (doc.folder) return;
       const type = getDocTag(doc.filename);
       if (type === 'other') return;
       raw.push({
@@ -359,22 +362,29 @@ function renderList() {
     return;
   }
 
-  const totalMeetings = countMeetings(shown, meetingKey);
-  const visible = state.showAll ? shown : firstMeetings(shown, meetingKey);
+  // Last 36 months in the list; older meetings go in "Older meetings".
+  const { recent, older } = splitByWindow(shown, it => it.date);
+  const totalMeetings = countMeetings(recent, meetingKey);
+  const visible = state.showAll ? recent : firstMeetings(recent, meetingKey);
 
-  const years = [];
-  const byYear = {};
-  visible.forEach(it => {
-    const y = (it.date || '').slice(0, 4) || 'Undated';
-    if (!byYear[y]) { byYear[y] = []; years.push(y); }
-    byYear[y].push(it);
-  });
-
-  list.innerHTML = years.map(y => `
+  const byYearHtml = items => {
+    const years = [];
+    const byYear = {};
+    items.forEach(it => {
+      const y = (it.date || '').slice(0, 4) || 'Undated';
+      if (!byYear[y]) { byYear[y] = []; years.push(y); }
+      byYear[y].push(it);
+    });
+    return years.map(y => `
     <div class="year-section">
       <div class="section-label">${y}</div>
       <div class="file-list">${byYear[y].map(renderRow).join('')}</div>
-    </div>`).join('') + seeAllHtml(totalMeetings, state.showAll);
+    </div>`).join('');
+  };
+
+  list.innerHTML = (recent.length ? byYearHtml(visible) : '<div class="no-docs">No meetings in the last three years match these filters.</div>')
+    + seeAllHtml(totalMeetings, state.showAll)
+    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), []);
 }
 
 function renderStats(allItems) {

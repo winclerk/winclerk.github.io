@@ -133,8 +133,10 @@ function renderQuickList(filter) {
     return;
   }
 
-  const shown = showAllMeetings ? agendaMinutes : agendaMinutes.slice(0, RECENT_MEETINGS);
-  list.innerHTML = shown.map(m => {
+  // Last 36 months here; older meetings go in "Older meetings" below.
+  const { recent, older } = splitByWindow(agendaMinutes, m => m.date);
+  const shown = showAllMeetings ? recent : recent.slice(0, RECENT_MEETINGS);
+  const card = m => {
     const isUpcoming = m.status === 'upcoming';
     let badgeClass = 'badge-complete', badgeLabel = 'Complete';
     if (isUpcoming) { badgeClass = 'badge-upcoming'; badgeLabel = 'Upcoming'; }
@@ -178,7 +180,11 @@ function renderQuickList(filter) {
         </div>
         ${rows}
       </div>`;
-  }).join('') + seeAllHtml(agendaMinutes.length, showAllMeetings);
+  };
+  const archive = filter === 'all' ? archiveDocsFor(window.__portalData, 'Town Board') : [];
+  list.innerHTML = (recent.length ? shown.map(card).join('') : '<div class="no-docs">No meetings in the last three years.</div>')
+    + seeAllHtml(recent.length, showAllMeetings)
+    + olderMeetingsHtml(older.map(card).join(''), older.length, archive);
 }
 
 async function init() {

@@ -43,11 +43,18 @@ FLAT_SITES = [
         #   "folder": only files inside that one folder (no subfolders)
         #   "folders": only files inside each of these folders (no subfolders)
         #   "max_depth": 0 -> only files at the library root (no subfolders)
+        #   "labeled_folders": also publish the files directly inside each of
+        #       these folders, tagged with the folder name (doc["folder"]).
+        #       The committee's own page lists them (e.g. the Lakes page's
+        #       Lake reports & studies and Presentations); the Committees and
+        #       All Agendas & Minutes pages leave tagged files out.
         # Anything else in the library (working files, recordings, maps,
         # Internal Only, etc.) is never published.
         "libraries": [
-            {"name": "Planning Commission",   "label": "Planning Commission",     "folder": "Agendas & Minutes"},
-            {"name": "WTLC",                  "label": "Winchester Town Lakes Committee (WTLC)", "folders": ["Agendas", "Minutes"]},
+            {"name": "Planning Commission",   "label": "Planning Commission",     "folder": "Agendas & Minutes",
+             "labeled_folders": ["Resources"]},
+            {"name": "WTLC",                  "label": "Winchester Town Lakes Committee (WTLC)", "folders": ["Agendas", "Minutes"],
+             "labeled_folders": ["Presentations", "Resources"]},
             {"name": "NEMSD",                 "label": "Northwoods EMS District", "max_depth": 0},
             {"name": "Fire Department",       "label": "Fire & Rescue",           "max_depth": 0},
         ],
@@ -90,6 +97,12 @@ FLAT_SITES = [
             {"name": "Shared Documents",           "label": "Taxes",          "folder": "Taxes",          "max_depth": 1},
             {"name": "Shared Documents",           "label": "Infrastructure", "folder": "Infrastructure", "max_depth": 1},
             {"name": "Records Retention Schedule", "label": "Records Retention Schedule"},
+            # Yearly minutes compilations and closed bodies, one folder per
+            # body (Town Board, Planning Commission, Lakes Committee,
+            # Broadband Committee). Meeting pages list them under "Older
+            # meetings"; the folder name must match ARCHIVE folder names in
+            # shared.js archiveDocsFor() callers.
+            {"name": "Meeting Minutes Archive",    "label": "Meeting Minutes Archive", "max_depth": 1},
         ],
     },
 ]
@@ -1235,12 +1248,13 @@ def _lib_cfg(lib):
     """Normalize a FLAT_SITES library entry. Plain strings (Governance,
     Elections) keep the original behavior: whole library, MAX_SCAN_DEPTH."""
     if isinstance(lib, str):
-        return {"name": lib, "label": lib, "folder": None, "folders": None, "max_depth": None}
+        return {"name": lib, "label": lib, "folder": None, "folders": None, "labeled_folders": None, "max_depth": None}
     return {
         "name": lib["name"],
         "label": lib.get("label", lib["name"]),
         "folder": lib.get("folder"),
         "folders": lib.get("folders"),
+        "labeled_folders": lib.get("labeled_folders"),
         "max_depth": lib.get("max_depth"),
     }
 
@@ -1280,6 +1294,10 @@ def build_flat_site_data(token, site_config):
                                 max_depth=cfg["max_depth"] if cfg["max_depth"] is not None else 0)
         else:
             docs = scan_library(token, drive_id, max_depth=cfg["max_depth"])
+        for folder in cfg["labeled_folders"] or []:
+            # Tagged with the folder name so pages can tell these apart
+            # from the library's agendas and minutes.
+            docs.extend(scan_library(token, drive_id, folder, folder, depth=0, max_depth=0))
         newest_first(docs)
         print(f"    Found {len(docs)} document(s).")
         if not docs:

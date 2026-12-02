@@ -207,7 +207,7 @@ function renderStatTiles(libraries, recordings) {
     if (!latest || date > latest.date) latest = { date, library: name };
   };
   libraries.forEach(lib => {
-    (lib.documents || []).forEach(doc => {
+    (lib.documents || []).filter(doc => !doc.folder).forEach(doc => {
       total++;
       if (doc.date) note(doc.date, lib.name);
     });
@@ -300,7 +300,11 @@ let pageLibraries = [];
 let pageRecordings = [];
 
 function renderLibrarySection(lib, recordings) {
-  const docs = sortNewestFirst(lib.documents || []).map(d => Object.assign({}, d, { label: committeeLabel(d) }));
+  // Files from a library's extra folders (e.g. WTLC Resources and
+  // Presentations, Planning Commission Resources) carry doc.folder and
+  // belong on that committee's own page, not in its meeting list.
+  const docs = sortNewestFirst((lib.documents || []).filter(d => !d.folder))
+    .map(d => Object.assign({}, d, { label: committeeLabel(d) }));
   // Recordings for this committee, placed with their meeting date
   // (a recording sorts just above that meeting's minutes and agenda).
   const recs = recordings
@@ -315,13 +319,28 @@ function renderLibrarySection(lib, recordings) {
     }));
   const rows = docs.map(d => ({ doc: d, date: d.date || '' })).concat(recs)
     .sort((a, b) => b.date.localeCompare(a.date) || ((a.rec ? 0 : 1) - (b.rec ? 0 : 1)));
-  // Rows from the same meeting share a date.
+  // Rows from the same meeting share a date. Last 36 months in the list;
+  // older meetings and yearly archives go in "Older meetings".
+  const { recent, older } = splitByWindow(rows, r => r.date);
   const showAll = expandedLibs.has(lib.name);
-  const totalMeetings = countMeetings(rows, r => r.date);
-  const shown = showAll ? rows : firstMeetings(rows, r => r.date);
-  const body = rows.length
-    ? shown.map(r => r.rec ? renderRecordingRow(r.rec) : renderFileRow(r.doc)).join('')
-    : '<div class="no-docs">No agendas, minutes, or recordings posted yet.</div>';
+  const totalMeetings = countMeetings(recent, r => r.date);
+  const shown = showAll ? recent : firstMeetings(recent, r => r.date);
+  const row = r => r.rec ? renderRecordingRow(r.rec) : renderFileRow(r.doc);
+  const archive = archiveDocsFor(window.__portalData, ARCHIVE_FOLDER_FOR[lib.name] || lib.name);
+  const body = recent.length
+    ? shown.map(row).join('')
+    : (older.length || archive.length
+        ? '<div class="no-docs">No meetings in the last three years.</div>'
+        : '<div class="no-docs">No agendas, minutes, or recordings posted yet.</div>');
+  // A committee without its own page lists its Resources folder here
+  // (e.g. the Plan Commission Handbook). WTLC's are on the Lakes page.
+  const resources = COMMITTEE_PAGES[lib.name] ? [] : sortNewestFirst((lib.documents || []).filter(d => d.folder === 'Resources'));
+  const resourcesHtml = resources.length
+    ? `<div class="older-sub">Resources</div><div class="file-list">${resources.map(renderFileRow).join('')}</div>`
+    : '';
+  const olderHtml = olderMeetingsHtml(
+    older.length ? `<div class="file-list">${older.map(row).join('')}</div>` : '',
+    countMeetings(older, r => r.date), archive);
 
   return `
     <div class="lib-section" id="lib-${slugify(lib.name)}" data-group="${slugify(lib.name)}">
@@ -331,8 +350,16 @@ function renderLibrarySection(lib, recordings) {
       </div>
       <div class="file-list">${body}</div>
       ${seeAllHtml(totalMeetings, showAll)}
+      ${olderHtml}
+      ${resourcesHtml}
     </div>`;
 }
+
+// Folder in Records Archive › Meeting Minutes Archive for each committee.
+const ARCHIVE_FOLDER_FOR = {
+  'Winchester Town Lakes Committee (WTLC)': 'Lakes Committee',
+  'Planning Commission': 'Planning Commission'
+};
 
 function applyGroup(group) {
   document.querySelectorAll('#group-filter .filter-btn').forEach(b => {
