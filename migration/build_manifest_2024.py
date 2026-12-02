@@ -62,8 +62,8 @@ tb("special", "STBM", "20240425", "2024/04/Agenda-Special-Meeting-April-25-2024.
    agenda_note="No minutes on the website")
 tb("regular", "RTBM", "20240506", "2024/05/Agenda-May-6-2024.pdf", "2024/05/Minutes-May-6-2024.pdf")
 tb("special", "Annual-Town-Meeting", "20240513", None,
-   "2025/05/Minutes-2024-Annual-Meeting-May-13-2024.pdf", minutes_status="draft",
-   note="Document says 'Pending Approval of the Electorate in 2025'")
+   "2025/05/Minutes-2024-Annual-Meeting-May-13-2024.pdf",
+   note="Document says 'Pending Approval of the Electorate in 2025'; electors accepted them May 5, 2025")
 tb("special", "STBM", "20240513", "2024/05/Agenda-Special-Meeting-May-13-2024.pdf",
    agenda_note="Special Town Board meeting immediately after the 2024 Annual Meeting; no minutes on the website")
 tb("regular", "RTBM", "20240603", "2024/06/Amended-Agenda-June-3-2024.pdf", "2024/06/Minutes-June-3-2024.pdf",
@@ -77,11 +77,11 @@ tb("regular", "RTBM", "20240805", "2024/08/Agenda-August-5-2024.pdf", "2024/08/M
 tb("special", "STBM", "20240819", "2024/08/Agenda-Special-Meeting-August-19-2024.pdf",
    "2024/08/Minutes-Special-Meeting-August-19-2024.pdf")
 tb("regular", "RTBM", "20240904", "2024/08/Agenda-September-4-2024.pdf",
-   "2024/08/Town-Board.minutes-9-4-24.draft_.pdf", minutes_status="draft",
-   note="Website copy labeled draft")
+   "2024/08/Town-Board.minutes-9-4-24.draft_.pdf",
+   note="Website copy labeled draft; approved Oct 7, 2024")
 tb("special", "STBM", "20240926", "2024/09/Agenda-Special-Meeting-September.pdf",
-   "2024/09/Town-Board.minutes-Special-Meeting-9-26-24.draft_.pdf", minutes_status="draft",
-   note="Website copy labeled draft")
+   "2024/09/Town-Board.minutes-Special-Meeting-9-26-24.draft_.pdf",
+   note="Website copy labeled draft; approved Oct 7, 2024")
 tb("regular", "RTBM", "20241007", "2024/10/Town-Board.agenda.10-7-24.pdf", "2024/10/Minutes-October-7-2024.pdf")
 tb("special", "STBM", "20241010", "2024/10/Agenda-Special-Meeting-October-10-2024.pdf",
    "2024/10/Minutes-Special-Meeting-October-10-2024.pdf")
@@ -110,7 +110,8 @@ tb("special", "Budget-Hearing", "20241202", None,
    extra=[("2024/11/Notice-of-Public-Budget-Hearing-2025-111424.pdf",
            "Notice_Budget-Hearing-2025_20241202.pdf")])
 tb("special", "STBM", "20241219", "2024/12/Agenda-Special-Meeting-December-19-2024.pdf",
-   "2024/12/Minutes-Special-Meeting-December-19-2024.pdf")
+   "2024/12/Minutes-Special-Meeting-December-19-2024.pdf", minutes_status="draft",
+   note="No approval found in the Jan 6 or Feb 3, 2025 minutes")
 
 # ---------------- Planning Commission ----------------
 PC = (BCC, "Planning Commission", "Agendas & Minutes")
@@ -126,7 +127,7 @@ for src, nm, note in [
     ("2024/06/PC-6-24-24-1.pdf", "Agenda_PC_20240624.pdf", "No minutes on the website"),
     ("2024/07/Planning-Commission-July-22-2024.pdf", "Agenda_PC_20240722.pdf", "No minutes on the website"),
     ("2024/08/PC-8-26-24.pdf", "Agenda_PC_20240826.pdf", ""),
-    ("2024/08/PC-8-26-24-minutes.draft_.pdf", "Minutes_PC_20240826_DRAFT.pdf", "Website copy labeled draft"),
+    ("2024/08/PC-8-26-24-minutes.draft_.pdf", "Minutes_PC_20240826.pdf", "Website copy labeled draft; approved Sep 23, 2024"),
     ("2024/09/PC-agenda-9-23-24.pdf", "Agenda_PC_20240923.pdf", ""),
     ("2024/09/Sept-PC-meeting-minutes.pdf", "Minutes_PC_20240923.pdf", ""),
     ("2024/10/PC-agenda.10-28-24.pdf", "Agenda_PC_20241028.pdf", ""),
@@ -159,13 +160,13 @@ for src, folder, nm, note in [
 for src, nm, note in [
     ("2024/07/NEMSD-Agenda-July-20-2024.pdf", "Agenda_NEMSD_20240720.pdf", ""),
     ("2024/08/NEMSD-Agenda-8-29-24_.pdf", "Agenda_NEMSD_20240829.pdf", ""),
-    ("2024/08/NEMSD-Agenda-9-12-24.pdf", "Agenda_NEMSD_20240912.pdf",
+    ("2024/08/NEMSD-Agenda-9-12-24.pdf", "Agenda_NEMSD-Building-Committee_20240912.pdf",
      "Website lists this under the Aug 29 row as minutes; it is the Sep 12 agenda"),
     ("2024/09/NEMSD-Board-Meeting-9-16-24.pdf", "Agenda_NEMSD_20240916.pdf", ""),
-    ("2024/09/NEMSD-Agenda-9-23-24.pdf", "Agenda_NEMSD_20240923.pdf", ""),
+    ("2024/09/NEMSD-Agenda-9-23-24.pdf", "Agenda_NEMSD-Building-Committee_20240923.pdf", ""),
     ("2024/10/NEMSD-Board-Meeting-10-30-24.pdf", "Agenda_NEMSD_20241030.pdf", ""),
 ]:
     add(src, BCC, "NEMSD", "", nm, note)
 
 json.dump({"batch": "2024", "files": entries}, open("migration/manifest_2024.json", "w"), indent=1)
-print(len(entries), "files;", sum(1 for e in entries if "_DRAFT" in e["name"]), "labeled DRAFT for now")
+print(len(entries), "files;", sum(1 for e in entries if "_DRAFT" in e["name"]), "labeled DRAFT")

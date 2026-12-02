@@ -70,8 +70,8 @@
    "site": "/sites/TownBoard",
    "library": "Documents",
    "folder": "All Town Board Files/Previous Special Meetings/Annual-Town-Meeting_20240513",
-   "name": "Minutes_Annual-Town-Meeting_20240513_DRAFT.pdf",
-   "note": "Document says 'Pending Approval of the Electorate in 2025'"
+   "name": "Minutes_Annual-Town-Meeting_20240513.pdf",
+   "note": "Document says 'Pending Approval of the Electorate in 2025'; electors accepted them May 5, 2025"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2024/05/Agenda-Special-Meeting-May-13-2024.pdf",
@@ -190,8 +190,8 @@
    "site": "/sites/TownBoard",
    "library": "Documents",
    "folder": "All Town Board Files/Previous Regular Meetings/RTBM_20240904",
-   "name": "Minutes_RTBM_20240904_DRAFT.pdf",
-   "note": "Website copy labeled draft"
+   "name": "Minutes_RTBM_20240904.pdf",
+   "note": "Website copy labeled draft; approved Oct 7, 2024"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2024/09/Agenda-Special-Meeting-September.pdf",
@@ -206,8 +206,8 @@
    "site": "/sites/TownBoard",
    "library": "Documents",
    "folder": "All Town Board Files/Previous Special Meetings/STBM_20240926",
-   "name": "Minutes_STBM_20240926_DRAFT.pdf",
-   "note": "Website copy labeled draft"
+   "name": "Minutes_STBM_20240926.pdf",
+   "note": "Website copy labeled draft; approved Oct 7, 2024"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2024/10/Town-Board.agenda.10-7-24.pdf",
@@ -398,8 +398,8 @@
    "site": "/sites/TownBoard",
    "library": "Documents",
    "folder": "All Town Board Files/Previous Special Meetings/STBM_20241219",
-   "name": "Minutes_STBM_20241219.pdf",
-   "note": ""
+   "name": "Minutes_STBM_20241219_DRAFT.pdf",
+   "note": "No approval found in the Jan 6 or Feb 3, 2025 minutes"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2024/02/PC-agenda-1-22-24.pdf",
@@ -494,8 +494,8 @@
    "site": "/sites/BoardsCommitteesCommissions",
    "library": "Planning Commission",
    "folder": "Agendas & Minutes",
-   "name": "Minutes_PC_20240826_DRAFT.pdf",
-   "note": "Website copy labeled draft"
+   "name": "Minutes_PC_20240826.pdf",
+   "note": "Website copy labeled draft; approved Sep 23, 2024"
   },
   {
    "source": "https://winchesterwi.com/wp-content/uploads/2024/09/PC-agenda-9-23-24.pdf",
@@ -662,7 +662,7 @@
    "site": "/sites/BoardsCommitteesCommissions",
    "library": "NEMSD",
    "folder": "",
-   "name": "Agenda_NEMSD_20240912.pdf",
+   "name": "Agenda_NEMSD-Building-Committee_20240912.pdf",
    "note": "Website lists this under the Aug 29 row as minutes; it is the Sep 12 agenda"
   },
   {
@@ -678,7 +678,7 @@
    "site": "/sites/BoardsCommitteesCommissions",
    "library": "NEMSD",
    "folder": "",
-   "name": "Agenda_NEMSD_20240923.pdf",
+   "name": "Agenda_NEMSD-Building-Committee_20240923.pdf",
    "note": ""
   },
   {
