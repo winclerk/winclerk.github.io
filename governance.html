@@ -9,9 +9,6 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="shared.css">
   <style>
-    .lib-section { scroll-margin-top: 24px; margin-bottom: 36px; }
-    .lib-section:last-child { margin-bottom: 0; }
-
     /* Governance uses the same palette as Town Board, but leads with the
        mid teal instead of the dark teal, so it reads as its own section
        rather than a copy of the Town Board page. shared.css is untouched. */
@@ -71,9 +68,10 @@
     <div class="folder-grid" id="folder-grid">
       <div class="no-docs">Loading&hellip;</div>
     </div>
-
-    <div id="library-sections"></div>
   </div>
+
+  <!-- One folder on its own (opened from a folder tile). See initFolderView in shared.js. -->
+  <div id="folder-view" hidden></div>
 </main>
 
 <footer>
@@ -146,20 +144,6 @@ function slugify(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 }
 
-function renderLibrarySection(lib) {
-  const id = 'lib-' + slugify(lib.name);
-  const docs = lib.documents || [];
-  const body = docs.length
-    ? docs.map(doc => renderFileRow(doc)).join('')
-    : '<div class="no-docs">No documents posted yet.</div>';
-
-  return `
-    <div class="lib-section" id="${id}">
-      <div class="section-label">${lib.name}</div>
-      <div class="file-list">${body}</div>
-    </div>`;
-}
-
 async function init() {
   try {
     const data = await loadData();
@@ -182,8 +166,8 @@ async function init() {
       );
     }).join('');
 
-    document.getElementById('library-sections').innerHTML =
-      libraries.map(lib => renderLibrarySection(lib)).join('');
+    // Folder tiles open one folder on its own (shared.js).
+    initFolderView({ section: 'Governance', libraries });
   } catch (e) {
     document.getElementById('folder-grid').innerHTML = '<div class="error-msg">Unable to load documents. Please try again later.</div>';
   }

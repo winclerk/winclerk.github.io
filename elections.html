@@ -11,12 +11,10 @@
   <link rel="stylesheet" href="election-timeline.css">
   <link rel="stylesheet" href="election-results.css">
   <style>
-    .lib-section { scroll-margin-top: 24px; margin-bottom: 36px; }
-    .lib-section:last-child { margin-bottom: 0; }
 
     /* Page-scoped: gold is this page's primary color, teal secondary */
-    #library-sections .file-view { color: var(--gold); border-color: var(--gold); }
-    #library-sections .file-view:hover { background: var(--gold); color: #fff; }
+    #folder-view .file-view { color: var(--gold); border-color: var(--gold); }
+    #folder-view .file-view:hover { background: var(--gold); color: #fff; }
 
     .hero { background: var(--gold); }
     .hero h1, .hero p, .hero .hero-label { color: #fff; }
@@ -393,9 +391,10 @@
     <div class="ecat-grid" id="folder-grid">
       <div class="no-docs">Loading&hellip;</div>
     </div>
-
-    <div id="library-sections"></div>
   </div>
+
+  <!-- One folder on its own (opened from a folder tile). See initFolderView in shared.js. -->
+  <div id="folder-view" hidden></div>
 </main>
 
 <footer>
@@ -484,20 +483,6 @@ function renderCategoryCard(name, meta, count, href) {
     </a>`;
 }
 
-function renderLibrarySection(lib) {
-  const id = 'lib-' + slugify(lib.name);
-  const docs = lib.documents || [];
-  const body = docs.length
-    ? docs.map(doc => renderFileRow(doc)).join('')
-    : '<div class="no-docs">No documents posted yet.</div>';
-
-  return `
-    <div class="lib-section" id="${id}">
-      <div class="section-label">${lib.name}</div>
-      <div class="file-list">${body}</div>
-    </div>`;
-}
-
 async function init() {
   ElectionTimeline.renderFull('election-timeline');
   ElectionResults.render('election-results');
@@ -557,8 +542,8 @@ async function init() {
       );
     }).join('');
 
-    document.getElementById('library-sections').innerHTML =
-      libraries.map(lib => renderLibrarySection(lib)).join('');
+    // Folder tiles open one folder on its own (shared.js).
+    initFolderView({ section: 'Elections', libraries });
   } catch (e) {
     document.getElementById('folder-grid').innerHTML = '<div class="error-msg">Unable to load documents. Please try again later.</div>';
   }

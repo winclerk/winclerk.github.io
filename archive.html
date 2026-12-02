@@ -27,8 +27,6 @@
     .folder-top { background: var(--tl); }
     .folder-name { color: var(--td); }
 
-    .lib-section { scroll-margin-top: 24px; margin-bottom: 36px; }
-    .lib-section:last-child { margin-bottom: 0; }
   </style>
 </head>
 <body>
@@ -69,9 +67,10 @@
     <div class="folder-grid" id="folder-grid">
       <div class="no-docs">Loading&hellip;</div>
     </div>
-
-    <div id="library-sections"></div>
   </div>
+
+  <!-- One folder on its own (opened from a folder tile). See initFolderView in shared.js. -->
+  <div id="folder-view" hidden></div>
 </main>
 
 <footer>
@@ -85,8 +84,9 @@
    Lists the public parts of the Records Archive SharePoint site, which
    sync.py publishes to data.json under sites.recordsArchive (Contracts,
    Taxes, Infrastructure, Records Retention Schedule). Which parts are
-   public is decided in sync.py (FLAT_SITES), not here. Files in a
-   subfolder (e.g. Taxes/2027) show as a labeled group in their category. */
+   public is decided in sync.py (FLAT_SITES), not here. Each folder tile
+   opens that category on its own (initFolderView in shared.js); files in
+   a subfolder (e.g. Taxes/2027) show as a section inside it. */
 
 function slugify(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -136,19 +136,6 @@ function renderArchiveStatTiles(libraries) {
     </div>`;
 }
 
-function renderLibrarySection(lib) {
-  const docs = lib.documents || [];
-  // A file's subfolder (doc.folder from sync.py) becomes its group.
-  const body = docs.length
-    ? renderFolderDocs({ documents: docs.map(d => Object.assign({}, d, { group: d.folder || null })) })
-    : '<div class="no-docs">No documents posted yet.</div>';
-  return `
-    <div class="lib-section" id="lib-${slugify(lib.name)}">
-      <div class="section-label">${escHtml(lib.name)}</div>
-      <div class="file-list">${body}</div>
-    </div>`;
-}
-
 async function init() {
   try {
     const data = await loadData();
@@ -171,8 +158,8 @@ async function init() {
       );
     }).join('');
 
-    document.getElementById('library-sections').innerHTML =
-      libraries.map(lib => renderLibrarySection(lib)).join('');
+    // Folder tiles open one folder on its own (shared.js).
+    initFolderView({ section: 'Records Archive', libraries });
   } catch (e) {
     document.getElementById('folder-grid').innerHTML = '<div class="error-msg">Unable to load documents. Please try again later.</div>';
   }

@@ -1128,6 +1128,236 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
   });
 })();
 
+/* ---------- Folder view (Governance, Elections, Records Archive) ----------
+   Clicking a folder tile opens that folder on its own: the page swaps
+   its landing content for one folder's documents, with a button back to
+   all folders, a row of buttons to jump to the other folders, and a box
+   to filter the list. Each folder has its own link
+   (e.g. governance.html#lib-ordinances), so Back/Forward, bookmarks,
+   shared links and search "Show folder" links all open the right folder.
+
+   Files in a SharePoint subfolder (doc.folder from sync.py, e.g.
+   "Superseded") show as closed sections under the main list. Files whose
+   folder is "General" or matches the folder's own name count as main files.
+
+   Use on a page:
+     <main> ...landing content...  <div id="folder-view" hidden></div> </main>
+     initFolderView({ section: 'Governance', libraries, tileText: 'Governance library' })
+   Folder tiles link to '#lib-' + folderSlug(name). */
+function folderSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+// "Partisan-Primary_20260811" -> "Partisan Primary · Aug 11, 2026"
+function prettyFolderName(name) {
+  let n = String(name || '').trim();
+  let when = '';
+  const m = /^(.*?)[_\s-]+(\d{4})(\d{2})(\d{2})$/.exec(n);
+  if (m) { n = m[1]; when = formatDateShort(`${m[2]}-${m[3]}-${m[4]}`); }
+  if (!/\s/.test(n)) n = n.replace(/[-_]+/g, ' ');
+  return when ? `${n} · ${when}` : n;
+}
+
+function folderYears(docs) {
+  const ys = docs.map(d => String(d.date || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)).sort();
+  if (!ys.length) return '';
+  return ys[0] === ys[ys.length - 1] ? ys[0] : `${ys[0]}–${ys[ys.length - 1]}`;
+}
+
+function initFolderView(opts) {
+  const libraries = (opts.libraries || []).filter(l => l && l.name);
+  const view = document.getElementById(opts.containerId || 'folder-view');
+  const main = view && view.closest('main');
+  const hero = document.querySelector('.hero');
+  if (!view || !main || !hero) return;
+
+  const heroEls = {
+    label: hero.querySelector('.hero-label'),
+    h1: hero.querySelector('h1'),
+    p: hero.querySelector('p'),
+    crumbs: hero.querySelector('.breadcrumb')
+  };
+  const original = {
+    title: document.title,
+    label: heroEls.label ? heroEls.label.innerHTML : '',
+    h1: heroEls.h1 ? heroEls.h1.innerHTML : '',
+    p: heroEls.p ? heroEls.p.innerHTML : '',
+    crumbs: heroEls.crumbs ? heroEls.crumbs.innerHTML : ''
+  };
+  const pageFile = location.pathname.split('/').pop() || 'index.html';
+  const landingKids = Array.from(main.children).filter(el => el !== view);
+  const wasHidden = new Map(landingKids.map(el => [el, el.hidden]));
+  const bySlug = {};
+  libraries.forEach(l => { bySlug[folderSlug(l.name)] = l; });
+
+  const BACK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
+  const SEARCH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  const CHEV_SVG = '<svg class="fv-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+  function currentLib() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    return h.indexOf('lib-') === 0 ? bySlug[h.slice(4)] || null : null;
+  }
+
+  function sortNewest(docs) {
+    return docs.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
+
+  function renderFolder(lib) {
+    const docs = lib.documents || [];
+    const isMain = d => !d.folder || d.folder === 'General' || d.folder === lib.name;
+    const mainDocs = sortNewest(docs.filter(isMain));
+    const groups = [];
+    docs.filter(d => !isMain(d)).forEach(d => {
+      let g = groups.find(x => x.name === d.folder);
+      if (!g) { g = { name: d.folder, docs: [] }; groups.push(g); }
+      g.docs.push(d);
+    });
+    // Superseded files always go last.
+    groups.sort((a, b) => (/supersed/i.test(a.name) - /supersed/i.test(b.name)) || a.name.localeCompare(b.name));
+    const openGroups = !mainDocs.length;   // nothing else to show: open them
+
+    const chips = libraries.map(l => {
+      const n = (l.documents || []).length;
+      const on = l === lib;
+      return `<a class="fv-chip${on ? ' active' : ''}" href="#lib-${folderSlug(l.name)}"${on ? ' aria-current="page"' : ''}>${escHtml(l.name)}<span class="fv-chip-count">${n}</span></a>`;
+    }).join('');
+
+    const mainLabel = groups.some(g => /supersed/i.test(g.name)) ? 'Current documents' : 'Documents';
+    const mainHtml = mainDocs.length
+      ? `<div class="fv-list-head">
+           <div class="section-label">${mainLabel}</div>
+           <div class="fv-list-note">Newest first &middot; ${docCountText(mainDocs.length)}</div>
+         </div>
+         <div class="file-list fv-main">${mainDocs.map(d => renderFileRow(d)).join('')}</div>`
+      : (groups.length ? '' : '<div class="file-list"><div class="no-docs">No documents posted yet.</div></div>');
+
+    const groupsHtml = groups.map(g => `
+      <details class="fv-group"${openGroups ? ' open' : ''}>
+        <summary>
+          <span class="fv-group-left">${CHEV_SVG}<span class="fv-group-name">${escHtml(prettyFolderName(g.name))}</span><span class="fv-group-count">${docCountText(g.docs.length)}</span></span>
+          <span class="fv-group-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="file-list">${sortNewest(g.docs).map(d => renderFileRow(d)).join('')}</div>
+      </details>`).join('');
+
+    const noun = lib.name.toLowerCase();
+    view.innerHTML = `
+      <div class="page-body fv" id="lib-${folderSlug(lib.name)}">
+        <div class="fv-toolbar">
+          <div class="fv-nav">
+            <a class="fv-back" href="#folders">${BACK_SVG}All ${escHtml(opts.section)} folders</a>
+            <span class="fv-divider" aria-hidden="true"></span>
+            <nav class="fv-chips" aria-label="${escHtml(opts.section)} folders">${chips}</nav>
+          </div>
+          ${docs.length ? `<label class="fv-filter">
+            <span class="fv-filter-icon">${SEARCH_SVG}</span>
+            <input type="search" placeholder="Filter ${escHtml(noun)}" aria-label="Filter ${escHtml(noun)}" autocomplete="off">
+          </label>` : ''}
+        </div>
+        ${mainHtml}
+        <div class="fv-groups">${groupsHtml}</div>
+        <div class="file-list fv-nomatch" hidden><div class="no-docs">No documents match your filter.</div></div>
+        <p class="fv-status sr-only" aria-live="polite"></p>
+      </div>`;
+
+    const input = view.querySelector('.fv-filter input');
+    if (input) input.addEventListener('input', () => applyFilter(input.value));
+    const active = view.querySelector('.fv-chip.active');
+    if (active && active.scrollIntoView) {
+      const chipsEl = view.querySelector('.fv-chips');
+      if (chipsEl && chipsEl.scrollWidth > chipsEl.clientWidth) {
+        chipsEl.scrollLeft = active.offsetLeft - chipsEl.offsetLeft - 16;
+      }
+    }
+  }
+
+  function applyFilter(q) {
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    view.querySelectorAll('.file-row').forEach(row => {
+      const text = row.textContent.toLowerCase();
+      const hit = terms.every(t => text.indexOf(t) !== -1);
+      row.hidden = !hit;
+      if (hit) shown++;
+    });
+    view.querySelectorAll('.file-list').forEach(list => {
+      if (list.classList.contains('fv-nomatch')) return;
+      const any = list.querySelector('.file-row:not([hidden])');
+      const box = list.closest('details') || list;
+      if (terms.length) box.hidden = !any; else box.hidden = false;
+    });
+    const head = view.querySelector('.fv-list-head');
+    if (head) head.hidden = terms.length > 0 && !view.querySelector('.fv-main .file-row:not([hidden])');
+    view.querySelectorAll('details.fv-group').forEach(d => {
+      if (terms.length) {
+        if (d.dataset.wasOpen === undefined) d.dataset.wasOpen = d.open ? '1' : '';
+        d.open = true;
+      } else if (d.dataset.wasOpen !== undefined) {
+        d.open = d.dataset.wasOpen === '1';
+        delete d.dataset.wasOpen;
+      }
+    });
+    view.querySelector('.fv-nomatch').hidden = !terms.length || shown > 0;
+    view.querySelector('.fv-status').textContent = terms.length ? `${shown} document${shown === 1 ? '' : 's'} shown` : '';
+  }
+
+  function setHero(lib) {
+    if (lib) {
+      const docs = lib.documents || [];
+      const yrs = folderYears(docs);
+      if (heroEls.label) heroEls.label.textContent = opts.section;
+      if (heroEls.h1) heroEls.h1.textContent = lib.name;
+      if (heroEls.p) heroEls.p.innerHTML = docs.length ? `${docCountText(docs.length)}${yrs ? ' &middot; ' + yrs : ''}` : 'No documents posted yet.';
+      if (heroEls.crumbs) heroEls.crumbs.innerHTML =
+        `<a href="index.html">Home</a><span>/</span><a href="${pageFile}#folders">${escHtml(opts.section)}</a><span>/</span><span class="crumb-current">${escHtml(lib.name)}</span>`;
+      document.title = `${lib.name} — ${opts.section} — Town of Winchester, WI`;
+    } else {
+      if (heroEls.label) heroEls.label.innerHTML = original.label;
+      if (heroEls.h1) heroEls.h1.innerHTML = original.h1;
+      if (heroEls.p) heroEls.p.innerHTML = original.p;
+      if (heroEls.crumbs) heroEls.crumbs.innerHTML = original.crumbs;
+      document.title = original.title;
+    }
+  }
+
+  let shownSlug = null;
+  function route(fromUser) {
+    const lib = currentLib();
+    const slug = lib ? folderSlug(lib.name) : null;
+    if (lib) {
+      if (slug !== shownSlug) renderFolder(lib);
+      landingKids.forEach(el => { el.hidden = true; });
+      view.hidden = false;
+    } else {
+      view.hidden = true;
+      view.innerHTML = '';
+      landingKids.forEach(el => { el.hidden = wasHidden.get(el); });
+    }
+    setHero(lib);
+    shownSlug = slug;
+    if (!fromUser) return;
+    if (lib) {
+      window.scrollTo(0, 0);
+      // Visitor analytics: count each folder opened as its own page view.
+      try {
+        if (window.goatcounter && typeof window.goatcounter.count === 'function')
+          window.goatcounter.count({ path: location.pathname + location.hash, title: document.title });
+      } catch (e) { /* ignore */ }
+      if (heroEls.h1) { heroEls.h1.setAttribute('tabindex', '-1'); heroEls.h1.focus({ preventScroll: true }); }
+    } else {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const target = id === 'folders' ? document.querySelector('.folder-grid, .ecat-grid') : (id ? document.getElementById(id) : null);
+      if (target) {
+        target.scrollIntoView({ block: 'start' });   // instant, like opening a page
+      } else window.scrollTo(0, 0);
+    }
+  }
+
+  window.addEventListener('hashchange', () => route(true));
+  route(false);
+}
+
 /* ---------- Jump to a file (from search "Show folder") ----------
    When a page is opened with ?doc=<file link>, this waits for the page
    to draw its file list, then:
@@ -1163,6 +1393,8 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
 
   function reveal(row, link) {
     let wait = 0;
+    const group = row.closest('details');
+    if (group && !group.open) group.open = true;   // folder view subfolder
     const item = row.closest('.agenda-item');
     if (item && !item.classList.contains('open')) {
       item.dataset.userOpen = 'true';
@@ -1296,5 +1528,9 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     return null;
   };
 
-  try { window.parent.postMessage({ wkPortalUrl: location.href }, kioskOrigin); } catch (e) { /* ignore */ }
+  const report = () => {
+    try { window.parent.postMessage({ wkPortalUrl: location.href }, kioskOrigin); } catch (e) { /* ignore */ }
+  };
+  report();
+  window.addEventListener('hashchange', report);   // folder view: reopen on the same folder
 })();
