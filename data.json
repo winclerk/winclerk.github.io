@@ -3766,11 +3766,12 @@
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBfMKPUcsmlSrmrYbSbFgLJAaGe-aaEgygZGZbAOH3ugbc"
         },
         {
-          "label": "Minutes - December 19, 2024",
-          "filename": "Minutes_STBM_20241219.pdf",
+          "label": "Minutes (Draft) - December 19, 2024",
+          "filename": "Minutes_STBM_20241219_DRAFT.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB6oUe1fIr9Tr6DvdOfmhGAAdjPoX2G5KsLoBTu8ZQZ6XE",
           "date": "2024-12-19",
           "posted": "2026-12-02",
+          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBfMKPUcsmlSrmrYbSbFgLJAaGe-aaEgygZGZbAOH3ugbc"
         }
       ]
@@ -4066,12 +4067,11 @@
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCQDlDPzxdsSJgAF33jPeB3AZG53Iy3bLAIhTjXjMV5cxw"
         },
         {
-          "label": "Minutes (Draft) - September 26, 2024",
-          "filename": "Minutes_STBM_20240926_DRAFT.pdf",
+          "label": "Minutes - September 26, 2024",
+          "filename": "Minutes_STBM_20240926.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAcbZ1KgmEQQ69xFRF3KTNGAaJEn5jnlXz7v6F8QfxvEQk",
           "date": "2024-09-26",
           "posted": "2026-12-02",
-          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCQDlDPzxdsSJgAF33jPeB3AZG53Iy3bLAIhTjXjMV5cxw"
         }
       ]
@@ -4092,12 +4092,11 @@
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCnZvGCeRn-Sr8WG89CdHcuAcqFS4u0x1Y6qk09dTQ97FY"
         },
         {
-          "label": "Minutes (Draft) - September 4, 2024",
-          "filename": "Minutes_RTBM_20240904_DRAFT.pdf",
+          "label": "Minutes - September 4, 2024",
+          "filename": "Minutes_RTBM_20240904.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC7MhhReEg-Q5FwyNeFWU2BAS3I4PMsGFDEr-ymxnsLehU",
           "date": "2024-09-04",
           "posted": "2026-12-02",
-          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCnZvGCeRn-Sr8WG89CdHcuAcqFS4u0x1Y6qk09dTQ97FY"
         }
       ]
@@ -4260,12 +4259,11 @@
       "date": "2024-05-13",
       "documents": [
         {
-          "label": "Minutes Annual Town Meeting 20240513 DRAFT",
-          "filename": "Minutes_Annual-Town-Meeting_20240513_DRAFT.pdf",
+          "label": "Minutes Annual Town Meeting",
+          "filename": "Minutes_Annual-Town-Meeting_20240513.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBjJtUjQMkdTIfSl4SL3gfYAaNT3yQJkhtlb1FRcbw2ByI",
           "date": "2024-05-13",
           "posted": "2026-12-02",
-          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCW54lGerCETokKH1wGAP_cAQE6nugd9xcZQXIWBQ7C1EQ"
         }
       ]
@@ -4701,8 +4699,8 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
             },
             {
-              "label": "Minutes Planning Commission 20240826 DRAFT",
-              "filename": "Minutes_PC_20240826_DRAFT.pdf",
+              "label": "Minutes Planning Commission",
+              "filename": "Minutes_PC_20240826.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQA7Bx7g7Cb5Q6voRYok2HCWAUXzMPSktz1yTfNWjJW9PR8",
               "date": "2024-08-26",
               "posted": "2026-12-02",
@@ -5245,8 +5243,8 @@
               "posted": "2026-12-02"
             },
             {
-              "label": "NEMSD Agenda",
-              "filename": "Agenda_NEMSD_20240923.pdf",
+              "label": "NEMSD Building Committee Agenda",
+              "filename": "Agenda_NEMSD-Building-Committee_20240923.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAJarl0XMaJRYUGOBLIO4RyAcLw8uJNPAQ4Ubd5kN3iI9Y",
               "date": "2024-09-23",
               "posted": "2026-12-02"
@@ -5259,8 +5257,8 @@
               "posted": "2026-12-02"
             },
             {
-              "label": "NEMSD Agenda",
-              "filename": "Agenda_NEMSD_20240912.pdf",
+              "label": "NEMSD Building Committee Agenda",
+              "filename": "Agenda_NEMSD-Building-Committee_20240912.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAUL2Ob4ShKTYVqO4gxZRXrAd7YBsyc2-QLI1s65PslcJQ",
               "date": "2024-09-12",
               "posted": "2026-12-02"
