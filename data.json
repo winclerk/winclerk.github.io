@@ -486,18 +486,19 @@
           "name": "4. New Business",
           "documents": [
             {
-              "label": "2026-08 Accommodations Tax Marketplace Reporting Ordinance",
-              "filename": "Ordinance_2026-08_Accommodations-Tax-Marketplace-Reporting_20261022.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBIfX2qeMEETpkyrzkLqku_ARxzG_x0kDBRIJz8NHabcB4",
-              "date": "2026-10-22",
-              "posted": "2026-10-22"
-            },
-            {
               "label": "2026-09 Temporary Picnic Licenses Ordinance",
               "filename": "Ordinance_2026-09_Temporary-Picnic-Licenses_20261022.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCBL5JY6LxbTZ938DYnQWwcAbfoajioDdQxW5OKuVGiq6s",
               "date": "2026-10-22",
               "posted": "2026-10-22"
+            },
+            {
+              "label": "Ordinance DRAFT Not Adopted Accommodations Tax Marketplace Reporting",
+              "filename": "Ordinance_DRAFT-Not-Adopted_Accommodations-Tax-Marketplace-Reporting_20261022.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBIfX2qeMEETpkyrzkLqku_ARxzG_x0kDBRIJz8NHabcB4",
+              "date": "2026-10-22",
+              "posted": "2026-10-22",
+              "draft": true
             }
           ],
           "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB5ySZE9AwKR5d8dmludYNMASl2sHDaFiZFcpaANvL_pAQ"
@@ -5511,11 +5512,18 @@
           "name": "Ordinances",
           "documents": [
             {
-              "label": "2026-10 Accommodations Tax Ordinance",
-              "filename": "Ordinance_2026-10_Accommodations-Tax_20261119.pdf",
+              "label": "2026-10 ISSUED IN ERROR See 2026-08 Ordinance",
+              "filename": "Ordinance_2026-10_ISSUED-IN-ERROR_See-2026-08_20261119.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAXq7aUC0Y7QK8PEnX5SSzaAbGvc2UfMMiPZ7Tnw2OFNZs",
               "date": "2026-11-19",
               "posted": "2026-11-19"
+            },
+            {
+              "label": "2026-08 Accommodations Tax Ordinance",
+              "filename": "Ordinance_2026-08_Accommodations-Tax_20261109.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDGDHwoQM8dQ7ub-3VrCgR2AUzQtfzeA5vMk5CzLFg87V8",
+              "date": "2026-11-09",
+              "posted": "2026-12-03"
             },
             {
               "label": "2026-09 Temporary Picnic Licenses Ordinance",
