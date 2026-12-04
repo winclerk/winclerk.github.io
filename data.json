@@ -2481,13 +2481,6 @@
           "posted": "2026-06-04"
         },
         {
-          "label": "2026-03 Public Records Request Procedure Ordinance",
-          "filename": "Ordinance_2026_03_Public_Records_Request_Procedure.pdf",
-          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA-Jhd-J38HRL60NtoV3ujqAVJUBtYURzBZtGpnFBACv-8",
-          "date": "2026-06-04",
-          "posted": "2026-06-04"
-        },
-        {
           "label": "Apr 2026 Treasurers report",
           "filename": "Apr 2026 Treasurers report.pdf",
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQABn7rQ0fbwS67-wxR1N3rIAVoFVHPpJ2MxZw1y4aacjf0",
@@ -5867,6 +5860,15 @@
               "posted": "2026-12-03"
             },
             {
+              "label": "Suspicious Mail Found to Be Non Hazardous Following Investigation Communication",
+              "filename": "Comm_Suspicious-Mail-Found-to-Be-Non-Hazardous-Following-Investigation_20261016.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQBxG1CTzEpbT7887ya-tlEmAfEMc6L2kgXRvojkoyeUMGU",
+              "date": "2026-10-16",
+              "posted": "2026-10-16",
+              "folder": "Communications",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgAJCN-pZ2JuQqHlRzXXnzegAacQqPGTjRDj4jDcWnrJ7LA"
+            },
+            {
               "label": "Notice B General Election and Sample Ballot",
               "filename": "Notice-B_General-Election-and-Sample-Ballot_20261015.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQBpPzu13MQARYcLbFVqI9PIAQxkUetmNOaVKS6Mv3qhtHI",
@@ -5893,6 +5895,13 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD3mFBcPkzYQp1ETr1LqdK5AcT_vvVMuv4uKlIbuHPGTMY",
               "date": "2026-10-15",
               "posted": "2026-10-15"
+            },
+            {
+              "label": "General Election Type A Notice",
+              "filename": "Notice_General-Election-Type-A_20261005.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD2zPNukPHDRZ6Cfcd5mMLmAb_gW25RYvL8Z_chAaVXLJ4",
+              "date": "2026-10-05",
+              "posted": "2026-10-05"
             },
             {
               "label": "General Election Type E Notice",
@@ -6081,6 +6090,13 @@
           "name": "Contracts",
           "documents": [
             {
+              "label": "Contract ToW NLDC AIS Revised",
+              "filename": "Contract_ToW-NLDC-AIS-Revised_20261202.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQAA-GMUVaAoQIBDQu36awffARYNdeOF_XXe4gcx2TvXkRs",
+              "date": "2026-12-02",
+              "posted": "2026-12-04"
+            },
+            {
               "label": "Contract Pitlik Old O Papoose Lk",
               "filename": "Contract_Pitlik-Old-O-Papoose-Lk_20261113.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBqU2ozLNE-RbPniuZ3ahA7ARZUZ4XM0uAMKaudich3akM",
@@ -6180,6 +6196,12 @@
     }
   },
   "recordings": [
+    {
+      "date": "2026-12-02",
+      "title": "Budget Hearing, Electors Meeting and Special Town Board Meeting - December 2, 2026",
+      "url": "https://youtu.be/l6caG4JvD70",
+      "body": "Town Board"
+    },
     {
       "date": "2026-11-09",
       "title": "Regular Town Board Meeting - November 9, 2026",
