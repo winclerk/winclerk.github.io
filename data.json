@@ -78,6 +78,20 @@
           "name": "Financial",
           "documents": [
             {
+              "label": "Budget 2025 Profit and Loss",
+              "filename": "Budget_2025-Profit-and-Loss_20261202.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCqCHiIp4mgQIQZ5i29Zjb-ARpk7y9ff_urP9fv8owHAg4",
+              "date": "2026-12-02",
+              "posted": "2026-12-04"
+            },
+            {
+              "label": "Budget 2027 Proposed vs. 2026 Actual and Projected",
+              "filename": "Budget_2027-Proposed-vs.-2026-Actual-and-Projected_20261202.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBbFSMTcY5ERpTUf7S5WJXIARG-7kPsXl_Sp8iPQ5Gown8",
+              "date": "2026-12-02",
+              "posted": "2026-12-04"
+            },
+            {
               "label": "Budget 2027 Revised Detailed",
               "filename": "Budget-2027_Revised-Detailed_20261202.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDzFx4G057zT6Z51KMUeweBAdoscFTe-h-hi5pkF-tMN-g",
@@ -2693,6 +2707,15 @@
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDRyamBnigpRZfiXsAtUN02Acj7m2csjfMUMthzTtwgDi8",
           "date": "2026-04-13",
           "posted": "2026-06-24",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgA3DOkgvos4S7nKrSDvXtwrAXg0GjDIesyzCwQTTeNRTNI"
+        },
+        {
+          "label": "Minutes (Draft) - April 13, 2026",
+          "filename": "Minutes_RTBM_20260413_DRAFT.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCXznzAOTJyQLswd_RPEzKoAXPDRDhkay8OMSkQtQW0Nqw",
+          "date": "2026-04-13",
+          "posted": "2026-06-24",
+          "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgA3DOkgvos4S7nKrSDvXtwrAXg0GjDIesyzCwQTTeNRTNI"
         },
         {
@@ -5844,15 +5867,6 @@
               "posted": "2026-12-03"
             },
             {
-              "label": "Suspicious Mail Found to Be Non Hazardous Following Investigation Communication",
-              "filename": "Comm_Suspicious-Mail-Found-to-Be-Non-Hazardous-Following-Investigation_20261016.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQBxG1CTzEpbT7887ya-tlEmAfEMc6L2kgXRvojkoyeUMGU",
-              "date": "2026-10-16",
-              "posted": "2026-10-16",
-              "folder": "Communications",
-              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgAJCN-pZ2JuQqHlRzXXnzegAacQqPGTjRDj4jDcWnrJ7LA"
-            },
-            {
               "label": "Notice B General Election and Sample Ballot",
               "filename": "Notice-B_General-Election-and-Sample-Ballot_20261015.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQBpPzu13MQARYcLbFVqI9PIAQxkUetmNOaVKS6Mv3qhtHI",
@@ -5879,13 +5893,6 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD3mFBcPkzYQp1ETr1LqdK5AcT_vvVMuv4uKlIbuHPGTMY",
               "date": "2026-10-15",
               "posted": "2026-10-15"
-            },
-            {
-              "label": "General Election Type A Notice",
-              "filename": "Notice_General-Election-Type-A_20261005.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD2zPNukPHDRZ6Cfcd5mMLmAb_gW25RYvL8Z_chAaVXLJ4",
-              "date": "2026-10-05",
-              "posted": "2026-10-05"
             },
             {
               "label": "General Election Type E Notice",
