@@ -1393,10 +1393,9 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
 
 /* ---------- "More" menus (three-dot buttons) ----------
    Built by the "More menus" section of shared.js.
-   .row-more   next to every View / Watch button; takes that button's color
-               (--more-c is set from it, so page colors like gold carry over)
-   .page-more  top-right of the page header; --pm-fg is white or dark teal,
-               whichever stands out more from that page's header color */
+   .row-more   just left of every View / Watch button; takes that button's
+               color (--more-c is set from it, so page colors like gold carry over)
+   .page-more  in the top bar, right of search (start of .topbar-links) */
 .row-actions {
   display: flex;
   align-items: center;
@@ -1433,14 +1432,14 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
 .row-more[aria-expanded="true"] { background: var(--more-c); color: #fff; }
 .row-more:focus-visible { outline: 2px solid var(--more-c); outline-offset: 2px; }
 .page-more {
-  color: var(--pm-fg, #fff);
-  border: 1px solid var(--pm-fg, #fff);
+  color: var(--tm);
+  border: 1px solid var(--tm);
 }
-.page-more[aria-expanded="true"] { background: var(--pm-fg, #fff); color: var(--pm-on, var(--td)); }
-.page-more:focus-visible { outline: 2px solid var(--pm-fg, #fff); outline-offset: 3px; }
+.page-more[aria-expanded="true"] { background: var(--tm); color: #fff; }
+.page-more:focus-visible { outline: 2px solid var(--tm); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .row-more:hover { background: var(--more-c); color: #fff; }
-  .page-more:hover { background: var(--pm-fg, #fff); color: var(--pm-on, var(--td)); }
+  .page-more:hover { background: var(--tm); color: #fff; }
 }
 /* Bigger area to tap on touch screens, without changing how it looks */
 @media (pointer: coarse) {
@@ -1463,32 +1462,18 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   .split .row-actions .btn-arrow { display: none; }
 }
 
-/* Page button placement: top-right of the header, level with the small
-   label above the title. Text keeps clear of it. */
-.hero.page-more-host {
-  position: relative;
-  padding-right: calc(var(--edge) + 46px);
-}
-.hero.page-more-host > .page-more {
-  position: absolute;
-  top: 36px;
-  right: var(--edge);
-}
-/* Headers with something on the right (homepage records request box,
-   Committees page buttons): the button sits at the top-right of the
-   title column instead. */
-.hero .hero-main.page-more-host {
-  position: relative;
-  padding-right: 46px;
-}
-.hero-main.page-more-host > .page-more {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
+/* Phones: round, like the search icon next to it, so the two pair up */
 @media (max-width: 700px) {
-  .hero.page-more-host { padding-right: 58px; }
-  .hero.page-more-host > .page-more { top: 24px; right: 16px; }
+  .topbar-portal .topbar-links { gap: 10px; }
+  .page-more {
+    width: 36px;
+    height: 36px;
+    border-color: var(--border);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--td);
+  }
+  .page-more[aria-expanded="true"] { background: var(--td); border-color: var(--td); color: #fff; }
 }
 
 /* Menu on computers and tablets: as wide as its longest item */

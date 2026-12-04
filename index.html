@@ -36,6 +36,43 @@
     }
     .hero-text { min-width: 0; }
     .hero-home p { margin-bottom: 0; }
+    /* ---------- Logo sized to the text (screens wider than 700px) ----------
+       The script at the bottom of this page measures the title and intro
+       and sets --logo-top / --logo-h / --logo-w so the document icon's top
+       lines up with the top of the title's capital letters and its bottom
+       with the baseline of the intro's last line. It rechecks whenever the
+       window is resized (the title wraps to two lines on some widths).
+       Without the script, the logo keeps its old fixed size above. */
+    @media (min-width: 701px) {
+      .hero-main.logo-fit {
+        display: grid;
+        grid-template-columns: var(--logo-w, 71px) minmax(0, 1fr);
+        grid-template-areas:
+          ".    label"
+          "logo title"
+          "logo desc"
+          ".    stats";
+        column-gap: 24px;
+        row-gap: 0;             /* the old 24px gap is for the logo column only */
+        align-items: start;
+      }
+      .hero-main.logo-fit .hero-text { display: contents; }
+      .hero-main.logo-fit .hero-label { grid-area: label; }
+      .hero-main.logo-fit h1 { grid-area: title; }
+      .hero-main.logo-fit .hero-text > p { grid-area: desc; }
+      .hero-main.logo-fit .hero-stats { grid-area: stats; }
+      /* Placed inside its grid area without taking up room, so the
+         title and intro keep exactly the spacing they had before */
+      .hero-main.logo-fit { position: relative; }
+      .hero-main.logo-fit .hero-logo {
+        grid-area: logo;
+        position: absolute;
+        top: var(--logo-top, 0px);
+        left: 0;
+        width: var(--logo-w, 71px);
+        height: var(--logo-h, 88px);
+      }
+    }
     /* ---------- Portal tally (hero, under the intro) ----------
        Numbers are counted from data.json on every page load, so they
        update on their own after each portal sync. Hidden until counted. */
@@ -745,6 +782,71 @@ async function loadRecentDocs() {
 }
 
 loadRecentDocs();
+</script>
+<script>
+/* Logo sized to the text (see "Logo sized to the text" in the styles above).
+   Top of the icon = top of the title's capital letters; bottom = baseline of
+   the intro's last line. The icon's width follows from its height, which can
+   change how the text wraps, so it measures again until nothing moves. */
+(function () {
+  const main = document.querySelector('.hero-home .hero-main');
+  const logo = main && main.querySelector('.hero-logo');
+  const title = main && main.querySelector('h1');
+  const intro = main && main.querySelector('.hero-text > p');
+  if (!main || !logo || !title || !intro) return;
+  const WIDE = window.matchMedia('(min-width: 701px)');
+  const RATIO = 100 / 124;          // records-portal-doc.svg is 100 x 124
+  const ctx = document.createElement('canvas').getContext('2d');
+
+  function metrics(el) {
+    const s = getComputedStyle(el);
+    ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const m = ctx.measureText('W');
+    if (!(m.fontBoundingBoxAscent > 0) || !(m.actualBoundingBoxAscent > 0)) return null;
+    return { ascent: m.fontBoundingBoxAscent, descent: m.fontBoundingBoxDescent, cap: m.actualBoundingBoxAscent };
+  }
+  function lineRects(el) {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const rects = Array.from(r.getClientRects()).filter(x => x.width > 0 && x.height > 0);
+    return rects.length ? { first: rects[0], last: rects[rects.length - 1] } : null;
+  }
+
+  function fit() {
+    if (!WIDE.matches) { main.classList.remove('logo-fit'); return; }
+    const mt = metrics(title), mi = metrics(intro);
+    if (!mt || !mi) { main.classList.remove('logo-fit'); return; }
+    main.classList.add('logo-fit');
+    let w = parseFloat(main.style.getPropertyValue('--logo-w')) || 71;
+    for (let i = 0; i < 6; i++) {
+      main.style.setProperty('--logo-w', w + 'px');
+      const t = lineRects(title), p = lineRects(intro);
+      if (!t || !p) return;
+      const capTop = t.first.top + (mt.ascent - mt.cap);
+      const baseline = p.last.bottom - mi.descent;
+      const areaTop = title.getBoundingClientRect().top;
+      const h = baseline - capTop;
+      if (!(h > 20)) { main.classList.remove('logo-fit'); return; }
+      main.style.setProperty('--logo-top', (capTop - areaTop).toFixed(2) + 'px');
+      main.style.setProperty('--logo-h', h.toFixed(2) + 'px');
+      const next = Math.round(h * RATIO * 10) / 10;
+      if (Math.abs(next - w) < 0.2) break;
+      w = next;
+    }
+  }
+
+  let queued = false;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; fit(); });
+  }
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.addEventListener('load', fit);
+  window.addEventListener('resize', queue);
+  if (WIDE.addEventListener) WIDE.addEventListener('change', fit);
+})();
 </script>
 </body>
 </html>

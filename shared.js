@@ -1136,11 +1136,9 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
    "Download" only shows for SharePoint files: SharePoint sends the file
    as a download when ?download=1 is added to its link.
 
-   Page: a three-dot button in the top-right of the page header (the band
-   with the page title) shares the page itself:
+   Page: a three-dot button in the top bar (right of search, before the
+   links and town seal) shares the page itself:
    Share (phones), Copy page link, Email link, Print this page, Show QR code.
-   Its color is picked automatically from the header's background, white
-   on dark headers and dark teal on light ones, so no page needs settings.
    The QR code library (qrcode.js, in the same folder as this file) is
    only downloaded the first time someone opens a QR code.
 
@@ -1525,28 +1523,12 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     });
   }
 
-  function solidBg(el) {
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?/.exec(getComputedStyle(n).backgroundColor);
-      if (!m) continue;
-      const a = m[4] == null ? 1 : (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
-      if (a > 0.5) return [Number(m[1]), Number(m[2]), Number(m[3])];
-    }
-    return [255, 255, 255];
-  }
-  function luminance(rgb) {
-    const ch = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-  }
-  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-
+  // Page button: in the top bar, at the start of the links on the right
+  // (just right of search on the homepage; before "Back to portal home"
+  // on inside pages).
   function addPageButton() {
-    const hero = document.querySelector('.hero');
-    if (!hero || hero.querySelector('.page-more')) return;
-    const host = hero.querySelector(':scope > .hero-main, :scope > .hero-row > .hero-main') || hero;
-    const bg = solidBg(host);
-    const WHITE = [255, 255, 255], TEAL = [25, 60, 60];   // #193C3C
-    const fg = contrast(WHITE, bg) >= contrast(TEAL, bg) ? WHITE : TEAL;
+    const links = document.querySelector('.topbar-portal .topbar-links');
+    if (!links || links.querySelector('.page-more')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'page-more';
@@ -1554,10 +1536,7 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-label', 'Share or print this page');
     btn.innerHTML = ICON.dots;
-    btn.style.setProperty('--pm-fg', `rgb(${fg.join(',')})`);
-    btn.style.setProperty('--pm-on', `rgb(${bg.join(',')})`);
-    host.classList.add('page-more-host');
-    host.appendChild(btn);
+    links.insertBefore(btn, links.firstChild);
   }
 
   let queued = false;
