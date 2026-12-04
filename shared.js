@@ -1136,8 +1136,9 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
    "Download" only shows for SharePoint files: SharePoint sends the file
    as a download when ?download=1 is added to its link.
 
-   Page: a three-dot button in the top bar (right of search, before the
-   links and town seal) shares the page itself:
+   Page: a three-dot button for the page itself, in the top-right corner of
+   the page header wherever it fits without touching the title or anything
+   else there, and otherwise in the top bar (right of search):
    Share (phones), Copy page link, Email link, Print this page, Show QR code.
    The QR code library (qrcode.js, in the same folder as this file) is
    only downloaded the first time someone opens a QR code.
@@ -1523,20 +1524,105 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     });
   }
 
-  // Page button: in the top bar, at the start of the links on the right
-  // (just right of search on the homepage; before "Back to portal home"
-  // on inside pages).
-  function addPageButton() {
+  // ---- Page button placement ----
+  // Preferred spot: the top-right corner of the page header (the colored
+  // band with the title), level with the small label above the title, in
+  // an outline color picked from the header's background (white on dark
+  // headers, dark teal on light ones). On the homepage and Committees it
+  // sits right above the box on the right (records request / committee
+  // pages), which lines up with the bottom of the header to make room.
+  // The title is never moved or rewrapped for it: if the button would touch
+  // any text or box in the header at the current screen width, it goes in
+  // the top bar instead (right of search). Rechecked on every resize.
+  function solidBg(el) {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?/.exec(getComputedStyle(n).backgroundColor);
+      if (!m) continue;
+      const a = m[4] == null ? 1 : (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
+      if (a > 0.5) return [Number(m[1]), Number(m[2]), Number(m[3])];
+    }
+    return [255, 255, 255];
+  }
+  function luminance(rgb) {
+    const ch = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+  let pageBtn = null;
+  function makePageButton() {
+    if (pageBtn) return pageBtn;
+    pageBtn = document.createElement('button');
+    pageBtn.type = 'button';
+    pageBtn.className = 'page-more';
+    pageBtn.setAttribute('aria-haspopup', 'menu');
+    pageBtn.setAttribute('aria-expanded', 'false');
+    pageBtn.setAttribute('aria-label', 'Share or print this page');
+    pageBtn.innerHTML = ICON.dots;
+    return pageBtn;
+  }
+  // Everything in the header the button must stay clear of: every line of
+  // text, plus boxes, buttons, links and pictures.
+  function heroObstacles(hero) {
+    const rects = [];
+    const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => (n.nodeValue.trim() && !(pageBtn && pageBtn.contains(n))) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+    });
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width && r.height) rects.push(r);
+    }
+    hero.querySelectorAll('.hero-request, .hero-pages, a, button, img, svg, input').forEach(el => {
+      if (pageBtn && (el === pageBtn || pageBtn.contains(el))) return;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) rects.push(r);
+    });
+    return rects;
+  }
+  function fitsInHero(hero) {
+    const b = pageBtn.getBoundingClientRect();
+    const h = hero.getBoundingClientRect();
+    if (b.left < h.left || b.right > h.right || b.top < h.top || b.bottom > h.bottom) return false;
+    const pad = 12;   // clear space around the button
+    return !heroObstacles(hero).some(r =>
+      r.left < b.right + pad && r.right > b.left - pad && r.top < b.bottom + pad && r.bottom > b.top - pad);
+  }
+  function putInTopBar() {
     const links = document.querySelector('.topbar-portal .topbar-links');
-    if (!links || links.querySelector('.page-more')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'page-more';
-    btn.setAttribute('aria-haspopup', 'menu');
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'Share or print this page');
-    btn.innerHTML = ICON.dots;
-    links.insertBefore(btn, links.firstChild);
+    const hero = document.querySelector('.hero');
+    if (hero) hero.classList.remove('pm-hero');
+    pageBtn.classList.remove('pm-in-hero');
+    pageBtn.style.top = pageBtn.style.right = '';
+    if (links && (pageBtn.parentElement !== links || links.firstChild !== pageBtn)) links.insertBefore(pageBtn, links.firstChild);
+    return !!links;
+  }
+  function placePageButton() {
+    makePageButton();
+    if (open && open.trigger === pageBtn) return;   // don't move it while its menu is open
+    const hero = document.querySelector('.hero');
+    if (hero) {
+      const s = getComputedStyle(hero);
+      if (pageBtn.parentElement !== hero) hero.appendChild(pageBtn);
+      hero.classList.add('pm-hero');
+      pageBtn.classList.add('pm-in-hero');
+      pageBtn.style.top = s.paddingTop;
+      pageBtn.style.right = s.paddingRight;
+      const bg = solidBg(hero);
+      const WHITE = [255, 255, 255], TEAL = [25, 60, 60];   // #193C3C
+      const fg = contrast(WHITE, bg) >= contrast(TEAL, bg) ? WHITE : TEAL;
+      pageBtn.style.setProperty('--pm-fg', `rgb(${fg.join(',')})`);
+      pageBtn.style.setProperty('--pm-on', `rgb(${bg.join(',')})`);
+      if (fitsInHero(hero)) return;
+    }
+    putInTopBar();
+  }
+
+  let placing = false;
+  function queuePlace() {
+    if (placing) return;
+    placing = true;
+    requestAnimationFrame(() => { placing = false; placePageButton(); });
   }
 
   let queued = false;
@@ -1544,14 +1630,23 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; addRowButtons(); });
+    queuePlace();
   }
   function mount() {
     makeToast();
-    addPageButton();
+    placePageButton();
     addRowButtons();
+    window.addEventListener('resize', queuePlace);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queuePlace);
+    window.addEventListener('load', queuePlace);
     // Rows are drawn after data.json loads (and redrawn by filters and
     // "See all"), so watch for new rows.
-    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    // (Moves of the page button itself are ignored, so placing it can't loop.)
+    new MutationObserver(records => {
+      const own = n => n === pageBtn || n === toast || (n.classList && /\bmore-(menu|sheet|backdrop|modal)\b/.test(n.className));
+      if (records.every(r => [...r.addedNodes, ...r.removedNodes].every(own))) return;
+      queue();
+    }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();

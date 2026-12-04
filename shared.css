@@ -566,17 +566,34 @@ a.stat-tile-link:focus-visible { outline: 2px solid var(--tm); outline-offset: 2
   font-size: 14px;
 }
 
+/* Footer: each piece of information on its own, centered, with a thin
+   divider between pieces. Wraps to separate lines on narrow screens. */
 footer {
   background: var(--td);
   padding: 18px var(--edge);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: center;
+  text-align: center;
+  gap: 6px 0;
   margin-top: auto;
 }
-footer span { font-size: 12px; color: rgba(255,255,255,0.45); }
-footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
+footer span,
+footer a { font-size: 12px; line-height: 1.5; }
+footer span,
+footer a[href^="tel:"] { color: rgba(255,255,255,0.6); }
+footer a { color: var(--gold); text-decoration: none; }
+footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+footer > * + *::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 12px;
+  margin: 0 14px;
+  vertical-align: -2px;
+  background: rgba(255,255,255,0.25);
+}
 
 @media (max-width: 700px) {
   .topbar { padding: 0 16px; height: 50px; }
@@ -591,9 +608,9 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   .folder-grid { grid-template-columns: 1fr; gap: 12px; }
   .file-row { padding: 10px 12px; }
   .file-name { font-size: 12px; }
-  footer { padding: 14px 16px; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
-  /* Even line lengths, so the phone number isn't split across two lines */
-  footer span { text-wrap: balance; }
+  /* Phones: one piece per line, no dividers */
+  footer { padding: 16px; flex-direction: column; gap: 4px; }
+  footer > * + *::before { display: none; }
 }
 
 /* ---------- Records Portal topbar (inner pages) ---------- */
@@ -602,7 +619,7 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 0;
+  flex-shrink: 0;
   border-radius: 8px;
 }
 .portal-brand:focus-visible,
@@ -675,8 +692,8 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
    all the space between them, so the search box sits centered between the
    end of the "Records Portal" text and the links/seal on the right (equal
    gap on each side). Nothing can overlap: on tighter screens the right-side
-   links shrink first (see breakpoints below), then the search box narrows,
-   and under 700px it becomes an icon. */
+   search box narrows first; the logo and "Records Portal / Town of
+   Winchester" never shrink or cut off. Under 700px search becomes an icon. */
 .topbar-portal {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
@@ -691,8 +708,11 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   /* Narrows as the window narrows so it can stay centered between the
      logo and the links for as long as possible. Capped at 310px so the
      links fit inside the 1100px content column on wide screens. */
-  width: clamp(200px, calc(100vw - 740px), 310px);
-  max-width: 100%;
+  /* Fills its column up to 310px and shrinks as the column shrinks, so the
+     logo, "Back to portal home", the three-dot button and the town seal
+     always keep their full size. */
+  width: 100%;
+  max-width: 310px;
   min-width: 0;
 }
 .ps-open { display: none; }
@@ -897,11 +917,8 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
 }
 .ps-more:hover { background: var(--tl); }
 
-@media (max-width: 1100px) {
-  .topbar-portal .back-link { display: none; }
-  /* With the back link hidden, drop the divider in front of the seal link */
-  .topbar-portal .town-link { padding-left: 0; border-left: 0; }
-}
+/* "Back to portal home" stays visible on all computer and tablet widths;
+   the search box shrinks to make room (it hides on phones, under 700px). */
 @media (max-width: 880px) {
   .topbar-portal { column-gap: 16px; }
   .topbar-portal .town-link-text { display: none; }
@@ -913,9 +930,7 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
     grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 10px;
   }
-  .topbar-portal .portal-brand { min-width: 0; max-width: 100%; }
-  .portal-brand-name,
-  .portal-brand-sub { overflow: hidden; text-overflow: ellipsis; }
+  /* Logo text is never cut off; the search box and links make room */
   .portal-search { width: auto; }
   .ps-field { display: none; }
   .ps-open {
@@ -960,9 +975,6 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   .ps-input { font-size: 16px; }
   .ps-panel { left: 8px; right: 8px; }
   .ps-body { padding: 12px 14px 16px; }
-}
-@media (max-width: 374px) {
-  .portal-brand-sub { display: none; }
 }
 
 /* =====================================================================
@@ -1462,10 +1474,36 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
   .split .row-actions .btn-arrow { display: none; }
 }
 
-/* Phones: round, like the search icon next to it, so the two pair up */
+/* In the page header's top-right corner (shared.js places it there when it
+   fits, and sets top/right to the header's padding and --pm-fg / --pm-on
+   from the header color). Same look as the first version: an outline
+   button that contrasts with the header. */
+.hero.pm-hero { position: relative; }
+.page-more.pm-in-hero {
+  position: absolute;
+  z-index: 2;
+  color: var(--pm-fg, #fff);
+  border-color: var(--pm-fg, #fff);
+  background: transparent;
+}
+.page-more.pm-in-hero[aria-expanded="true"] { background: var(--pm-fg, #fff); color: var(--pm-on, var(--td)); }
+.page-more.pm-in-hero:focus-visible { outline-color: var(--pm-fg, #fff); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .page-more.pm-in-hero:hover { background: var(--pm-fg, #fff); color: var(--pm-on, var(--td)); }
+}
+/* Homepage (3-column header): the records request box starts just below
+   the button; the title block stays at the top so it doesn't move.
+   Committees: the page buttons line up with the bottom of the header. */
+@media (min-width: 961px) {
+  .hero-home.pm-hero .hero-main { align-self: start; }
+  .hero-home.pm-hero .hero-request { align-self: start; margin-top: 42px; }
+}
+.hero.pm-hero .hero-row > .hero-pages { align-self: flex-end; }
+
+/* In the top bar on phones: round, like the search icon next to it */
 @media (max-width: 700px) {
   .topbar-portal .topbar-links { gap: 10px; }
-  .page-more {
+  .topbar-links .page-more {
     width: 36px;
     height: 36px;
     border-color: var(--border);
@@ -1473,7 +1511,7 @@ footer a { font-size: 12px; color: var(--gold); text-decoration: none; }
     background: var(--white);
     color: var(--td);
   }
-  .page-more[aria-expanded="true"] { background: var(--td); border-color: var(--td); color: #fff; }
+  .topbar-links .page-more[aria-expanded="true"] { background: var(--td); border-color: var(--td); color: #fff; }
 }
 
 /* Menu on computers and tablets: as wide as its longest item */
