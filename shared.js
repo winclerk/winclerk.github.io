@@ -1129,8 +1129,8 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
 })();
 
 /* ---------- "More" menus (the three-dot buttons) ----------
-   Rows: every View / Watch button gets a three-dot button next to it
-   (same size, colors and height, so rows stay the same height).
+   Rows: every View / Watch button gets a three-dot button just to its
+   left (same size, colors and height, so rows stay the same height).
    Documents:  Share (phones), Copy link, Download, Open in new tab, Email link
    Recordings: Share (phones), Copy link, Open on YouTube, Email link
    "Download" only shows for SharePoint files: SharePoint sends the file
@@ -1515,12 +1515,13 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
       // Same color as this row's View button (some pages color it, e.g. gold on Elections)
       const c = getComputedStyle(link).borderTopColor;
       if (c) btn.style.setProperty('--more-c', c);
-      // View and the three-dot button sit side by side in one group
+      // The three-dot button and View sit side by side in one group,
+      // three-dot button first so View stays at the far right
       const holder = document.createElement('span');
       holder.className = 'row-actions';
       link.parentNode.insertBefore(holder, link);
-      holder.appendChild(link);
       holder.appendChild(btn);
+      holder.appendChild(link);
     });
   }
 
