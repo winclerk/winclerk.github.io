@@ -1491,13 +1491,8 @@ footer > * + *::before {
 @media (hover: hover) and (pointer: fine) {
   .page-more.pm-in-hero:hover { background: var(--pm-fg, #fff); color: var(--pm-on, var(--td)); }
 }
-/* Homepage (3-column header): the records request box starts just below
-   the button; the title block stays at the top so it doesn't move.
-   Committees: the page buttons line up with the bottom of the header. */
-@media (min-width: 961px) {
-  .hero-home.pm-hero .hero-main { align-self: start; }
-  .hero-home.pm-hero .hero-request { align-self: start; margin-top: 42px; }
-}
+/* Committees: the page buttons line up with the bottom of the header.
+   (The homepage keeps its page button in the top bar.) */
 .hero.pm-hero .hero-row > .hero-pages { align-self: flex-end; }
 
 /* In the top bar on phones: round, like the search icon next to it */

@@ -1528,9 +1528,9 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
   // Preferred spot: the top-right corner of the page header (the colored
   // band with the title), level with the small label above the title, in
   // an outline color picked from the header's background (white on dark
-  // headers, dark teal on light ones). On the homepage and Committees it
-  // sits right above the box on the right (records request / committee
-  // pages), which lines up with the bottom of the header to make room.
+  // headers, dark teal on light ones). On Committees it sits above the
+  // committee pages box, which lines up with the bottom of the header.
+  // The homepage always uses the top bar (see placePageButton).
   // The title is never moved or rewrapped for it: if the button would touch
   // any text or box in the header at the current screen width, it goes in
   // the top bar instead (right of search). Rechecked on every resize.
@@ -1601,6 +1601,10 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
     makePageButton();
     if (open && open.trigger === pageBtn) return;   // don't move it while its menu is open
     const hero = document.querySelector('.hero');
+    // Homepage: always in the top bar, between search and the town seal
+    // (Luke's choice, 2026-12-04), so the records request box has the
+    // right side of the header to itself.
+    if (hero && hero.classList.contains('hero-home')) { putInTopBar(); return; }
     if (hero) {
       const s = getComputedStyle(hero);
       if (pageBtn.parentElement !== hero) hero.appendChild(pageBtn);

@@ -78,6 +78,28 @@
     @media (max-width: 700px) {
       .hero-main.logo-fit { column-gap: 14px; }
     }
+    /* ---------- Records request box sized to the text (wider than 960px) ----------
+       Same script: the box's top lines up with the top of the title's
+       capital letters and its bottom with the baseline of the last line of
+       the "documents online / Records from / New documents" line. When
+       that space is shorter than the box at its usual spacing, the box
+       switches to tighter spacing (req-compact); if even that won't fit,
+       it keeps its usual size and position. */
+    @media (min-width: 961px) {
+      .hero-home.req-fit { align-items: start; }
+      .hero-home.req-fit .hero-request {
+        align-self: start;
+        margin-top: var(--req-top, 0px);
+        height: var(--req-h, auto);
+        min-height: 0;
+      }
+      /* Used only when the space is shorter than the box at its usual
+         spacing (e.g. when the stats fit on one line): tighter spacing
+         so the box still lines up with the title and stats. */
+      .hero-home .hero-request.req-compact { padding: 7px 18px; gap: 7px; }
+      .hero-home .hero-request.req-compact .hero-request-text { margin-top: 2px; line-height: 1.3; }
+      .hero-home .hero-request.req-compact .hero-request-btn { min-height: 30px; border-radius: 15px; }
+    }
     /* ---------- Portal tally (hero, under the intro) ----------
        Numbers are counted from data.json on every page load, so they
        update on their own after each portal sync. Hidden until counted. */
@@ -796,7 +818,8 @@ loadRecentDocs();
    the intro's last line. The icon's width follows from its height, which can
    change how the text wraps, so it measures again until nothing moves.
    If that would make the icon wider than MAX_W (narrow phones), the bottom
-   lines up with the title's last line instead. */
+   lines up with the title's last line instead.
+   Also sizes the records request box (see fitRequest below). */
 (function () {
   const main = document.querySelector('.hero-home .hero-main');
   const logo = main && main.querySelector('.hero-logo');
@@ -845,11 +868,65 @@ loadRecentDocs();
 
   function fit() {
     const mt = metrics(title), mi = metrics(intro);
-    if (!mt || !mi) { main.classList.remove('logo-fit'); return; }
+    if (!mt || !mi) { main.classList.remove('logo-fit'); fitRequest(); return; }
     main.classList.add('logo-fit');
     let w = settle(intro, mt, mi, 60);
     if (w > MAX_W) w = settle(title, mt, mt, 50);
     if (!w || w > MAX_W * 1.5) main.classList.remove('logo-fit');
+    fitRequest();
+  }
+
+  // Records request box: top = top of the title's capital letters, bottom =
+  // baseline of the last line of the stats ("673 documents online ...").
+  // Before the stats load (or if they never do), the intro's last line.
+  const hero = main.closest('.hero-home');
+  const request = hero && hero.querySelector('.hero-request');
+  const stats = document.getElementById('hero-stats');
+  const SIDE_BY_SIDE = window.matchMedia('(min-width: 961px)');
+  function textBottom(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const r = document.createRange();
+    let bottom = -Infinity, last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      r.selectNodeContents(n);
+      for (const x of r.getClientRects()) if (x.width && x.bottom > bottom) { bottom = x.bottom; last = n.parentElement; }
+    }
+    return last ? { bottom, el: last } : null;
+  }
+  function fitRequest() {
+    if (!hero || !request) return;
+    hero.classList.remove('req-fit');
+    request.classList.remove('req-compact');
+    hero.style.removeProperty('--req-top');
+    hero.style.removeProperty('--req-h');
+    if (!SIDE_BY_SIDE.matches) return;
+    const mt = metrics(title);
+    const t = lineRects(title);
+    const useStats = stats && !stats.hidden && stats.offsetParent;
+    const tb = textBottom(useStats ? stats : intro);
+    if (!mt || !t || !tb) return;
+    const mb = metrics(tb.el);
+    if (!mb) return;
+    // Height the box's own text needs (ignoring its usual 132px minimum)
+    const needs = () => {
+      const keep = request.style.minHeight;
+      request.style.minHeight = '0px';
+      const v = request.offsetHeight;
+      request.style.minHeight = keep;
+      return v;
+    };
+    hero.classList.add('req-fit');
+    const rowTop = main.getBoundingClientRect().top;
+    const capTop = t.first.top + (mt.ascent - mt.cap);
+    const baseline = tb.bottom - mb.descent;
+    const h = baseline - capTop;
+    if (!(h >= needs() - 0.5)) {
+      request.classList.add('req-compact');
+      if (!(h >= needs() - 0.5)) { request.classList.remove('req-compact'); hero.classList.remove('req-fit'); return; }
+    }
+    hero.style.setProperty('--req-top', (capTop - rowTop).toFixed(2) + 'px');
+    hero.style.setProperty('--req-h', h.toFixed(2) + 'px');
   }
 
   let queued = false;
@@ -863,6 +940,10 @@ loadRecentDocs();
   window.addEventListener('load', fit);
   window.addEventListener('resize', queue);
   window.addEventListener('orientationchange', queue);
+  // The stats line appears after data.json loads: measure again then.
+  if (stats && window.MutationObserver) {
+    new MutationObserver(queue).observe(stats, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+  }
 })();
 </script>
 </body>
