@@ -1128,6 +1128,455 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
   });
 })();
 
+/* ---------- "More" menus (the three-dot buttons) ----------
+   Rows: every View / Watch button gets a three-dot button next to it
+   (same size, colors and height, so rows stay the same height).
+   Documents:  Share (phones), Copy link, Download, Open in new tab, Email link
+   Recordings: Share (phones), Copy link, Open on YouTube, Email link
+   "Download" only shows for SharePoint files: SharePoint sends the file
+   as a download when ?download=1 is added to its link.
+
+   Page: a three-dot button in the top-right of the page header (the band
+   with the page title) shares the page itself:
+   Share (phones), Copy page link, Email link, Print this page, Show QR code.
+   Its color is picked automatically from the header's background, white
+   on dark headers and dark teal on light ones, so no page needs settings.
+   The QR code library (qrcode.js, in the same folder as this file) is
+   only downloaded the first time someone opens a QR code.
+
+   Menus are as wide as their longest item. On phones they open as a
+   sheet from the bottom of the screen. "Copy link" shows a short
+   "Link copied" message at the bottom of the screen for 2 seconds.
+   Nothing here shows in the Town Hall kiosk (kiosk-panel class).
+
+   To add, remove or rename a menu item: edit rowItems() or pageItems(). */
+(function () {
+  const BASE = (document.currentScript && document.currentScript.src) || location.href;
+  const PHONE = window.matchMedia('(max-width: 700px)');
+  const COARSE = window.matchMedia('(pointer: coarse)');
+  const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const svg = (paths, fill) => fill
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${paths}</svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICON = {
+    dots: svg('<circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/>', true),
+    share: svg('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>'),
+    link: svg('<path d="M9 15l6-6"/><path d="M11 6l.46-.54a5 5 0 0 1 7.07 7.07L18 13"/><path d="M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07L6 11"/>'),
+    download: svg('<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/>'),
+    external: svg('<path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/>'),
+    video: svg('<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+    print: svg('<path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2"/><path d="M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4"/><rect x="7" y="13" width="10" height="8" rx="2"/>'),
+    qr: svg('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v.01"/><path d="M14 20h.01"/><path d="M17 20h3v-3"/>'),
+    check: svg('<path d="M5 12l5 5L20 7"/>')
+  };
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
+
+  // ---- Analytics: shares, copies and downloads show up in GoatCounter ----
+  function count(name) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+        window.goatcounter.count({ path: clean(name).slice(0, 200), title: document.title, event: true });
+      }
+    } catch (e) { /* analytics must never break the page */ }
+  }
+
+  // ---- "Link copied" message at the bottom of the screen ----
+  let toast, toastTimer;
+  function makeToast() {
+    if (toast) return;
+    toast = document.createElement('div');
+    toast.className = 'more-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  function showToast(msg) {
+    makeToast();
+    clearTimeout(toastTimer);
+    toast.innerHTML = ICON.check + '<span>' + esc(msg) + '</span>';
+    toast.classList.add('is-shown');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('is-shown');
+      toastTimer = setTimeout(() => { toast.textContent = ''; }, 250);
+    }, 2000);
+  }
+
+  // ---- Actions ----
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* older browsers below */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  async function copyLink(url, what) {
+    if (await copyText(url)) { showToast('Link copied'); count('Link copied: ' + what); }
+    else window.prompt('Copy this link:', url);
+  }
+  const canShare = () => !!navigator.share && COARSE.matches;
+  async function nativeShare(title, url, what) {
+    try { await navigator.share({ title, url }); count('Shared: ' + what); }
+    catch (err) { if (err && err.name !== 'AbortError') copyLink(url, what); }
+  }
+  function emailLink(subject, lines, url, what) {
+    const body = lines.filter(Boolean).concat(['', url]).join('\r\n');
+    count('Emailed: ' + what);
+    followLink('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body));
+  }
+  function downloadUrl(href) {
+    try {
+      const u = new URL(href, location.href);
+      if (!/(^|\.)sharepoint\.com$/i.test(u.hostname)) return null;
+      u.searchParams.set('download', '1');
+      return u.href;
+    } catch (e) { return null; }
+  }
+  // Opens a link the same way clicking one would (downloads, email)
+  function followLink(href) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  function startDownload(href, what) {
+    count('Download: ' + what);
+    followLink(href);
+  }
+
+  // ---- What each menu holds ----
+  function rowName(row) {
+    const el = row && row.querySelector('.file-name, .quick-name');
+    if (!el) return 'Town record';
+    const c = el.cloneNode(true);
+    c.querySelectorAll('.file-tag, .body-chip, .tag-group').forEach(n => n.remove());
+    return clean(c.textContent) || 'Town record';
+  }
+  function rowItems(link) {
+    const row = link.closest('.file-row, .quick-row');
+    const url = link.href;
+    const name = rowName(row);
+    const dateEl = row && row.querySelector('.file-date, .am-date');
+    const date = dateEl ? clean(dateEl.textContent) : '';
+    const isYouTube = /(^|\.)(youtube\.com|youtu\.be)$/i.test((() => { try { return new URL(url).hostname; } catch (e) { return ''; } })());
+    const isRec = isYouTube || (row && row.dataset.tag === 'recording') || /^watch/i.test(clean(link.textContent));
+    const what = (isRec ? 'Recording: ' : 'Document: ') + name;
+    const items = [];
+    if (canShare()) items.push({ icon: ICON.share, label: 'Share', run: () => nativeShare(name, url, what) });
+    items.push({ icon: ICON.link, label: 'Copy link', run: () => copyLink(url, what) });
+    const dl = isRec ? null : downloadUrl(url);
+    if (dl) {
+      const kind = clean((row && row.querySelector('.file-icon') || {}).textContent).toUpperCase();
+      const label = kind === 'PDF' ? 'Download PDF'
+        : kind === 'DOC' ? 'Download Word file'
+        : kind === 'XLS' ? 'Download Excel file'
+        : 'Download';
+      items.push({ icon: ICON.download, label, run: () => startDownload(dl, name) });
+    }
+    items.push(isRec && isYouTube
+      ? { icon: ICON.video, label: 'Open on YouTube', run: () => window.open(url, '_blank', 'noopener') }
+      : { icon: ICON.external, label: 'Open in new tab', run: () => window.open(url, '_blank', 'noopener') });
+    items.push({ icon: ICON.mail, label: 'Email link', run: () => emailLink(name, [name, date, 'Town of Winchester Public Records Portal'], url, what) });
+    return { title: name, items };
+  }
+
+  function pageName() {
+    const h1 = document.querySelector('.hero h1');
+    const t = clean(h1 ? h1.textContent : document.title);
+    return /records portal/i.test(t) ? t : t + ' – Town of Winchester Records Portal';
+  }
+  function pageItems() {
+    const url = location.href;
+    const name = pageName();
+    const what = 'Page: ' + name;
+    const items = [];
+    if (canShare()) items.push({ icon: ICON.share, label: 'Share', run: () => nativeShare(name, url, what) });
+    items.push({ icon: ICON.link, label: 'Copy page link', run: () => copyLink(url, what) });
+    items.push({ icon: ICON.mail, label: 'Email link', run: () => emailLink(name, [name], url, what) });
+    items.push({ icon: ICON.print, label: 'Print this page', run: () => { count('Printed: ' + name); setTimeout(() => window.print(), 50); } });
+    items.push({ icon: ICON.qr, label: 'Show QR code', run: () => showQR(url, name) });
+    return { title: name, items };
+  }
+
+  // ---- Opening and closing a menu ----
+  let open = null;   // { trigger, el, backdrop, sheet }
+
+  function closeMenu(returnFocus) {
+    if (!open) return;
+    const { trigger, el, backdrop } = open;
+    open = null;
+    trigger.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('more-sheet-open');
+    const parts = [el, backdrop].filter(Boolean);
+    parts.forEach(p => p.classList.remove('is-open'));
+    setTimeout(() => parts.forEach(p => p.remove()), REDUCE.matches ? 0 : 260);
+    if (returnFocus) trigger.focus({ preventScroll: true });
+  }
+
+  function itemButtons(list) {
+    return list.map((it, i) =>
+      `<button type="button" class="more-item" role="menuitem" data-i="${i}">${it.icon}<span>${esc(it.label)}</span></button>`).join('');
+  }
+
+  function openMenu(trigger, spec) {
+    closeMenu(false);
+    const sheet = PHONE.matches;
+    const el = document.createElement('div');
+    let backdrop = null;
+    if (sheet) {
+      backdrop = document.createElement('div');
+      backdrop.className = 'more-backdrop';
+      el.className = 'more-sheet';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', spec.title);
+      el.innerHTML = `<div class="more-sheet-grip" aria-hidden="true"></div>
+        <div class="more-sheet-title" aria-hidden="true">${esc(spec.title)}</div>
+        <div role="menu" aria-label="${esc(spec.title)}">${itemButtons(spec.items)}</div>
+        <button type="button" class="more-cancel">Cancel</button>`;
+      document.body.appendChild(backdrop);
+      document.body.appendChild(el);
+      document.documentElement.classList.add('more-sheet-open');
+    } else {
+      el.className = 'more-menu';
+      el.setAttribute('role', 'menu');
+      el.setAttribute('aria-label', spec.title);
+      el.innerHTML = itemButtons(spec.items);
+      document.body.appendChild(el);
+      // Right edge lines up with the button; opens upward if there is no
+      // room below. The menu is placed in the page, so it scrolls with it.
+      const r = trigger.getBoundingClientRect();
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const below = r.bottom + 6 + h <= window.innerHeight - 8;
+      const above = r.top - 6 - h >= 8;
+      const up = !below && above;
+      const left = Math.max(8, Math.min(r.right - w, document.documentElement.clientWidth - w - 8));
+      el.style.left = (left + window.scrollX) + 'px';
+      el.style.top = ((up ? r.top - 6 - h : r.bottom + 6) + window.scrollY) + 'px';
+      if (up) el.classList.add('opens-up');
+    }
+    open = { trigger, el, backdrop, items: spec.items };
+    trigger.setAttribute('aria-expanded', 'true');
+    // Next frame, so the opening animation runs
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!open || open.el !== el) return;
+      el.classList.add('is-open');
+      if (backdrop) backdrop.classList.add('is-open');
+    }));
+    const first = el.querySelector('.more-item');
+    if (first) first.focus({ preventScroll: true });
+
+    el.addEventListener('click', e => {
+      if (e.target.closest('.more-cancel')) { closeMenu(true); return; }
+      const b = e.target.closest('.more-item');
+      if (!b) return;
+      const item = spec.items[Number(b.dataset.i)];
+      closeMenu(true);
+      if (item) item.run();
+    });
+    el.addEventListener('keydown', e => {
+      const btns = Array.from(el.querySelectorAll('.more-item, .more-cancel'));
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); btns[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); btns[btns.length - 1].focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+    });
+    if (backdrop) backdrop.addEventListener('click', () => closeMenu(true));
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.row-more, .page-more');
+    if (t) {
+      e.preventDefault();
+      if (open && open.trigger === t) { closeMenu(true); return; }
+      if (t.classList.contains('page-more')) { openMenu(t, pageItems()); return; }
+      const link = t.parentElement && t.parentElement.querySelector('a.file-view, a.quick-view');
+      if (link) openMenu(t, rowItems(link));
+    }
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!open) return;
+    if (open.el.contains(e.target) || open.trigger.contains(e.target)) return;
+    if (open.backdrop) return;   // the sheet's backdrop closes on its own click
+    closeMenu(false);
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && open) { e.preventDefault(); closeMenu(true); }
+  });
+  window.addEventListener('resize', () => { if (open && !open.backdrop) closeMenu(false); });
+
+  // ---- QR code ----
+  let qrLoading = null;
+  function loadQR() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (!qrLoading) {
+      qrLoading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = new URL('qrcode.js', BASE).href;
+        s.onload = () => window.qrcode ? resolve(window.qrcode) : reject(new Error('qrcode missing'));
+        s.onerror = () => { qrLoading = null; reject(new Error('qrcode failed to load')); };
+        document.head.appendChild(s);
+      });
+    }
+    return qrLoading;
+  }
+  function qrImage(qrcode, text) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), quiet = 4, scale = 10;
+    const size = (n + quiet * 2) * scale;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#193C3C';
+    for (let r = 0; r < n; r++) {
+      for (let col = 0; col < n; col++) {
+        if (qr.isDark(r, col)) g.fillRect((col + quiet) * scale, (r + quiet) * scale, scale, scale);
+      }
+    }
+    return c.toDataURL('image/png');
+  }
+  async function showQR(url, name) {
+    const trigger = document.querySelector('.page-more');
+    let qrcode;
+    try { qrcode = await loadQR(); }
+    catch (e) { showToast('The QR code didn’t load. Try again.'); return; }
+    count('QR code: ' + name);
+    const png = qrImage(qrcode, url);
+    const slug = clean(name.split(' – ')[0]).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
+    const modal = document.createElement('div');
+    modal.className = 'more-modal';
+    modal.innerHTML = `
+      <div class="more-dialog" role="dialog" aria-modal="true" aria-labelledby="more-qr-title" aria-describedby="more-qr-desc">
+        <h2 id="more-qr-title">Scan to open this page</h2>
+        <p id="more-qr-desc">${esc(name)}</p>
+        <img src="${png}" alt="QR code that opens this page" width="220" height="220">
+        <div class="more-qr-url">${esc(url)}</div>
+        <div class="more-dialog-actions">
+          <a class="more-dialog-btn more-dialog-primary" href="${png}" download="Winchester-QR-${slug}.png">${ICON.download}<span>Download image</span></a>
+          <button type="button" class="more-dialog-btn more-dialog-close">Close</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    document.documentElement.classList.add('more-sheet-open');
+    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('is-open')));
+    const focusables = () => Array.from(modal.querySelectorAll('a, button'));
+    const done = () => {
+      modal.classList.remove('is-open');
+      document.documentElement.classList.remove('more-sheet-open');
+      setTimeout(() => modal.remove(), REDUCE.matches ? 0 : 200);
+      if (trigger) trigger.focus({ preventScroll: true });
+    };
+    modal.querySelector('.more-dialog-close').addEventListener('click', done);
+    modal.querySelector('.more-dialog-primary').addEventListener('click', () => count('QR image downloaded: ' + name));
+    modal.addEventListener('click', e => { if (e.target === modal) done(); });
+    modal.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); return; }
+      if (e.key !== 'Tab') return;
+      const f = focusables(), i = f.indexOf(document.activeElement);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    });
+    modal.querySelector('.more-dialog-close').focus({ preventScroll: true });
+  }
+
+  // ---- Adding the buttons ----
+  function addRowButtons() {
+    document.querySelectorAll('.file-row a.file-view, .quick-row a.quick-view').forEach(link => {
+      if (link.dataset.more) return;
+      link.dataset.more = '1';
+      let host;
+      try { host = new URL(link.href, location.href).hostname; } catch (e) { return; }
+      if (host === location.hostname) return;   // buttons that go to another portal page
+      const row = link.closest('.file-row, .quick-row');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'row-more';
+      btn.setAttribute('aria-haspopup', 'menu');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', 'More options for ' + rowName(row));
+      btn.innerHTML = ICON.dots;
+      // Same color as this row's View button (some pages color it, e.g. gold on Elections)
+      const c = getComputedStyle(link).borderTopColor;
+      if (c) btn.style.setProperty('--more-c', c);
+      // View and the three-dot button sit side by side in one group
+      const holder = document.createElement('span');
+      holder.className = 'row-actions';
+      link.parentNode.insertBefore(holder, link);
+      holder.appendChild(link);
+      holder.appendChild(btn);
+    });
+  }
+
+  function solidBg(el) {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?/.exec(getComputedStyle(n).backgroundColor);
+      if (!m) continue;
+      const a = m[4] == null ? 1 : (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
+      if (a > 0.5) return [Number(m[1]), Number(m[2]), Number(m[3])];
+    }
+    return [255, 255, 255];
+  }
+  function luminance(rgb) {
+    const ch = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+  function addPageButton() {
+    const hero = document.querySelector('.hero');
+    if (!hero || hero.querySelector('.page-more')) return;
+    const host = hero.querySelector(':scope > .hero-main, :scope > .hero-row > .hero-main') || hero;
+    const bg = solidBg(host);
+    const WHITE = [255, 255, 255], TEAL = [25, 60, 60];   // #193C3C
+    const fg = contrast(WHITE, bg) >= contrast(TEAL, bg) ? WHITE : TEAL;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-more';
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Share or print this page');
+    btn.innerHTML = ICON.dots;
+    btn.style.setProperty('--pm-fg', `rgb(${fg.join(',')})`);
+    btn.style.setProperty('--pm-on', `rgb(${bg.join(',')})`);
+    host.classList.add('page-more-host');
+    host.appendChild(btn);
+  }
+
+  let queued = false;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; addRowButtons(); });
+  }
+  function mount() {
+    makeToast();
+    addPageButton();
+    addRowButtons();
+    // Rows are drawn after data.json loads (and redrawn by filters and
+    // "See all"), so watch for new rows.
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+})();
+
 /* ---------- Folder view (Governance, Elections, Records Archive) ----------
    Clicking a folder tile opens that folder on its own: the page swaps
    its landing content for one folder's documents, with a button back to
@@ -1510,6 +1959,9 @@ function initFolderView(opts) {
   const ancestors = window.location.ancestorOrigins;
   const kioskOrigin = ancestors && ancestors.length ? ancestors[ancestors.length - 1] : '';
   if (!/^https:\/\/(www\.)?winchesterwi\.com$/.test(kioskOrigin)) return;
+
+  // Hides things a kiosk visitor can't use (share, download and email menus)
+  document.documentElement.classList.add('kiosk-panel');
 
   function leavesPortal(a) {
     try {
