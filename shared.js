@@ -1104,6 +1104,44 @@ function olderMeetingsHtml(olderHtml, olderMeetingCount, archiveDocs, today) {
   else mount();
 })();
 
+/* ---------- Top bar logo: both lines the same width ----------
+   "Town of Winchester" gets just enough letter spacing to run exactly as
+   wide as "Records Portal" above it. shared.css has close starting values;
+   this measures the real text once the fonts load (and when the phone /
+   computer size of the logo switches) and corrects for small differences
+   between browsers. */
+(function () {
+  function textWidth(el) {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().width;
+  }
+  function fit() {
+    const name = document.querySelector('.portal-brand-name');
+    const sub = document.querySelector('.portal-brand-sub');
+    if (!name || !sub) return;
+    sub.style.letterSpacing = '';
+    const chars = sub.textContent.trim().length;
+    if (chars < 2) return;
+    const ls = parseFloat(getComputedStyle(sub).letterSpacing) || 0;
+    const nls = parseFloat(getComputedStyle(name).letterSpacing) || 0;
+    // Widths include the spacing after the last letter; leave that out
+    const nameInk = textWidth(name) - nls;
+    const subInk = textWidth(sub) - ls;
+    const fixed = ls + (nameInk - subInk) / (chars - 1);
+    if (isFinite(fixed) && fixed > -1 && fixed < 6) sub.style.letterSpacing = fixed.toFixed(3) + 'px';
+  }
+  function start() {
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    window.addEventListener('load', fit);
+    const phone = window.matchMedia('(max-width: 700px)');
+    if (phone.addEventListener) phone.addEventListener('change', fit);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
 /* ---------- Whole document row opens the file ----------
    Clicking anywhere on a document row (the icon, the title, the date)
    does the same as its View / Watch button. Other links and buttons

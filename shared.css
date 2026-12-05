@@ -651,7 +651,9 @@ footer > * + *::before {
   font-size: 9.5px;
   font-weight: 500;
   color: var(--gold);
-  letter-spacing: 0.16em;
+  /* Spaced so "Town of Winchester" runs exactly as wide as "Records
+     Portal" above it (shared.js fine-tunes it once the fonts load) */
+  letter-spacing: 0.137em;
   text-transform: uppercase;
   margin-top: 3px;
   white-space: nowrap;
@@ -679,7 +681,7 @@ footer > * + *::before {
   .town-link .seal-logo { width: 28px; height: 28px; }
   .portal-brand-icon { width: 32px; height: 32px; }
   .portal-brand-name { font-size: 16px; }
-  .portal-brand-sub { font-size: 8.5px; letter-spacing: 0.08em; }
+  .portal-brand-sub { font-size: 8.5px; letter-spacing: 0.089em; }
   .topbar-portal .back-link,
   .town-link-text { display: none; }
   .town-link { padding-left: 0; border-left: 0; }
@@ -687,31 +689,33 @@ footer > * + *::before {
 .town-link-solo { padding-left: 0; border-left: 0; }
 
 /* ---------- Site-wide search (top bar) ---------- */
-/* The top bar is a 3-column grid: brand | search | links. The outer
-   columns are exactly as wide as their content and the middle column takes
-   all the space between them, so the search box sits centered between the
-   end of the "Records Portal" text and the links/seal on the right (equal
-   gap on each side). Nothing can overlap: on tighter screens the right-side
-   search box narrows first; the logo and "Records Portal / Town of
-   Winchester" never shrink or cut off. Under 700px search becomes an icon. */
+/* The top bar is one row of evenly spaced items: logo | search | (three-dot
+   button) | "Back to portal home" | town seal. Every gap between two
+   neighbors is the same width at every screen size: wide screens spread
+   the extra room evenly; when room runs short the search box shrinks
+   first, and gaps never go below 16px (10px on phones, 8px at 340px
+   and under). The logo and
+   "Records Portal / Town of Winchester" never shrink or cut off. Under
+   700px search becomes an icon. */
 .topbar-portal {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  column-gap: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
 }
-.topbar-portal .portal-brand { grid-column: 1; justify-self: start; }
-.topbar-portal .portal-search { grid-column: 2; justify-self: center; }
-.topbar-portal .topbar-links { grid-column: 3; justify-self: end; }
+.topbar-portal .portal-brand { flex: none; }
+/* The links' own wrapper doesn't add spacing; each link is spaced like
+   every other item in the bar */
+.topbar-portal .topbar-links { display: contents; }
+.topbar-portal .topbar-links > * { flex: none; }
+.topbar-portal .town-link { padding-left: 0; border-left: 0; }
 .portal-search {
   display: flex;
   justify-content: center;
-  /* Narrows as the window narrows so it can stay centered between the
-     logo and the links for as long as possible. Capped at 310px so the
-     links fit inside the 1100px content column on wide screens. */
-  /* Fills its column up to 310px and shrinks as the column shrinks, so the
-     logo, "Back to portal home", the three-dot button and the town seal
-     always keep their full size. */
-  width: 100%;
+  /* Up to 310px wide; shrinks first when the bar runs short of room, so
+     the logo, "Back to portal home", the three-dot button and the town
+     seal always keep their full size. */
+  flex: 0 1 310px;
   max-width: 310px;
   min-width: 0;
 }
@@ -920,18 +924,22 @@ footer > * + *::before {
 /* "Back to portal home" stays visible on all computer and tablet widths;
    the search box shrinks to make room (it hides on phones, under 700px). */
 @media (max-width: 880px) {
-  .topbar-portal { column-gap: 16px; }
   .topbar-portal .town-link-text { display: none; }
-  .topbar-portal .town-link { padding-left: 0; border-left: 0; }
 }
 @media (max-width: 700px) {
   .topbar-portal {
     position: relative;
-    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 10px;
   }
+}
+/* Narrowest phones: slightly smaller margins and gaps (still even), so
+   the bar fits even if the logo font is slow to load */
+@media (max-width: 340px) {
+  .topbar-portal.topbar { padding-left: 12px; padding-right: 12px; column-gap: 8px; }
+}
+@media (max-width: 700px) {
   /* Logo text is never cut off; the search box and links make room */
-  .portal-search { width: auto; }
+  .portal-search { flex: none; width: auto; }
   .ps-field { display: none; }
   .ps-open {
     display: flex;
@@ -946,9 +954,7 @@ footer > * + *::before {
     cursor: pointer;
   }
   .topbar-portal.ps-mobile-open .portal-search {
-    /* grid-column:auto makes the overlay cover the whole bar rather than
-       just the search column */
-    grid-column: auto;
+    /* Covers the whole bar while searching */
     width: auto;
     position: absolute;
     inset: 0;
@@ -1497,7 +1503,6 @@ footer > * + *::before {
 
 /* In the top bar on phones: round, like the search icon next to it */
 @media (max-width: 700px) {
-  .topbar-portal .topbar-links { gap: 10px; }
   .topbar-links .page-more {
     width: 36px;
     height: 36px;
