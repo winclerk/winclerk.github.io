@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated": "2026-12-05T15:53:39Z",
+ "generated": "2026-12-05T16:52:09Z",
  "systems": [
   {
    "id": "microsoft",
@@ -12,7 +12,7 @@
    "id": "portal",
    "name": "Records portal sync",
    "level": "green",
-   "note": "Last synced 9:53 AM"
+   "note": "Last synced 10:51 AM"
   },
   {
    "id": "sign-winchester-sign-1",
