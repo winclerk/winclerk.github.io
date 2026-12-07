@@ -5743,9 +5743,9 @@
           "documents": [
             {
               "label": "Spring Election Type A Notice",
-              "filename": "Notice_Spring-Election-Type-A_20261204.pdf",
+              "filename": "Notice_Spring-Election-Type-A_20270406.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBM0nHnUtArR4A5EQTo_OSFAfrgTcSFwFIdj7i1R3lUNEw",
-              "date": "2026-12-04",
+              "date": "2027-04-06",
               "posted": "2026-12-04"
             },
             {
@@ -5771,9 +5771,9 @@
             },
             {
               "label": "Quorum Notice",
-              "filename": "Notice_Quorum_20260903.pdf",
+              "filename": "Notice_Quorum_20260909.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQASsM7ELKqoTadZM5H7McWZAcHklJb0mhxwRo9Ogybe0G4",
-              "date": "2026-09-03",
+              "date": "2026-09-09",
               "posted": "2026-09-04"
             },
             {
@@ -5867,6 +5867,48 @@
               "posted": "2026-12-03"
             },
             {
+              "label": "General Election Type A Notice",
+              "filename": "Notice_General-Election-Type-A_20261103.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD2zPNukPHDRZ6Cfcd5mMLmAb_gW25RYvL8Z_chAaVXLJ4",
+              "date": "2026-11-03",
+              "posted": "2026-10-05"
+            },
+            {
+              "label": "General Election Type E Notice",
+              "filename": "Notice_General-Election-Type-E_20261103.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQCve9RUy8gDSp8lOhN4h7LDAUKV4695eJwiBeIlNQWH7lE",
+              "date": "2026-11-03",
+              "posted": "2026-09-20"
+            },
+            {
+              "label": "Notice B General Election and Sample Ballot",
+              "filename": "Notice-B_General-Election-and-Sample-Ballot_20261103.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQBpPzu13MQARYcLbFVqI9PIAQxkUetmNOaVKS6Mv3qhtHI",
+              "date": "2026-11-03",
+              "posted": "2026-10-15"
+            },
+            {
+              "label": "Notice C Ref for November 2026 General Election",
+              "filename": "Notice-C_Ref-for-November-2026-General-Election_20261103.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQDxFqz2e-bRSq_Dik0i5nDXAZBYDL8tqBZ9_h0UUEGmziQ",
+              "date": "2026-11-03",
+              "posted": "2026-10-30"
+            },
+            {
+              "label": "Notice D Polling Hours & Locations",
+              "filename": "Notice-D_Polling-Hours-&-Locations_20261103.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQDoXW6uOGHHRa05q4nOThfOAcdY75362qF9XzYY3C65kPQ",
+              "date": "2026-11-03",
+              "posted": "2026-10-15"
+            },
+            {
+              "label": "Sample Ballot B Notice",
+              "filename": "Sample-Ballot_B-Notice_20261103.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD3mFBcPkzYQp1ETr1LqdK5AcT_vvVMuv4uKlIbuHPGTMY",
+              "date": "2026-11-03",
+              "posted": "2026-10-15"
+            },
+            {
               "label": "Suspicious Mail Found to Be Non Hazardous Following Investigation Communication",
               "filename": "Comm_Suspicious-Mail-Found-to-Be-Non-Hazardous-Following-Investigation_20261016.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQBxG1CTzEpbT7887ya-tlEmAfEMc6L2kgXRvojkoyeUMGU",
@@ -5874,48 +5916,6 @@
               "posted": "2026-10-16",
               "folder": "Communications",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgAJCN-pZ2JuQqHlRzXXnzegAacQqPGTjRDj4jDcWnrJ7LA"
-            },
-            {
-              "label": "Notice B General Election and Sample Ballot",
-              "filename": "Notice-B_General-Election-and-Sample-Ballot_20261015.docx",
-              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQBpPzu13MQARYcLbFVqI9PIAQxkUetmNOaVKS6Mv3qhtHI",
-              "date": "2026-10-15",
-              "posted": "2026-10-15"
-            },
-            {
-              "label": "Notice C Ref for November 2026 General Election",
-              "filename": "Notice-C_Ref-for-November-2026-General-Election_20261015.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQDxFqz2e-bRSq_Dik0i5nDXAZBYDL8tqBZ9_h0UUEGmziQ",
-              "date": "2026-10-15",
-              "posted": "2026-10-30"
-            },
-            {
-              "label": "Notice D Polling Hours & Locations",
-              "filename": "Notice-D_Polling-Hours-&-Locations_20261015.docx",
-              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQDoXW6uOGHHRa05q4nOThfOAcdY75362qF9XzYY3C65kPQ",
-              "date": "2026-10-15",
-              "posted": "2026-10-15"
-            },
-            {
-              "label": "Sample Ballot B Notice",
-              "filename": "Sample-Ballot_B-Notice_20261015.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD3mFBcPkzYQp1ETr1LqdK5AcT_vvVMuv4uKlIbuHPGTMY",
-              "date": "2026-10-15",
-              "posted": "2026-10-15"
-            },
-            {
-              "label": "General Election Type A Notice",
-              "filename": "Notice_General-Election-Type-A_20261005.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD2zPNukPHDRZ6Cfcd5mMLmAb_gW25RYvL8Z_chAaVXLJ4",
-              "date": "2026-10-05",
-              "posted": "2026-10-05"
-            },
-            {
-              "label": "General Election Type E Notice",
-              "filename": "Notice_General-Election-Type-E_20260918.docx",
-              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Elections/IQCve9RUy8gDSp8lOhN4h7LDAUKV4695eJwiBeIlNQWH7lE",
-              "date": "2026-09-18",
-              "posted": "2026-09-20"
             },
             {
               "label": "UOCAVA Deadline Memo",
@@ -5935,27 +5935,27 @@
             },
             {
               "label": "Type B Ballot Sample Notice",
-              "filename": "Notice_Type-B_Ballot-Sample_20260716.pdf",
+              "filename": "Notice_Type-B_Ballot-Sample_20260811.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD15_-ASFVWTrDE4iQ_QCtsATRpj9OKfEST4L0PHMiTwS8",
-              "date": "2026-07-16",
+              "date": "2026-08-11",
               "posted": "2026-07-21",
               "folder": "Partisan-Primary_20260811",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgByVcxDkuHcRLZ5PUktP2QYAZtbBhZYqhjh0I-qhJVmwmw"
             },
             {
               "label": "Type B Partisan Primary Notice",
-              "filename": "Notice_Type-B_Partisan-Primary_20260716.pdf",
+              "filename": "Notice_Type-B_Partisan-Primary_20260811.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQCexWbGAFyIRrz5lBWtgchlAf2uNBm4K6XCTXply0O1cE0",
-              "date": "2026-07-16",
+              "date": "2026-08-11",
               "posted": "2026-07-21",
               "folder": "Partisan-Primary_20260811",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgByVcxDkuHcRLZ5PUktP2QYAZtbBhZYqhjh0I-qhJVmwmw"
             },
             {
               "label": "Type D Polling Hours & Locations Notice",
-              "filename": "Notice_Type-D_Polling-Hours-&-Locations_20260716.pdf",
+              "filename": "Notice_Type-D_Polling-Hours-&-Locations_20260811.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD9LEmXv-RtQIf-K7JhAl5fAaJtI7uA0XnwDwHe2u2VquA",
-              "date": "2026-07-16",
+              "date": "2026-08-11",
               "posted": "2026-07-21",
               "folder": "Partisan-Primary_20260811",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgByVcxDkuHcRLZ5PUktP2QYAZtbBhZYqhjh0I-qhJVmwmw"
