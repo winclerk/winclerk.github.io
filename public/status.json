@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated": "2026-12-07T22:55:22Z",
+ "generated": "2026-12-07T23:14:22Z",
  "systems": [
   {
    "id": "microsoft",
@@ -23,8 +23,8 @@
   {
    "id": "kiosk-records-kiosk",
    "name": "Records kiosk",
-   "level": "yellow",
-   "note": "Checking in late"
+   "level": "green",
+   "note": "Ready for visitors"
   }
  ]
 }
