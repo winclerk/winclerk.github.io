@@ -1,14 +1,59 @@
 {
   "meetings": [
     {
-      "id": "regular-2026-12-14",
-      "title": "Regular Town Board Meeting - December 14, 2026",
+      "id": "regular-2026-11-09",
+      "title": "Regular Town Board Meeting - November 9, 2026",
       "type": "regular",
       "status": "upcoming",
-      "date": "2026-12-14",
+      "date": "2026-11-09",
       "time": "6:00 PM",
       "location": "Winchester Town Hall",
-      "documents": []
+      "documents": [],
+      "subfolders": [
+        {
+          "name": "3. Previous Meeting Minutes",
+          "documents": [
+            {
+              "label": "Minutes (Draft) - December 2, 2026",
+              "filename": "Minutes_STBM_20261202_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAZgjNSfJWdRaWtdBAoKjImAcyHAidrdrm1xTw7qiujBDg",
+              "date": "2026-12-02",
+              "posted": "2026-12-02",
+              "draft": true
+            },
+            {
+              "label": "Minutes (Draft) - November 13, 2026",
+              "filename": "Minutes_STBM_20261113_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBYlsPDXrdkTabgoctVrO_zARLUJddbJIkEek9pBvID65s",
+              "date": "2026-11-13",
+              "posted": "2026-11-15",
+              "draft": true
+            },
+            {
+              "label": "Minutes (Draft) - November 9, 2026",
+              "filename": "Minutes_RTBM_20261109_DRAFT.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAGJp9N12syQpkHQ7PjI66UAZ1bApD3MZHULgHGKqo0aYc",
+              "date": "2026-11-09",
+              "posted": "2026-11-15",
+              "draft": true
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBPHvWRDV_STaJK2tytfq6TAS3cajbiwfzxba1Mp5iZthI"
+        },
+        {
+          "name": "7. Discussion and Possible Action",
+          "documents": [
+            {
+              "label": "2026-10 Town Roads Ordinance",
+              "filename": "Ordinance_2026-10_Town-Roads_20261123.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAjq3LsHgKFT48ZvDSwfc_pAeIvccEsETAku5MP1gR8MS0",
+              "date": "2026-11-23",
+              "posted": "2026-12-09"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAxOJp7inx8Q6DVe-5v49FVATtv4FGFxNC-Pm62ucL__6g"
+        }
+      ]
     },
     {
       "id": "budget-hearing-electors-meeting-special-town-board-meeting-2026-12-02",
