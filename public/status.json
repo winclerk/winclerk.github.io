@@ -1,12 +1,12 @@
 {
  "version": 1,
- "generated": "2026-12-11T03:53:56Z",
+ "generated": "2026-12-11T04:43:17Z",
  "systems": [
   {
    "id": "microsoft",
    "name": "Microsoft 365",
    "level": "yellow",
-   "note": "Exchange Online having problems"
+   "note": "Exchange Online, Microsoft 365 suite having problems"
   },
   {
    "id": "portal",
