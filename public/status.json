@@ -1,18 +1,18 @@
 {
  "version": 1,
- "generated": "2026-12-11T06:25:43Z",
+ "generated": "2026-12-11T12:54:06Z",
  "systems": [
   {
    "id": "microsoft",
    "name": "Microsoft 365",
    "level": "yellow",
-   "note": "Exchange Online, Microsoft 365 suite having problems"
+   "note": "Exchange Online, Microsoft 365 suite, Microsoft Teams having problems"
   },
   {
    "id": "portal",
    "name": "Records portal sync",
    "level": "green",
-   "note": "Last synced 12:25 AM"
+   "note": "Last synced 6:53 AM"
   },
   {
    "id": "sign-winchester-sign-1",
