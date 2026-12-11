@@ -15,6 +15,22 @@ file ID, so it can be renamed or moved within the library) and, for each row:
           license_cert_file, emails it to the owner (if there is an email),
           then stamps license_cert_sent.
 
+  HUB (first): the Clerk Hub's Licenses tab saves a small "mark paid" note
+     (request-<application>-<time>.json) in 2026 and Newer/Dog License Requests and
+     asks Make to start this workflow. Each note sets payment_status = Paid plus how
+     it was paid, the payment date and check number, and a clerk_notes line; then
+     the note is filed in Requests/Processed with its result. The hub reads the
+     register (and Processed, for a refused note) to show what happened.
+
+  0. TAGS (before 1 and 2): each new application for a license year listed on
+     the register's "Tag Stock" sheet gets the lowest unused tag number in that
+     year's range, oldest application first. A Void row gives its tag back.
+     When payment_status is Paid and the row has a tag, the row is issued
+     automatically (status Issued, issued_date and effective_date = today).
+     A tag typed by hand (counter sales) is kept and never handed out again.
+     The Tag Stock sheet is created on the first run (2027 = 2051-2125); add a
+     row for each new license year.
+
 Rows imported from Ascent are never emailed (their *_sent cells are pre-filled).
 To re-send / reprint a certificate: clear license_cert_sent for that row.
 
@@ -30,6 +46,7 @@ DRY_RUN=1 builds everything but sends/writes nothing.
 
 import io
 import os
+import json
 import re
 import sys
 import base64
@@ -47,6 +64,13 @@ SHEET         = "Register"
 TABLE         = "DogLicenses"
 FOLDER        = "2026 and Newer"                       # where certificate PDFs are saved
 CERT_FOLDER   = "Dog License Certificates"
+TAG_SHEET     = "Tag Stock"
+# Used only to create the Tag Stock sheet the first time. After that, edit the sheet.
+DEFAULT_TAG_STOCK = [(2027, 2051, 2125)]
+LOW_STOCK_WARNING = 5          # email the Clerk when this many tags are left
+REQUESTS_FOLDER   = "Dog License Requests"   # in FOLDER; the Clerk Hub's mark-paid notes
+PROCESSED_FOLDER  = "Processed"              # inside REQUESTS_FOLDER
+PAY_METHODS = {"QuickBooks": "Online (QuickBooks)", "Cash": "Cash", "Check": "Check"}
 
 SEND_FROM   = "luke@winchester.wi.gov"     # real mailbox (clerk@ is a forward, not a mailbox)
 CLERK_EMAIL = "clerk@winchester.wi.gov"
@@ -161,6 +185,7 @@ def fetch_register(token):
                      headers={"Authorization": f"Bearer {token}"}, timeout=120)
     r.raise_for_status()
     wb = load_workbook(io.BytesIO(r.content), data_only=True)
+    fetch_register.workbook = wb
     ws = wb[SHEET]
     rows = list(ws.iter_rows(values_only=True))
     headers = [s(h) for h in rows[0]]
@@ -208,6 +233,317 @@ def write_cells(token, headers, app_id, updates):
             print(f"   ! {app_id}: write {col} failed ({r.status_code})")
             ok = False
     return ok
+
+
+def patch_range(token, sheet, address, values):
+    if DRY_RUN:
+        print(f"   [dry run] would write {sheet}!{address}")
+        return True
+    url = REGISTER_URL + f"/workbook/worksheets/{urllib.parse.quote(sheet)}/range(address='{address}')"
+    r = requests.patch(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                       json={"values": values}, timeout=60)
+    if not r.ok:
+        print(f"   ! write {sheet}!{address} failed ({r.status_code})")
+    return r.ok
+
+
+ISSUE_HELP = ("1) Check the rabies certificate (link in rabies_cert_file). 2) Online applications: confirm the payment "
+              "in QuickBooks. 3) Set payment_status = Paid (and payment_date). That's it: the tag number was assigned "
+              "automatically when the application arrived, and marking it Paid issues the license. Within about 30 "
+              "minutes on weekdays the owner is emailed the license certificate and a PDF copy is saved in "
+              "Dog License Certificates.")
+COUNTER_HELP = ("Use the online form with staff mode (see the guide). Leave the tag number blank and the next tag is "
+                "assigned automatically; or type the tag you hand out. If you mark it paid at the counter, it is "
+                "issued right away.")
+
+
+def ensure_tag_stock(token, wb):
+    """Read the Tag Stock sheet: {year: (first, last)}. Create it the first time."""
+    if wb is None:
+        return {y: (a, b) for y, a, b in DEFAULT_TAG_STOCK}
+    if TAG_SHEET in wb.sheetnames:
+        stock = {}
+        for row in wb[TAG_SHEET].iter_rows(min_row=2, values_only=True):
+            try:
+                y, a, b = int(row[0]), int(row[1]), int(row[2])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if a <= b:
+                stock[y] = (a, b)
+        return stock
+    print("Creating the Tag Stock sheet")
+    if not DRY_RUN:
+        r = requests.post(REGISTER_URL + "/workbook/worksheets/add",
+                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                          json={"name": TAG_SHEET}, timeout=60)
+        if not r.ok:
+            print(f"   ! could not add the Tag Stock sheet ({r.status_code})")
+            return {y: (a, b) for y, a, b in DEFAULT_TAG_STOCK}
+    values = [["license_year", "first_tag", "last_tag", "notes"]]
+    for y, a, b in DEFAULT_TAG_STOCK:
+        values.append([y, a, b, ""])
+    values.append(["", "", "", ""])
+    values.append(["How this works: each license year has its own tag numbers. Add a row (year, first tag, last tag) "
+                   "before that year's applications start. New applications get the lowest unused tag in the range.",
+                   "", "", ""])
+    patch_range(token, TAG_SHEET, f"A1:D{len(values)}", values)
+    # Update the How to use sheet to match the new process
+    if "How to use" in wb.sheetnames:
+        for i, row in enumerate(wb["How to use"].iter_rows(min_row=1, max_col=1, values_only=True), start=1):
+            label = s(row[0])
+            if label == "To issue a license":
+                patch_range(token, "How to use", f"B{i}", [[ISSUE_HELP]])
+            elif label == "Counter sales":
+                patch_range(token, "How to use", f"B{i}", [[COUNTER_HELP]])
+    return {y: (a, b) for y, a, b in DEFAULT_TAG_STOCK}
+
+
+def tag_int(v):
+    t = s(v).lstrip("'")
+    return int(t) if t.isdigit() else None
+
+
+def today_iso():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
+    except Exception:
+        return date.today().isoformat()
+
+
+def submitted_key(r):
+    v = r.get("submitted")
+    if isinstance(v, datetime):
+        return v
+    try:
+        return datetime.strptime(s(v)[:16], "%Y-%m-%d %H:%M")
+    except ValueError:
+        return datetime.max
+
+
+def assign_tags(token, headers, rows, stock):
+    """Give each untagged application the lowest unused tag for its license year,
+       release tags from Void rows, and issue Paid rows. Returns counts."""
+    assigned = released = issued = 0
+    short = {}
+    def ours(r):
+        return s(r.get("application_id")) and s(r.get("imported_from")).lower() != "ascent"
+
+    # Release tags held by Void rows (so they can be reused)
+    for r in rows:
+        if ours(r) and s(r.get("status")).lower() == "void" and tag_int(r.get("tag_number")) is not None:
+            y = tag_int(r.get("license_year"))
+            if y in stock:
+                n = tag_int(r.get("tag_number"))
+                note = (s(r.get("clerk_notes")) + f" Tag {n} released when voided.").strip()
+                if write_cells(token, headers, s(r.get("application_id")), {"tag_number": "", "clerk_notes": note}):
+                    r["tag_number"], r["clerk_notes"] = "", note
+                    released += 1
+                    print(f" - {s(r.get('application_id'))}: tag {n} released (void)")
+
+    used = {}
+    for r in rows:
+        if s(r.get("status")).lower() == "void":
+            continue
+        y, n = tag_int(r.get("license_year")), tag_int(r.get("tag_number"))
+        if y in stock and n is not None:
+            used.setdefault(y, set()).add(n)
+
+    for r in sorted((r for r in rows if ours(r)), key=submitted_key):
+        if s(r.get("status")).lower() == "void" or s(r.get("tag_number")):
+            continue
+        y = tag_int(r.get("license_year"))
+        if y not in stock:
+            continue
+        a, b = stock[y]
+        free = [n for n in range(a, b + 1) if n not in used.get(y, set())]
+        if not free:
+            short[y] = short.get(y, 0) + 1
+            continue
+        n = free[0]
+        if write_cells(token, headers, s(r.get("application_id")), {"tag_number": str(n)}):
+            r["tag_number"] = str(n)
+            used.setdefault(y, set()).add(n)
+            assigned += 1
+            print(f" - {s(r.get('application_id'))}: tag {n} assigned")
+
+    # Paid + tag + still Received -> issued
+    for r in rows:
+        if not ours(r) or s(r.get("status")).lower() != "received":
+            continue
+        if s(r.get("payment_status")).lower() != "paid" or not s(r.get("tag_number")):
+            continue
+        day = as_date(r.get("issued_date"))
+        day = day.isoformat() if day else today_iso()
+        upd = {"status": "Issued", "issued_date": day}
+        if not s(r.get("effective_date")):
+            upd["effective_date"] = day
+        if write_cells(token, headers, s(r.get("application_id")), upd):
+            r.update(upd)
+            issued += 1
+            print(f" - {s(r.get('application_id'))}: paid, issued")
+
+    # Running low / out of tags: tell the Clerk (once per year per condition)
+    for y, (a, b) in stock.items():
+        left = (b - a + 1) - len(used.get(y, set()))
+        if short.get(y) or left <= LOW_STOCK_WARNING:
+            stock_alert(token, y, a, b, left, short.get(y, 0))
+    return assigned, released, issued
+
+
+def stock_alert(token, year, a, b, left, waiting):
+    """Email the Clerk about low or empty tag stock; remember it in the Tag Stock notes column."""
+    wb = getattr(fetch_register, "workbook", None)
+    if wb is None or TAG_SHEET not in wb.sheetnames:
+        return
+    ws = wb[TAG_SHEET]
+    for i, row in enumerate(ws.iter_rows(min_row=2, max_col=4, values_only=True), start=2):
+        if tag_int(row[0]) != year:
+            continue
+        kind = "out" if waiting else "low"
+        if f"{kind} alert sent" in s(row[3]).lower():
+            return
+        if waiting:
+            subject = f"Dog tags: no {year} tags left ({waiting} application(s) waiting)"
+            body = (f"<p>All {year} tags ({a}-{b}) are in use. {waiting} application(s) are waiting for a tag.</p>"
+                    f"<p>Raise the last_tag for {year} on the register's Tag Stock sheet (or add the new tags), "
+                    "and the waiting applications get tags on the next run.</p>")
+        else:
+            subject = f"Dog tags: {left} {year} tags left"
+            body = (f"<p>Only {left} of the {year} tags ({a}-{b}) are left.</p>"
+                    "<p>When more tags arrive, raise last_tag on the register's Tag Stock sheet.</p>")
+        if send_mail(token, CLERK_EMAIL, subject, wrap("Dog tag stock", body)):
+            note = (s(row[3]) + f" {kind.capitalize()} alert sent {today_iso()}.").strip()
+            patch_range(token, TAG_SHEET, f"D{i}", [[note]])
+            print(f" - tag stock {year}: {kind} alert sent")
+        return
+
+
+# ── Clerk Hub requests ────────────────────────────────────────────────
+REQUEST_NAME_RE = re.compile(r"^request-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.json$")
+APP_ID_RE = re.compile(r"^DOG-\d{8}-[A-Z0-9]{4}$")
+
+
+def list_requests(token):
+    """The hub's notes waiting in Dog License Requests (oldest first). [] if the folder is missing."""
+    r = requests.get(item_url(FOLDER, REQUESTS_FOLDER) + "/children?$select=id,name,file&$top=200",
+                     headers={"Authorization": f"Bearer {token}"}, timeout=60)
+    if r.status_code == 404:
+        return []
+    r.raise_for_status()
+    notes = [i for i in r.json().get("value", []) if "file" in i and REQUEST_NAME_RE.match(i.get("name", ""))]
+    return sorted(notes, key=lambda i: int(i["name"].rsplit("-", 1)[1].split(".")[0]))
+
+
+def check_request(note):
+    """Return (clean request, None) or (None, reason it was refused)."""
+    if not isinstance(note, dict) or note.get("kind") != "mark-paid":
+        return None, "not a mark-paid request"
+    app_id = s(note.get("application_id"))
+    if not APP_ID_RE.match(app_id):
+        return None, "bad application number"
+    method = s(note.get("payment_type"))
+    if method not in PAY_METHODS:
+        return None, "unknown payment method"
+    check = s(note.get("check_number"))
+    if method == "Check":
+        if not re.fullmatch(r"\d{1,12}", check):
+            return None, "check number missing or not a number"
+    else:
+        check = ""
+    day = s(note.get("payment_date")) or today_iso()
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "bad payment date"
+    if d > date.fromisoformat(today_iso()):
+        return None, "payment date is in the future"
+    if note.get("rabies_checked") is not True:
+        return None, "rabies certificate not marked as checked"
+    return {"application_id": app_id, "method": method, "check": check, "day": d}, None
+
+
+def file_request(token, item, note, result):
+    """Save the note with its result in Processed, then remove it from the waiting folder."""
+    if DRY_RUN:
+        print(f"   [dry run] would file {item['name']}: {result}")
+        return
+    body = dict(note) if isinstance(note, dict) else {"raw": str(note)[:500]}
+    body["result"] = result
+    body["processed"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    url = item_url(FOLDER, REQUESTS_FOLDER, PROCESSED_FOLDER, item["name"]) + "/content"
+    r = requests.put(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                     data=json.dumps(body, indent=1).encode("utf-8"), timeout=60)
+    if not r.ok:
+        print(f"   ! could not file {item['name']} ({r.status_code}); left in place")
+        return
+    requests.delete(f"{GRAPH}/drives/{DRIVE_ID}/items/{item['id']}",
+                    headers={"Authorization": f"Bearer {token}"}, timeout=60)
+
+
+def process_requests(token, headers, rows):
+    """Apply the Clerk Hub's mark-paid notes to the register. Returns how many rows were marked Paid."""
+    try:
+        items = list_requests(token)
+    except requests.RequestException as e:
+        print(f" - hub requests: could not list ({type(e).__name__}); trying again next run")
+        return 0
+    marked = 0
+    for item in items:
+        try:
+            r = requests.get(f"{GRAPH}/drives/{DRIVE_ID}/items/{item['id']}/content",
+                             headers={"Authorization": f"Bearer {token}"}, timeout=60)
+            r.raise_for_status()
+        except requests.RequestException as e:
+            print(f" - {item['name']}: could not read ({type(e).__name__}); trying again next run")
+            continue
+        try:
+            note = json.loads(r.content.decode("utf-8-sig"))
+        except ValueError:
+            print(f" - {item['name']}: refused (not readable)")
+            file_request(token, item, {"raw": r.content[:500].decode("utf-8", "replace")}, "refused: not readable")
+            continue
+        req, why = check_request(note)
+        if not req:
+            print(f" - {item['name']}: refused ({why})")
+            file_request(token, item, note, "refused: " + why)
+            continue
+        app_id = req["application_id"]
+        row = next((x for x in rows if s(x.get("application_id")) == app_id
+                    and s(x.get("imported_from")).lower() != "ascent"), None)
+        if row is None:
+            print(f" - {app_id}: hub request refused (not in the register)")
+            file_request(token, item, note, "refused: not in the register")
+            continue
+        status = s(row.get("status")).lower()
+        if status == "void":
+            print(f" - {app_id}: hub request ignored (void)")
+            file_request(token, item, note, "not changed: the application is Void")
+            continue
+        if s(row.get("payment_status")).lower() == "paid":
+            print(f" - {app_id}: hub request ignored (already Paid)")
+            file_request(token, item, note, "not changed: already Paid")
+            continue
+        how = PAY_METHODS[req["method"]] + (f" #{req['check']}" if req["check"] else "")
+        line = f"Marked paid in Clerk Hub {today_iso()} ({how}); rabies certificate checked."
+        updates = {
+            "payment_status": "Paid",
+            "payment_type": PAY_METHODS[req["method"]],
+            "payment_date": req["day"].isoformat(),
+            "clerk_notes": (s(row.get("clerk_notes")) + " " + line).strip(),
+        }
+        if req["check"]:
+            updates["check_number"] = "'" + req["check"]
+        if write_cells(token, headers, app_id, updates):
+            row.update(updates)
+            if req["check"]:
+                row["check_number"] = req["check"]
+            marked += 1
+            print(f" - {app_id}: marked Paid from the Clerk Hub")
+            file_request(token, item, note, "done: marked Paid")
+        else:
+            print(f" - {app_id}: hub request could not be written; trying again next run")
+    return marked
 
 
 def upload_pdf(token, year, filename, data):
@@ -284,6 +620,7 @@ def confirmation_email(r):
     body += detail_rows([
         ("Application number", s(r.get("application_id"))),
         ("License year", s(r.get("license_year"))),
+        ("Tag number", s(r.get("tag_number"))),
         ("Dog", " / ".join(x for x in [s(r.get("pet_name")), s(r.get("breed")), s(r.get("color"))] if x)),
         ("Total due", money(r.get("total_due"))),
         ("Payment", "Received" if not pending else "Not yet reviewed"),
@@ -468,6 +805,10 @@ def main():
     print(f"Register: {len(rows)} rows")
     sent_conf = sent_cert = waiting_pay = 0
 
+    stock = ensure_tag_stock(token, getattr(fetch_register, "workbook", None))
+    hub_paid = process_requests(token, headers, rows)
+    assigned, released, auto_issued = assign_tags(token, headers, rows, stock)
+
     for r in rows:
         app_id = s(r.get("application_id"))
         if not app_id or s(r.get("imported_from")).lower() == "ascent":
@@ -518,7 +859,8 @@ def main():
                 print(f" - {app_id}: certificate saved (no email on file)")
             write_cells(token, headers, app_id, updates)
 
-    print(f"Done. Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}")
+    print(f"Done. Marked paid from the hub: {hub_paid}  Tags assigned: {assigned}  Released: {released}  Issued on payment: {auto_issued}  "
+          f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}")
 
 
 if __name__ == "__main__":
