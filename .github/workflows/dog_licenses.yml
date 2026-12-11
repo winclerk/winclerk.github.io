@@ -1,12 +1,15 @@
 name: Dog license emails and certificates
 
-# Sends application confirmations and issued-license certificates for the
-# Dog License Register (see dog_licenses.py).
-#  - Make.com triggers it right after each website submission.
+# Tags, confirmations and issued-license certificates for the Dog License
+# Register (see dog_licenses.py).
+#  - Make.com starts it right after each website submission.
+#  - The Clerk Hub's Licenses tab starts it (through Make's "Portal sync" scenario
+#    with workflow = dog_licenses.yml) right after the clerk marks a license paid.
 #  - It also runs every 30 minutes on weekdays during the work day (12:00-23:30 UTC,
 #    about 6 or 7 AM to 5 or 6 PM Central depending on daylight saving time),
-#    so certificates go out soon after the clerk marks a row Issued.
+#    as a backup.
 #  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+# Runs never overlap (concurrency below); a second start waits for the first.
 # Nothing is committed and logs show application numbers only (public repo).
 
 on:
