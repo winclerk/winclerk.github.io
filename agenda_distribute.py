@@ -1,0 +1,482 @@
+"""
+agenda_distribute.py: emails and prints the Town Board meeting agenda for the Clerk Hub.
+
+No Claude, no API credits: the Clerk Hub's Agenda tab saves a small note in SharePoint,
+starts a GitHub run (through Make), and this script does the rest with Microsoft Graph.
+
+WHERE THINGS LIVE (SharePoint, System Status site > Documents > Agenda Distribution):
+  agenda-<kind>-<time>.json      notes from the Clerk Hub, waiting to be done
+  Processed/                     each note, filed with its result once done
+  Print sets/                    "Print set - <agenda> (12 copies).pdf": one Print = all copies
+                                 ("Print two-sided: yes" in the settings starts each copy on a new sheet)
+  Agenda email settings.txt      who gets the agenda (To / CC), copies to print, signature
+  sent-log.json                  what was sent and when (stops the same agenda going twice)
+
+NOTE KINDS (kind is in the file name and the note):
+  test   emails the agenda ONLY to SEND_FROM (the Clerk), so you can check it first.
+  send   emails the agenda to the To / CC people in the settings file, then makes the
+         print set. Refused if a To / CC line isn't a complete address, or if this same
+         version of the agenda was already sent (unless the note says "resend": true).
+  print  only makes the print set.
+
+THE AGENDA must be a PDF whose name starts with "Agenda" (never a Template_ file) in the
+Town Board site's "All Town Board Files/Next Meeting" folder. A test or a print may use an
+agenda anywhere under "All Town Board Files" (handy when Next Meeting is empty).
+Recipients ALWAYS come from the settings file, never from a note.
+
+HOW IT STARTS (agenda_distribute.yml):
+  - right after every "Dog license emails and certificates" run (the hub starts that run
+    through Make's "Portal sync" scenario with workflow = dog_licenses.yml),
+  - every hour at :15 on weekdays during the work day as a backup, and on demand from the
+    Actions tab.
+  With no notes waiting it reads one folder and stops (a few seconds).
+
+PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public. This script
+never commits anything and never prints an email address, a subject or a message; it prints
+note names, file names and counts only.
+
+Env: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET (existing secrets).
+DRY_RUN=1 reads everything and builds the email and the print set, but sends, saves and
+moves nothing.
+"""
+
+import base64
+import io
+import json
+import os
+import re
+import sys
+import urllib.parse
+from datetime import datetime, timezone
+from html import escape
+
+import requests
+
+# ── Settings (successor-editable) ─────────────────────────────────────
+HOST            = "townofwinchester54557.sharepoint.com"
+STATUS_SITE     = "/sites/SystemStatus"            # where the notes and settings live
+WORK_FOLDER     = "Agenda Distribution"            # in that site's Documents library
+PROCESSED       = "Processed"
+PRINT_FOLDER    = "Print sets"
+SETTINGS_FILE   = "Agenda email settings.txt"
+SENT_LOG        = "sent-log.json"
+# Where the agendas live: the Documents library that holds "All Town Board Files" (found by its
+# drive ID, the same ID the Clerk Hub uses; Graph > /drives/<id> shows it if it ever changes).
+BOARD_DRIVE     = "b!qXvV2QMVGEeYS0NDz3PzmkYy5_iEuSRIsjjIDvzRaaLmKFkBHUqyQqOs_dyh1AVV"
+BOARD_ROOT      = "All Town Board Files"
+NEXT_MEETING    = "All Town Board Files/Next Meeting"
+SEND_FROM       = "luke@winchester.wi.gov"         # Clerk mailbox; tests go only here
+DEFAULT_COPIES  = 12
+MAX_COPIES      = 50
+MAX_ATTACH      = 3 * 1024 * 1024                  # Graph sendMail takes about 3 MB of attachment
+MAX_SUBJECT     = 150
+MAX_MESSAGE     = 3000
+LOG_KEEP        = 60                               # entries kept in sent-log.json
+CENTRAL_TZ      = "America/Chicago"
+
+GRAPH   = "https://graph.microsoft.com/v1.0"
+DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
+
+NOTE_RE   = re.compile(r"^agenda-(test|send|print)-\d{10,15}\.json$")
+AGENDA_RE = re.compile(r"^agenda[ _-].*\.pdf$", re.IGNORECASE)
+EMAIL_RE  = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
+ITEM_RE   = re.compile(r"^[A-Za-z0-9!]{10,80}$")
+
+
+# ── Pure helpers (tested in tools/test_agenda_distribute.py) ──────────
+def parse_settings(text):
+    """Settings file text -> dict(to, cc, copies, two_sided, signature, problems)."""
+    out = {"to": [], "cc": [], "copies": DEFAULT_COPIES, "two_sided": False, "signature": [], "problems": []}
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, val = line.split(":", 1)
+        key, val = key.strip().lower(), val.strip()
+        if key in ("to", "cc"):
+            out[key].append(val)
+            if not EMAIL_RE.match(val):
+                out["problems"].append(f"{key.upper()} line is not a complete email address")
+        elif key == "copies to print":
+            if re.fullmatch(r"\d{1,3}", val) and 1 <= int(val) <= MAX_COPIES:
+                out["copies"] = int(val)
+            else:
+                out["problems"].append(f"Copies to print must be a number from 1 to {MAX_COPIES}")
+        elif key == "print two-sided":
+            out["two_sided"] = val.lower() in ("yes", "y", "true", "1")
+        elif key == "signature":
+            out["signature"].append(val)
+    seen, to = set(), []
+    for a in out["to"]:
+        if a.lower() not in seen:
+            seen.add(a.lower()); to.append(a)
+    cc = []
+    for a in out["cc"]:
+        if a.lower() not in seen:
+            seen.add(a.lower()); cc.append(a)
+    out["to"], out["cc"] = to, cc
+    if not out["to"]:
+        out["problems"].append("no To address")
+    return out
+
+
+def check_note(name, note):
+    """(clean note, None) or (None, why it was refused). Recipients never come from a note."""
+    m = NOTE_RE.match(name or "")
+    if not m:
+        return None, "unknown file name"
+    if not isinstance(note, dict):
+        return None, "not a note"
+    kind = str(note.get("kind") or "")
+    if kind != m.group(1):
+        return None, "kind does not match the file name"
+    item = str(note.get("item_id") or "")
+    if not ITEM_RE.match(item):
+        return None, "missing agenda file"
+    subject = " ".join(str(note.get("subject") or "").split())
+    message = str(note.get("message") or "").replace("\r\n", "\n").replace("\r", "\n")
+    if len(subject) > MAX_SUBJECT:
+        return None, "subject is too long"
+    if len(message) > MAX_MESSAGE:
+        return None, "message is too long"
+    return {"kind": kind, "item_id": item, "subject": subject, "message": message.strip(),
+            "resend": note.get("resend") is True}, None
+
+
+def meeting_date(filename):
+    """Agenda_RTBM_20261214.pdf -> datetime(2026, 12, 14) or None."""
+    m = re.search(r"(20\d{2})(\d{2})(\d{2})", filename or "")
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def default_subject(filename):
+    """Same wording the Clerk uses by hand: 'Winchester Agenda - 11/9/26'."""
+    d = meeting_date(filename)
+    kind = "Special Meeting Agenda" if re.search(r"STBM|special", filename or "", re.IGNORECASE) else "Agenda"
+    if not d:
+        return f"Winchester {kind}"
+    return f"Winchester {kind} - {d.month}/{d.day}/{d.year % 100:02d}"
+
+
+def default_message(now=None):
+    hour = (now or central_now()).hour
+    hello = "Good morning," if hour < 12 else "Good afternoon," if hour < 17 else "Good evening,"
+    return f"{hello}\n\nPlease see attached.\n\nThanks,"
+
+
+FONT = "font-family:Aptos,Calibri,Helvetica,sans-serif;font-size:12pt;color:#000"
+
+
+def signature_html(lines):
+    out = []
+    for i, line in enumerate(lines):
+        if " | " in line:
+            words, url = line.split(" | ", 1)
+            url = url.strip()
+            if re.match(r"^https://[^\s\"'<>]+$", url):
+                out.append(f'<a href="{escape(url, quote=True)}" style="color:#00505a"><b>{escape(words.strip())}</b></a>')
+                continue
+            line = words
+        text = escape(line)
+        out.append(f"<b>{text}</b>" if i < 2 else text)
+    return "<br>".join(out)
+
+
+def email_html(message, signature):
+    body = "<br>".join(escape(l) for l in message.split("\n"))
+    sig = signature_html(signature)
+    return (f'<div style="{FONT}">{body}</div>'
+            + (f'<div style="{FONT};margin-top:14px">{sig}</div>' if sig else ""))
+
+
+def is_agenda(name):
+    return bool(AGENDA_RE.match(name or "")) and "template" not in (name or "").lower()
+
+
+def parent_path(item):
+    """'All Town Board Files/Next Meeting' from a driveItem's parentReference.path."""
+    p = ((item or {}).get("parentReference") or {}).get("path") or ""
+    p = urllib.parse.unquote(p)
+    return p.split("root:", 1)[1].strip("/") if "root:" in p else ""
+
+
+def where_ok(kind, item):
+    """Real sends need the agenda in Next Meeting; tests and prints may use any Town Board file."""
+    p = parent_path(item)
+    if kind == "send":
+        return p == NEXT_MEETING
+    return p == BOARD_ROOT or p.startswith(BOARD_ROOT + "/")
+
+
+def already_sent(log, item):
+    ctag = item.get("cTag") or item.get("eTag") or ""
+    for e in (log or {}).get("sends", []):
+        if e.get("item_id") == item.get("id") and e.get("version") == ctag and e.get("kind") == "send":
+            return e
+    return None
+
+
+def build_print_set(pdf_bytes, copies, two_sided=False):
+    """One PDF holding the agenda `copies` times. Two-sided: a blank page after each odd-length copy
+    so every copy starts on a new sheet."""
+    from pypdf import PdfReader, PdfWriter
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    n = len(reader.pages)
+    if n == 0:
+        raise ValueError("the agenda PDF has no pages")
+    writer = PdfWriter()
+    for c in range(copies):
+        for page in reader.pages:
+            writer.add_page(page)
+        if two_sided and n % 2 == 1 and c < copies - 1:
+            box = reader.pages[-1].mediabox
+            writer.add_blank_page(width=float(box.width), height=float(box.height))
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue(), n
+
+
+def print_name(agenda_name, copies):
+    stem = re.sub(r"\.pdf$", "", agenda_name, flags=re.IGNORECASE)
+    stem = re.sub(r"[^A-Za-z0-9 ._-]+", "", stem)[:80] or "Agenda"
+    return f"Print set - {stem} ({copies} copies).pdf"
+
+
+def central_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo(CENTRAL_TZ))
+    except Exception:
+        return datetime.now()
+
+
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ── Graph ─────────────────────────────────────────────────────────────
+class Graph:
+    def __init__(self):
+        r = requests.post(
+            f"https://login.microsoftonline.com/{os.environ['AZURE_TENANT_ID']}/oauth2/v2.0/token",
+            data={"client_id": os.environ["AZURE_CLIENT_ID"], "client_secret": os.environ["AZURE_CLIENT_SECRET"],
+                  "grant_type": "client_credentials", "scope": "https://graph.microsoft.com/.default"},
+            timeout=60)
+        r.raise_for_status()
+        self.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        self.status_drive = self.get(f"/sites/{HOST}:{STATUS_SITE}:/drive", {"$select": "id"})["id"]
+        self.board_drive = BOARD_DRIVE
+
+    def get(self, path, params=None, raw=False):
+        r = requests.get(GRAPH + path, headers=self.h, params=params, timeout=120)
+        if raw:
+            return r
+        r.raise_for_status()
+        return r.json()
+
+    def work_url(self, *parts):
+        p = "/".join(urllib.parse.quote(x, safe="") for x in (WORK_FOLDER,) + parts)
+        return f"/drives/{self.status_drive}/root:/{p}:"
+
+    def read_text(self, *parts):
+        r = self.get(self.work_url(*parts) + "/content", raw=True)
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.content.decode("utf-8-sig", errors="replace")
+
+    def put(self, parts, data, ctype):
+        if DRY_RUN:
+            print(f"   [dry run] would save {'/'.join(parts)} ({len(data)} bytes)")
+            return {}
+        r = requests.put(GRAPH + self.work_url(*parts) + "/content",
+                         headers=dict(self.h, **{"Content-Type": ctype}), data=data, timeout=180)
+        r.raise_for_status()
+        return r.json()
+
+    def delete(self, item_id):
+        if DRY_RUN:
+            return
+        requests.delete(f"{GRAPH}/drives/{self.status_drive}/items/{item_id}", headers=self.h, timeout=60)
+
+    def waiting_notes(self):
+        r = self.get(self.work_url() + "/children", {"$select": "id,name,file", "$top": "200"}, raw=True)
+        if r.status_code == 404:
+            print(f"No '{WORK_FOLDER}' folder in {STATUS_SITE}; nothing to do.")
+            return []
+        r.raise_for_status()
+        notes = [i for i in r.json().get("value", []) if "file" in i and NOTE_RE.match(i.get("name", ""))]
+        return sorted(notes, key=lambda i: int(re.findall(r"\d+", i["name"])[-1]))
+
+    def agenda(self, item_id):
+        r = self.get(f"/drives/{self.board_drive}/items/{urllib.parse.quote(item_id, safe='!')}",
+                     {"$select": "id,name,size,file,cTag,eTag,parentReference,webUrl"}, raw=True)
+        if r.status_code in (400, 404):
+            return None
+        r.raise_for_status()
+        return r.json()
+
+    def agenda_bytes(self, item_id):
+        r = self.get(f"/drives/{self.board_drive}/items/{urllib.parse.quote(item_id, safe='!')}/content", raw=True)
+        r.raise_for_status()
+        return r.content
+
+    def send_mail(self, to, cc, subject, html, filename, data):
+        if DRY_RUN:
+            print(f"   [dry run] would email {len(to)} To / {len(cc)} CC with {filename}")
+            return True
+        msg = {"subject": subject, "body": {"contentType": "HTML", "content": html},
+               "toRecipients": [{"emailAddress": {"address": a}} for a in to],
+               "ccRecipients": [{"emailAddress": {"address": a}} for a in cc],
+               "attachments": [{"@odata.type": "#microsoft.graph.fileAttachment", "name": filename,
+                                "contentType": "application/pdf",
+                                "contentBytes": base64.b64encode(data).decode("ascii")}]}
+        r = requests.post(f"{GRAPH}/users/{SEND_FROM}/sendMail",
+                          headers=dict(self.h, **{"Content-Type": "application/json"}),
+                          json={"message": msg, "saveToSentItems": True}, timeout=120)
+        if r.status_code == 202:
+            return True
+        print(f"   ! send failed ({r.status_code})")
+        return False
+
+
+# ── One note ──────────────────────────────────────────────────────────
+def do_note(g, settings, log, note):
+    """Returns the result dict written into the Processed note."""
+    kind = note["kind"]
+    item = g.agenda(note["item_id"])
+    if not item or "file" not in item:
+        return {"result": "refused: the agenda file wasn't found (moved or deleted?)"}
+    name = item.get("name", "")
+    res = {"file": name, "file_url": item.get("webUrl", "")}
+    if not is_agenda(name):
+        res["result"] = "refused: not an agenda PDF (the name must start with Agenda and end in .pdf)"
+        return res
+    if not where_ok(kind, item):
+        res["result"] = ("refused: a real send needs the agenda in Next Meeting" if kind == "send"
+                         else "refused: the agenda must be in All Town Board Files")
+        return res
+    if kind == "send":
+        if settings["problems"]:
+            res["result"] = "refused: fix Agenda email settings.txt first (" + "; ".join(sorted(set(settings["problems"]))) + ")"
+            return res
+        prev = already_sent(log, item)
+        if prev and not note["resend"]:
+            res["result"] = "refused: this version was already sent " + prev.get("sent_central", "")
+            res["already_sent"] = prev.get("sent_central", "")
+            return res
+
+    data = g.agenda_bytes(item["id"])
+    if not data.startswith(b"%PDF"):
+        res["result"] = "refused: the file isn't a PDF"
+        return res
+
+    if kind in ("test", "send"):
+        if len(data) > MAX_ATTACH:
+            res["result"] = "refused: the agenda PDF is over 3 MB, too big to attach"
+            return res
+        subject = note["subject"] or default_subject(name)
+        message = note["message"] or default_message()
+        html = email_html(message, settings["signature"])
+        if kind == "test":
+            to, cc = [SEND_FROM], []
+            subject = "[TEST] " + subject
+        else:
+            to, cc = settings["to"], settings["cc"]
+        if not g.send_mail(to, cc, subject, html, name, data):
+            res["result"] = "failed: Microsoft didn't accept the email; nothing was sent"
+            return res
+        stamp = central_now().strftime("%b %-d, %-I:%M %p")
+        res.update({"sent_central": stamp, "to_count": len(to), "cc_count": len(cc), "subject": subject})
+        log.setdefault("sends", []).append({"kind": kind, "item_id": item["id"], "file": name,
+                                            "version": item.get("cTag") or item.get("eTag") or "",
+                                            "sent": utc_now(), "sent_central": stamp,
+                                            "to_count": len(to), "cc_count": len(cc)})
+        print(f"   {kind}: emailed {name} to {len(to)} To / {len(cc)} CC")
+
+    if kind in ("send", "print"):
+        try:
+            pdf, pages = build_print_set(data, settings["copies"], settings["two_sided"])
+            saved = g.put((PRINT_FOLDER, print_name(name, settings["copies"])), pdf, "application/pdf")
+            res.update({"print_url": saved.get("webUrl", ""), "copies": settings["copies"], "pages": pages})
+            print(f"   print set: {settings['copies']} copies of {pages} page(s)")
+        except Exception as e:  # noqa: BLE001 (the email already went; report the print problem)
+            res["print_error"] = f"couldn't make the print set ({type(e).__name__})"
+            print(f"   ! print set failed ({type(e).__name__})")
+
+    res["result"] = {"test": "done: test sent to the Clerk", "send": "done: sent", "print": "done: print set ready"}[kind]
+    return res
+
+
+def file_note(g, item, note, result):
+    body = dict(note) if isinstance(note, dict) else {"raw": str(note)[:500]}
+    body.update(result)
+    body["processed"] = utc_now()
+    if DRY_RUN:
+        print(f"   [dry run] would file {item['name']}: {result.get('result')}")
+        return
+    try:
+        g.put((PROCESSED, item["name"]), json.dumps(body, indent=1).encode("utf-8"), "application/json")
+    except requests.HTTPError as e:
+        print(f"   ! could not file {item['name']} ({e.response.status_code if e.response is not None else '?'}); left in place")
+        return
+    g.delete(item["id"])
+
+
+def main():
+    print("Signing in to Microsoft Graph...")
+    g = Graph()
+    notes = g.waiting_notes()
+    print(f"Notes waiting: {len(notes)}")
+    if not notes:
+        return
+    settings = parse_settings(g.read_text(SETTINGS_FILE) or "")
+    print(f"Settings: {len(settings['to'])} To, {len(settings['cc'])} CC, {settings['copies']} copies"
+          + (f", {len(settings['problems'])} problem(s)" if settings["problems"] else ""))
+    try:
+        log = json.loads(g.read_text(SENT_LOG) or "{}")
+        if not isinstance(log, dict):
+            log = {}
+    except ValueError:
+        log = {}
+    for item in notes:
+        before = len(log.get("sends", []))
+        print(f" - {item['name']}")
+        raw = g.get(f"/drives/{g.status_drive}/items/{item['id']}/content", raw=True)
+        try:
+            note = json.loads(raw.content.decode("utf-8-sig")) if raw.ok else None
+        except ValueError:
+            note = None
+        clean, why = check_note(item["name"], note)
+        if why:
+            result = {"result": "refused: " + why}
+        else:
+            try:
+                result = do_note(g, settings, log, clean)
+            except requests.HTTPError as e:
+                code = e.response.status_code if e.response is not None else "?"
+                print(f"   ! Graph error {code}; note left for the next run")
+                continue
+        print(f"   {result['result'].split(':')[0]}")
+        if len(log.get("sends", [])) != before:
+            # saved right away, so a later problem can't lead to the same agenda going out twice
+            log["sends"] = log["sends"][-LOG_KEEP:]
+            try:
+                g.put((SENT_LOG,), json.dumps(log, indent=1).encode("utf-8"), "application/json")
+            except requests.HTTPError:
+                print("   ! could not save sent-log.json")
+        file_note(g, item, note, result)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except requests.HTTPError as e:
+        code = e.response.status_code if e.response is not None else "?"
+        print(f"Graph request failed ({code}).")
+        sys.exit(1)
