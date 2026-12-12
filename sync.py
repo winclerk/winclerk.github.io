@@ -3,7 +3,8 @@ import json
 import base64
 import io
 import requests
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 import re
 import urllib.parse
 from pypdf import PdfReader
@@ -638,6 +639,10 @@ def _parse_event_dt(raw):
         if "T" in raw:
             raw_clean = re.sub(r"[:-]", "", raw.replace("Z", ""))
             dt = datetime.strptime(raw_clean[:15], "%Y%m%dT%H%M%S")
+            if raw.strip().endswith("Z"):
+                # A UTC time: show it in Winchester's time, so a 6 PM
+                # meeting doesn't read as midnight on the next day.
+                return dt.replace(tzinfo=timezone.utc).astimezone(CENTRAL)
             return dt.replace(tzinfo=timezone.utc)
         else:
             dt = datetime.strptime(raw[:8], "%Y%m%d")
@@ -1030,32 +1035,89 @@ def is_template(filename):
     return "template" in (filename or "").lower()
 
 
-def collect_all_next_meeting_filenames(token, drive_id):
-    """List ALL filenames in the Next Meeting folder, including inside
-    Internal Only. Used only for date/title extraction — not for publishing.
-    Returns a list of filename strings."""
-    filenames = []
+# ── Which date is the next meeting? ────────────────────────────────────────
+# In this order:
+#   1. An agenda posted at the top level of Next Meeting (final or DRAFT).
+#   2. An agenda still being worked on in Next Meeting/Internal Only
+#      (e.g. Agenda_RTBM_20261214_DRAFT.docx). Only its date and meeting type
+#      are used; the file itself is never published.
+#   3. No agenda yet: the Town Board's regular schedule, the 2nd Monday of the
+#      month (the next month's once this month's regular meeting was held).
+# Only agendas count. Minutes, ordinances and other dated files never set the
+# date, and neither does an agenda whose date has passed.
+CENTRAL = ZoneInfo("America/Chicago")
+
+
+def today_central():
+    """Today's date in Winchester (GitHub's computers run on UTC), YYYY-MM-DD."""
+    return datetime.now(CENTRAL).strftime("%Y-%m-%d")
+
+
+def second_monday(year, month):
+    first = date(year, month, 1)
+    return date(year, month, 8 + (7 - first.weekday()) % 7)
+
+
+def next_regular_date(today, held_dates=()):
+    """The next 2nd Monday, today included, skipping any month whose regular
+    meeting was already held (held_dates: YYYY-MM-DD)."""
+    held_months = {d[:7] for d in held_dates if d}
+    year, month = int(today[:4]), int(today[5:7])
+    while True:
+        d = second_monday(year, month).isoformat()
+        if d >= today and d[:7] not in held_months:
+            return d
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+
+
+def agenda_date(filename):
+    """The meeting date in an agenda's filename, or None if it has no real date."""
+    d = parse_date(filename or "")
+    try:
+        datetime.strptime(d or "", "%Y-%m-%d")
+        return d
+    except ValueError:
+        return None
+
+
+def collect_unposted_agendas(token, drive_id):
+    """Agenda filenames in Next Meeting's subfolders: [(rank, filename)].
+    Internal Only comes first (rank 0). In the public subfolders (rank 1) only
+    Town Board codes count, since another board's agenda can be in the packet.
+    Used only for the meeting's date and type, never for publishing."""
+    found = []
     try:
         children = list_children(token, drive_id, NEXT_MEETING_PATH)
     except Exception as e:
         print(f"  Warning: could not list Next Meeting folder: {e}")
-        return filenames
-
+        return found
     for item in children:
-        name = item["name"]
-        if "folder" in item:
-            # Recurse into ALL subfolders including Internal Only
-            sub_path = f"{NEXT_MEETING_PATH}/{name}"
-            try:
-                sub_children = list_children(token, drive_id, sub_path)
-                for sub in sub_children:
-                    if "folder" not in sub and not is_template(sub["name"]):
-                        filenames.append(sub["name"])
-            except Exception:
-                pass
-        elif not is_template(name):
-            filenames.append(name)
-    return filenames
+        if "folder" not in item:
+            continue
+        internal = is_internal(item["name"])
+        try:
+            files = list_children(token, drive_id, f"{NEXT_MEETING_PATH}/{item['name']}")
+        except Exception as e:
+            print(f"  Warning: could not list {item['name']}: {e}")
+            continue
+        for f in files:
+            fn = f["name"]
+            if "folder" in f or not _is_agenda_filename(fn):
+                continue
+            if internal or _key_code(_agenda_key(fn)):
+                found.append((0 if internal else 1, fn))
+    return found
+
+
+def pick_unposted_agenda(unposted, today, done_ids=()):
+    """The soonest agenda dated today or later whose meeting isn't already in
+    Previous Meetings, or None."""
+    options = []
+    for rank, fn in unposted:
+        d = agenda_date(fn)
+        if d and d >= today and _identity_for_key(_agenda_key(fn), d)[0] not in done_ids:
+            options.append((rank, d, fn))
+    return min(options)[2] if options else None
 
 
 def newest_first(docs):
@@ -1507,37 +1569,50 @@ def _by_meeting_value(value, meetings):
     return hits[0] if len(hits) == 1 else None
 
 
-def _place(name, value, meetings):
-    """Meeting column first; file/folder name second; latest meeting last."""
-    i = _by_meeting_value(value, meetings)
-    return i if i is not None else _assign(name, meetings)
-
-
-def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events):
-    """One upcoming meeting per posted agenda when Next Meeting holds agendas
-    for two or more meetings. Returns None when there are fewer than two, so
-    the folder is handled as one meeting exactly as before. Only published
-    agendas count (nothing in Internal Only can create a public meeting)."""
-    groups = {}   # key -> agenda docs (a draft and final of one agenda share a key)
+def posted_agenda_groups(next_docs):
+    """Agendas posted at the top level of Next Meeting, one group per meeting.
+    A draft and a final of one agenda share a group; the same kind of meeting
+    on two dates (November's and December's RTBM) is two groups."""
+    groups = {}
     for d in next_docs:
         fn = d.get("filename", "")
-        if not _is_agenda_filename(fn):
+        when = agenda_date(fn) if _is_agenda_filename(fn) else None
+        if not when:
             continue
         key = _agenda_key(fn)
-        groups.setdefault(key.lower(), {"key": key, "agendas": []})["agendas"].append(d)
-    if len(groups) < 2:
+        groups.setdefault((key.lower(), when), {"key": key, "date": when, "agendas": []})["agendas"].append(d)
+    return list(groups.values())
+
+
+def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events,
+                         today=None, done_ids=(), following=None):
+    """One meeting per posted agenda when Next Meeting holds agendas for two or
+    more meetings. Returns None when there are fewer than two, so the folder is
+    handled as one meeting. Only published agendas count (nothing in Internal
+    Only can create a second public meeting).
+
+    A meeting whose date has passed is listed as a past meeting with its files
+    until they are moved to Previous Meetings. `following` is the next meeting
+    when its agenda isn't posted yet; it gets only the files whose Meeting
+    column points to it."""
+    today = today or today_central()
+    groups = posted_agenda_groups(next_docs)
+    if len(groups) + (1 if following else 0) < 2:
         return None
 
-    print(f"  Next Meeting has {len(groups)} agendas; listing each as its own meeting.")
+    print(f"  Next Meeting has {len(groups)} posted agenda(s); listing each as its own meeting.")
     tags = _meeting_values(token, drive_id)
     meetings = []
     used_ids = set()
-    for g in groups.values():
+    for g in groups:
         # Prefer the final agenda over a draft when both are posted.
         g["agendas"].sort(key=lambda d: bool(d.get("draft")))
-        lead = g["agendas"][0]
-        date_str = parse_date(lead["filename"]) or lead.get("date") or datetime.today().strftime("%Y-%m-%d")
+        date_str = g["date"]
         mid, title, mtype = _identity_for_key(g["key"], date_str)
+        is_over = date_str < today or mid in done_ids
+        pretty = datetime.strptime(date_str, "%Y-%m-%d").strftime("%B %-d, %Y")
+        if is_over and not title.endswith(pretty):
+            title = f"{title} - {pretty}"   # same style as Previous Meetings
         base_id, n = mid, 2
         while mid in used_ids:
             mid, n = f"{base_id}-{n}", n + 1
@@ -1557,7 +1632,8 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
                 time_str = ev["time"]
                 location = location or ev["location"]
         meetings.append({
-            "id": mid, "title": title, "type": mtype, "status": "upcoming",
+            "id": mid, "title": title, "type": mtype,
+            "status": "complete" if is_over else "upcoming",
             "date": date_str, "time": time_str or "6:00 PM",
             "location": location or "Winchester Town Hall",
             "documents": list(g["agendas"]),
@@ -1569,14 +1645,20 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
     # Soonest first: by date, then by time on the same day.
     meetings.sort(key=lambda m: (m["date"], _time_minutes(m["time"])))
 
-    agenda_names = {d["filename"] for g in groups.values() for d in g["agendas"]}
+    posted = list(meetings)
+    if following:
+        meetings.append(following)
+
+    def place(name):
+        i = _by_meeting_value(tags.get(name), meetings)
+        return meetings[i] if i is not None else posted[_assign(name, posted)]
+
+    agenda_names = {d["filename"] for g in groups for d in g["agendas"]}
     for d in next_docs:
-        if d["filename"] in agenda_names:
-            continue
-        meetings[_place(d["filename"], tags.get(d["filename"]), meetings)]["documents"].append(d)
+        if d["filename"] not in agenda_names:
+            place(d["filename"])["documents"].append(d)
     for sf in next_subfolders or []:
-        name = sf.get("name", "")
-        meetings[_place(name, tags.get(name), meetings)].setdefault("subfolders", []).append(sf)
+        place(sf.get("name", "")).setdefault("subfolders", []).append(sf)
 
     for m in meetings:
         for k in ("_words", "_key", "_tag"):
@@ -1587,45 +1669,28 @@ def build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_event
     return meetings
 
 
-def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, all_next_filenames, ical_events):
-    """The Next Meeting folder as ONE upcoming meeting (the usual case: one
-    agenda, or none posted yet). Unchanged from before multi-agenda support."""
-    next_date = None
+def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, agenda_fn, regular_date, ical_events):
+    """One upcoming meeting (the usual case: one agenda, or none posted yet).
+    Its date and title come from agenda_fn, the agenda chosen by the rules at
+    today_central() above, or from the regular schedule when there is none."""
+    next_date = regular_date
     next_type = "regular"
-    next_title = "Upcoming Town Board Meeting"
     next_time = "6:00 PM"
     next_location = "Winchester Town Hall"
 
-    # First try published docs, then fall back to all filenames (including internal)
-    all_sources = [d["filename"] for d in next_docs] + [
-        fn for fn in all_next_filenames
-        if fn not in [d["filename"] for d in next_docs]
-    ]
-
-    for fn in all_sources:
-        if is_template(fn):
-            continue
-        m = re.search(r"(\d{8})", fn)
-        if m:
-            raw = m.group(1)
-            next_date = f"{raw[:4]}-{raw[4:6]}-{raw[6:]}"
-            dt = datetime.strptime(next_date, "%Y-%m-%d")
-            if "RTBM" in fn:
-                next_type = "regular"
-                next_title = f"Regular Town Board Meeting - {dt.strftime('%B %-d, %Y')}"
-            elif "STBM" in fn or "TBSM" in fn:
-                next_type = "special"
-                next_title = f"Special Town Board Meeting - {dt.strftime('%B %-d, %Y')}"
-            else:
-                slug = extract_meeting_slug(fn)
-                if slug:
-                    next_title = slug
-                else:
-                    next_title = f"Town Board Meeting - {dt.strftime('%B %-d, %Y')}"
-                next_type = "special"
-            print(f"  Determined next meeting from filename: {fn}")
-            print(f"    Date: {next_date}, Title: {next_title}, Type: {next_type}")
-            break
+    if agenda_fn:
+        next_date = agenda_date(agenda_fn)
+    pretty = datetime.strptime(next_date, "%Y-%m-%d").strftime("%B %-d, %Y")
+    if not agenda_fn or "RTBM" in agenda_fn:
+        next_title = f"Regular Town Board Meeting - {pretty}"
+    else:
+        next_type = "special"
+        if "STBM" in agenda_fn or "TBSM" in agenda_fn:
+            next_title = f"Special Town Board Meeting - {pretty}"
+        else:
+            next_title = extract_meeting_slug(agenda_fn) or f"Town Board Meeting - {pretty}"
+    print(f"  Next meeting from {agenda_fn or 'the regular schedule (2nd Monday)'}:")
+    print(f"    Date: {next_date}, Title: {next_title}, Type: {next_type}")
 
     # Resolve time & location: PDF content is most reliable, iCal is fallback.
     print("  Extracting meeting details from agenda PDF...")
@@ -1635,17 +1700,23 @@ def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, all_next
     if pdf_details.get("location"):
         next_location = pdf_details["location"]
 
-    # If PDF didn't yield time, try iCal
+    # If PDF didn't yield time, try iCal: only events on the meeting's own
+    # date, and for a regular meeting only a Town Board meeting event.
     if not pdf_details.get("time"):
-        ical_event = get_next_meeting_from_ical(ical_events, match_date=next_date)
+        same_day = []
+        for ev in ical_events or []:
+            dt = _parse_event_dt(ev.get("dtstart_raw", ""))
+            if not dt or dt.strftime("%Y-%m-%d") != next_date:
+                continue
+            if next_type == "regular" and not any(k in ev.get("summary", "").lower() for k in MEETING_KEYWORDS):
+                continue
+            same_day.append(ev)
+        ical_event = get_next_meeting_from_ical(same_day, match_date=next_date)
         if ical_event:
             next_time = ical_event["time"]
             if not pdf_details.get("location"):
                 next_location = ical_event["location"]
             print(f"  iCal fallback: {ical_event['title']} at {ical_event['time']} @ {ical_event['location']}")
-
-    if not next_date:
-        next_date = datetime.today().strftime("%Y-%m-%d")
 
     next_meeting = {
         "id": f"{next_type}-{next_date}", "title": next_title,
@@ -1658,8 +1729,64 @@ def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, all_next
     return next_meeting
 
 
+def build_next_meeting(token, drive_id, next_docs, next_subfolders, unposted, ical_events, past, today=None):
+    """Everything in the Next Meeting folder as a list of meetings. `past` is
+    the list of meetings already in Previous Meetings."""
+    today = today or today_central()
+    done = [m for m in past if m["date"] <= today and (m.get("documents") or m.get("subfolders"))]
+    done_ids = {m["id"] for m in done}
+
+    groups = posted_agenda_groups(next_docs)
+    over = [g for g in groups
+            if g["date"] < today or _identity_for_key(g["key"], g["date"])[0] in done_ids]
+    ahead = [g for g in groups if g not in over]
+
+    if len(ahead) > 1 or (ahead and over):
+        return build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events,
+                                    today=today, done_ids=done_ids)
+    if ahead:
+        return [_build_single_upcoming(token, drive_id, next_docs, next_subfolders,
+                                       ahead[0]["agendas"][0]["filename"], None, ical_events)]
+
+    # No agenda posted for a coming meeting: a draft agenda, else the 2nd Monday.
+    agenda_fn = pick_unposted_agenda(unposted, today, done_ids)
+    held = [m["date"] for m in done if m["type"] == "regular"]
+    held += [g["date"] for g in over if (_key_code(g["key"]) or ("",))[0] == "RTBM"]
+    regular_date = next_regular_date(today, held)
+    if not over:
+        return [_build_single_upcoming(token, drive_id, next_docs, next_subfolders,
+                                       agenda_fn, regular_date, ical_events)]
+
+    # The last meeting's agenda is still in the folder. Its files stay with it.
+    following = _build_single_upcoming(token, drive_id, [], [], agenda_fn, regular_date, ical_events)
+    key = _agenda_key(agenda_fn) if agenda_fn else "RTBM"
+    following.update({"_key": key, "_words": _match_words(key), "_tag": ""})
+    return build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events,
+                                today=today, done_ids=done_ids, following=following)
+
+
+def merge_leftovers(entries, past):
+    """Entries from Next Meeting, minus any past meeting that also has a folder
+    in Previous Meetings (files half moved): its remaining files join that one,
+    so a meeting is never listed twice."""
+    by_id = {m["id"]: m for m in past}
+    keep = []
+    for e in entries:
+        home = by_id.get(e["id"]) if e["status"] == "complete" else None
+        if not home:
+            keep.append(e)
+            continue
+        have = {d["filename"] for d in home["documents"]}
+        home["documents"].extend(d for d in e["documents"] if d["filename"] not in have)
+        newest_first(home["documents"])
+        names = {sf["name"] for sf in home.get("subfolders", [])}
+        extra = [sf for sf in e.get("subfolders", []) if sf["name"] not in names]
+        if extra:
+            home.setdefault("subfolders", []).extend(extra)
+    return keep
+
+
 def build_data(token, drive_id):
-    meetings = []
 
     print("Fetching Events Calendar...")
     ical_events = _fetch_ical_events()
@@ -1667,22 +1794,10 @@ def build_data(token, drive_id):
     print("Scanning Next Meeting...")
     next_docs, next_subfolders = scan_folder(token, drive_id, NEXT_MEETING_PATH)
 
-    # Collect ALL filenames (including Internal Only) for date/title extraction.
-    # scan_folder skips Internal Only for publishing, but we still need those
-    # filenames to determine the meeting date and title.
-    print("  Collecting all filenames for date extraction...")
-    all_next_filenames = collect_all_next_meeting_filenames(token, drive_id)
-    print(f"  Found {len(all_next_filenames)} total file(s) (including internal)")
-
-    # Two or more posted agendas in Next Meeting (e.g. an 8 AM special meeting
-    # and an evening budget hearing on the same day) become one upcoming
-    # meeting each. Otherwise the folder is one meeting, exactly as before.
-    split = build_split_upcoming(token, drive_id, next_docs, next_subfolders, ical_events)
-    if split:
-        meetings.extend(split)
-    else:
-        meetings.append(_build_single_upcoming(token, drive_id, next_docs, next_subfolders,
-                                               all_next_filenames, ical_events))
+    # Draft agendas (including Internal Only) can set the meeting's date and
+    # type. scan_folder never publishes Internal Only.
+    unposted = collect_unposted_agendas(token, drive_id)
+    print(f"  Found {len(unposted)} agenda(s) not posted yet")
 
     print("Scanning Previous Regular Meetings...")
     try:
@@ -1704,8 +1819,6 @@ def build_data(token, drive_id):
         if subfolders:
             entry["subfolders"] = subfolders
         reg.append(entry)
-    reg.sort(key=lambda x: x["date"], reverse=True)
-    meetings.extend(reg)
 
     print("Scanning Previous Special Meetings...")
     try:
@@ -1727,13 +1840,14 @@ def build_data(token, drive_id):
         if subfolders:
             entry["subfolders"] = subfolders
         spec.append(entry)
-    spec.sort(key=lambda x: x["date"], reverse=True)
-    meetings.extend(spec)
+    past = reg + spec
+    entries = merge_leftovers(
+        build_next_meeting(token, drive_id, next_docs, next_subfolders, unposted, ical_events, past), past)
 
     # One list, newest first: the upcoming meeting stays on top, then every
     # past meeting (regular and special together) by date.
-    upcoming = [m for m in meetings if m.get("status") == "upcoming"]
-    past = [m for m in meetings if m.get("status") != "upcoming"]
+    upcoming = [m for m in entries if m["status"] == "upcoming"]
+    past += [m for m in entries if m["status"] != "upcoming"]
     past.sort(key=lambda x: x.get("date") or "", reverse=True)
     meetings = upcoming + past
 

@@ -648,7 +648,7 @@ renderNextElection();
 ElectionTimeline.renderMini('election-tile-body');
 
 // Next Town Board meeting: uses data.json (primary), falls back to
-// second Tuesday of current/next month if no upcoming meeting in data.
+// second Monday of current/next month if data has no meeting today or later.
 // The dot only pulses when the meeting is within 7 calendar days.
 function setMeetingPulse(meetingDate) {
   const pulse = document.querySelector('.meeting-pulse');
@@ -668,7 +668,7 @@ async function renderNextMeeting() {
   try {
     const data = await loadData();
     const upcoming = upcomingMeetings(data)[0];
-    if (upcoming && upcoming.date) {
+    if (upcoming && upcoming.date >= todayIso()) {
       el.textContent = formatDateShort(upcoming.date);
       el.title = upcoming.title || '';
       setMeetingPulse(new Date(upcoming.date + 'T00:00:00'));
@@ -676,21 +676,21 @@ async function renderNextMeeting() {
     }
   } catch (e) { /* fall through to default schedule */ }
 
-  // Fallback: second Tuesday of current or next month
-  function secondTuesday(year, month) {
+  // Fallback: second Monday of current or next month
+  function secondMonday(year, month) {
     const d = new Date(year, month, 1);
     let count = 0;
     while (true) {
-      if (d.getDay() === 2) { count++; if (count === 2) return new Date(d); }
+      if (d.getDay() === 1) { count++; if (count === 2) return new Date(d); }
       d.setDate(d.getDate() + 1);
     }
   }
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  let next = secondTuesday(today.getFullYear(), today.getMonth());
+  let next = secondMonday(today.getFullYear(), today.getMonth());
   if (next < today) {
     const m = today.getMonth() + 1;
-    next = secondTuesday(today.getFullYear() + (m > 11 ? 1 : 0), m % 12);
+    next = secondMonday(today.getFullYear() + (m > 11 ? 1 : 0), m % 12);
   }
   el.textContent = formatDateShort(next.toISOString().slice(0, 10));
   el.title = 'Regular Town Board Meeting (default schedule)';
