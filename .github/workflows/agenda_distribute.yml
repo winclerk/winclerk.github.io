@@ -1,0 +1,55 @@
+name: Agenda emails and print sets
+
+# Emails and prints the Town Board agenda for the Clerk Hub's Agenda tab (see agenda_distribute.py).
+#  - The hub saves a note in SharePoint (System Status > Agenda Distribution) and asks Make's
+#    "Portal sync" scenario to start the dog license run (workflow = dog_licenses.yml);
+#    this workflow starts as soon as that run finishes. No Claude and no API credits.
+#  - Backup: every hour at :15 on weekdays during the work day, in case Make can't be reached.
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+# With no notes waiting it reads one folder and stops. Runs never overlap.
+# Nothing is committed and logs show note and file names and counts only (public repo).
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Dog license emails and certificates"]
+    types: [completed]
+  schedule:
+    - cron: '15 12-23 * * 1-5'
+
+concurrency:
+  group: agenda-distribute
+  cancel-in-progress: false
+
+jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests pypdf
+
+      - name: Run agenda_distribute.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python agenda_distribute.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Agenda emails and print sets" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
