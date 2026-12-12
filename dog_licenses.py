@@ -88,6 +88,16 @@ SIGNATURE_FILE = "Clerk signature.png"       # in CERT_FOLDER (private SharePoin
 CLERK_NAME_FILE = "Clerk name.txt"           # in CERT_FOLDER: the name printed under the signature
 
 SEND_FROM   = "luke@winchester.wi.gov"     # real mailbox (clerk@ is a forward, not a mailbox)
+# "Waiting on you" emails: one as soon as something new needs the Clerk, then one each
+# weekday morning at ALERT_HOUR (Central) while anything is still waiting.
+# Change ALERT_TO (and SEND_FROM, if wanted) when notify@winchester.wi.gov is live.
+ALERT_TO        = "clerk@winchester.wi.gov"
+ALERT_HOUR      = 9                          # 9 AM Central; the first run at or after it sends the reminder
+ALERT_LATEST    = 12                         # ...as long as that run is before noon (GitHub sometimes skips runs)
+ALERT_WEEKDAYS  = (0, 1, 2, 3, 4)            # Monday to Friday (0 = Monday)
+ALERT_STATE     = "clerk-alerts.json"        # in REQUESTS_FOLDER: what was already emailed, and when
+HUB_URL         = "https://claude.ai/artifact/WkGzEtzk7daFTES3Q3DQ9y"   # Clerk Hub (opens only for its owner)
+NO_TAG_AFTER_MIN, NO_CONFIRM_AFTER_MIN = 10, 15   # same as the Clerk Hub's problem rules
 CLERK_EMAIL = "clerk@winchester.wi.gov"
 CLERK_PHONE = "715-686-2123"
 TOWN_ADDR   = "7228 CTH W, Winchester, WI 54557"
@@ -973,6 +983,175 @@ def wrap_text(text, width):
 
 
 # ── Main ──────────────────────────────────────────────────────────────
+
+# ── "Waiting on you" emails ──────────────────────────────────────────
+def chicago_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Chicago")).replace(tzinfo=None)
+    except Exception:
+        return datetime.now()
+
+
+def as_datetime(v):
+    """A submitted/issued value from the register as a datetime (Central), or None."""
+    if isinstance(v, datetime):
+        return v
+    if isinstance(v, date):
+        return datetime(v.year, v.month, v.day)
+    t = s(v)
+    if re.fullmatch(r"\d{4,5}(\.\d+)?", t):                 # Excel serial number
+        from datetime import timedelta
+        return datetime(1899, 12, 30) + timedelta(days=float(t))
+    for fmt in ("%Y-%m-%d %H:%M", "%m/%d/%Y %H:%M", "%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(t[:16], fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def clerk_items(rows, stock, now):
+    """What needs the Clerk, by the Clerk Hub's rules. Returns [(key, section, text)]."""
+    items = []
+    def ours(r):
+        return APP_ID_RE.match(s(r.get("application_id"))) and s(r.get("imported_from")).lower() != "ascent"
+    def who(r):
+        owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
+        tag = s(r.get("tag_number")).lstrip("'")
+        return f"{owner}, {s(r.get('pet_name')) or 'dog'}" + (f" (tag {tag})" if tag else "") + f" · {s(r.get('application_id'))}"
+    used = {}
+    for r in rows:
+        if s(r.get("status")).lower() == "void":
+            continue
+        y, n = tag_int(r.get("license_year")), tag_int(r.get("tag_number"))
+        if y in stock and n is not None and stock[y][0] <= n <= stock[y][1]:
+            used.setdefault(y, set()).add(n)
+    for r in sorted((r for r in rows if ours(r)), key=lambda r: as_datetime(r.get("submitted")) or datetime.max):
+        status = s(r.get("status")).lower()
+        if status == "void":
+            continue
+        app = s(r.get("application_id"))
+        paid = s(r.get("payment_status")).lower() == "paid"
+        sub = as_datetime(r.get("submitted"))
+        age = (now - sub).total_seconds() / 60 if sub else 0
+        if status == "received" and not paid:
+            pay = ", ".join(x for x in [s(r.get("payment_type")), money(r.get("total_due"))] if x)
+            items.append((f"wait:{app}", "Waiting on you",
+                          f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue"))
+        elif status == "received" and paid:
+            items.append((f"problem:paid:{app}", "Problems", f"{who(r)}: marked Paid but not issued yet"))
+        if status == "issued" and paid and s(r.get("tag_number")) and not s(r.get("license_cert_sent")):
+            items.append((f"problem:cert:{app}", "Problems", f"{who(r)}: issued, but no certificate yet"))
+        if status == "received" and not s(r.get("tag_number")) and age > NO_TAG_AFTER_MIN:
+            items.append((f"problem:tag:{app}", "Problems", f"{who(r)}: no tag number yet"))
+        if (not s(r.get("confirmation_sent")) and EMAIL_RE.match(s(r.get("email")))
+                and age > NO_CONFIRM_AFTER_MIN and status != "issued"):
+            items.append((f"problem:confirm:{app}", "Problems", f"{who(r)}: confirmation email not sent"))
+        if status == "issued" and paid and not s(r.get("tag_given")):
+            choice = s(r.get("tag_delivery"))
+            if choice == "Pick up":
+                items.append((f"pickup:{app}", "Waiting for pickup",
+                              f"{who(r)}: the owner will pick up the tag; Mark as picked up when they do"))
+            elif choice == "Mail":
+                addr = ", ".join(mailing_address(r))
+                items.append((f"handover:{app}", "Hand over the tag",
+                              f"{who(r)}: mail the tag to {addr}, then Mark as mailed"))
+            elif choice == "Counter":
+                items.append((f"handover:{app}", "Hand over the tag", f"{who(r)}: counter sale; mark it handed over"))
+            else:
+                contact = " or ".join(x for x in [s(r.get("phone")), s(r.get("email"))] if x)
+                items.append((f"handover:{app}", "Hand over the tag",
+                              f"{who(r)}: ask the owner whether to mail it or hold it for pickup" + (f" ({contact})" if contact else "")))
+    for y, (a, b) in sorted(stock.items()):
+        left = (b - a + 1) - len(used.get(y, set()))
+        if left <= LOW_STOCK_WARNING:
+            items.append((f"stock:{y}", "Problems", f"{y} tags: {left} left ({a}-{b}); add more on the Tag Stock sheet"))
+    return items
+
+
+def read_alert_state(token):
+    """(state, ok). ok is False when the state couldn't be read (then no alert is sent, to avoid repeats)."""
+    try:
+        r = requests.get(item_url(FOLDER, REQUESTS_FOLDER, ALERT_STATE) + "/content",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        if r.status_code == 404:
+            return {"emailed": [], "last_reminder": ""}, True
+        r.raise_for_status()
+        st = json.loads(r.content.decode("utf-8-sig"))
+        if not isinstance(st, dict):
+            raise ValueError
+        st.setdefault("emailed", []); st.setdefault("last_reminder", "")
+        return st, True
+    except (requests.RequestException, ValueError):
+        return {}, False
+
+
+def save_alert_state(token, state):
+    if DRY_RUN:
+        return True
+    r = requests.put(item_url(FOLDER, REQUESTS_FOLDER, ALERT_STATE) + "/content",
+                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                     data=json.dumps(state, indent=1).encode("utf-8"), timeout=60)
+    if not r.ok:
+        print(f"   ! could not save {ALERT_STATE} ({r.status_code})")
+    return r.ok
+
+
+def alert_email(items, new_keys, reminder):
+    order = ["Problems", "Waiting on you", "Hand over the tag", "Waiting for pickup"]
+    n_new = sum(1 for k, _, _ in items if k in new_keys)
+    if reminder:
+        intro = f"<p>Good morning. {len(items)} dog license item{'s' if len(items) != 1 else ''} still need{'s' if len(items) == 1 else ''} you.</p>"
+    else:
+        intro = f"<p>{n_new} new dog license item{'s' if n_new != 1 else ''} need{'s' if n_new == 1 else ''} you.</p>"
+    parts = [intro]
+    for sec in order:
+        rows = [(k, txt) for k, sc, txt in items if sc == sec]
+        if not rows:
+            continue
+        lis = "".join(f'<li style="margin:0 0 8px 0;">{"<b>New:</b> " if k in new_keys else ""}{escape(txt)}</li>' for k, txt in rows)
+        parts.append(f'<h2 style="margin:20px 0 8px 0;color:#00505A;font-size:16px;">{escape(sec)} ({len(rows)})</h2>'
+                     f'<ul style="margin:0;padding-left:20px;">{lis}</ul>')
+    parts.append(button(HUB_URL, "Open the Clerk Hub (Licenses)"))
+    parts.append('<p style="color:#666;font-size:13px;">You get this email as soon as something new comes in, and each weekday '
+                 f'morning at {ALERT_HOUR} AM while anything is still waiting. It stops once everything is handled.</p>')
+    return wrap("Waiting on you" if not reminder else "Dog licenses this morning", "".join(parts))
+
+
+def clerk_alerts(token, stock):
+    """Email the Clerk about new items right away, and every weekday morning while any are waiting."""
+    state, ok = read_alert_state(token)
+    if not ok:
+        print("Alerts: could not read the alert state; no alert sent this run")
+        return
+    _, rows = fetch_register(token)                     # fresh, after this run's changes
+    now = chicago_now()
+    items = clerk_items(rows, stock, now)
+    keys = [k for k, _, _ in items]
+    emailed = set(state.get("emailed", []))
+    new_keys = {k for k in keys if k not in emailed}
+    today = now.strftime("%Y-%m-%d")
+    reminder_due = (items and now.weekday() in ALERT_WEEKDAYS and ALERT_HOUR <= now.hour < ALERT_LATEST
+                    and state.get("last_reminder") != today)
+    sent = False
+    if reminder_due or new_keys:
+        n = len(items)
+        if reminder_due:
+            subject = f"Dog licenses: {n} item{'s' if n != 1 else ''} waiting on you"
+        else:
+            subject = f"Dog licenses: {len(new_keys)} new item{'s' if len(new_keys) != 1 else ''} waiting on you"
+        sent = send_mail(token, ALERT_TO, subject, alert_email(items, new_keys, bool(reminder_due)))
+        print(f"Alerts: {'morning reminder' if reminder_due else 'new items'} email {'sent' if sent else 'NOT sent'} ({n} item(s))")
+    else:
+        print(f"Alerts: nothing new ({len(items)} item(s) waiting)")
+    new_state = {"emailed": keys if sent else sorted(emailed & set(keys)),   # forget handled items
+                 "last_reminder": today if (sent and reminder_due) else state.get("last_reminder", ""),
+                 "updated": now_stamp()}
+    if new_state["emailed"] != state.get("emailed") or new_state["last_reminder"] != state.get("last_reminder"):
+        save_alert_state(token, new_state)
+
+
 def main():
     print("Authenticating with Microsoft Graph...")
     token = get_token()
@@ -1044,6 +1223,7 @@ def main():
             if write_cells(token, headers, app_id, {"tag_given": given}):
                 r["tag_given"] = given
 
+    clerk_alerts(token, stock)
     print(f"Done. Marked paid from the hub: {hub_paid}  Tags assigned: {assigned}  Released: {released}  Issued on payment: {auto_issued}  "
           f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}")
 
