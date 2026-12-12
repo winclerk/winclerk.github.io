@@ -921,10 +921,11 @@ def build_certificate(r):
             from PIL import Image as PILImage
             from reportlab.lib.utils import ImageReader
             im = PILImage.open(io.BytesIO(SIGNATURE["png"])).convert("RGBA")
-            bw, bh = (sx2 - sx1) - 12, 0.62 * inch            # box above the line
+            bw, bh = (sx2 - sx1) - 12, 0.82 * inch            # box above the line
             scale = min(bw / im.width, bh / im.height)
             iw, ih = im.width * scale, im.height * scale
-            c.drawImage(ImageReader(im), sx1 + 6, sy + 1, width=iw, height=ih, mask="auto")
+            drop = min(0.04 * ih, 3)                           # the lowest strokes just touch the line, clear of the name
+            c.drawImage(ImageReader(im), sx1 + 6, sy - drop, width=iw, height=ih, mask="auto")
         except Exception:
             pass
     c.setStrokeColor(TD)
