@@ -914,8 +914,10 @@ def build_certificate(r):
     block(x0 + 0.55 * inch + colw, ytop2, "License", fee_pairs, colw)
 
     # Signature line (image and name from SharePoint, see load_signature)
-    sy = y0 + 0.62 * inch
-    sx1, sx2 = x0 + w - 3.4 * inch, x0 + w - 0.35 * inch
+    ay = y0 + 0.62 * inch                          # baseline of the bottom text line (application number, clerk title)
+    sy = ay + 34                                   # signature line sits above the name and title
+    sx1 = x0 + 0.35 * inch                         # starts where the left column starts
+    sx2 = sx1 + 2.7 * inch                         # ends short of the border
     if SIGNATURE["png"]:
         try:
             from PIL import Image as PILImage
@@ -924,8 +926,8 @@ def build_certificate(r):
             bw, bh = (sx2 - sx1) - 12, 0.82 * inch            # box above the line
             scale = min(bw / im.width, bh / im.height)
             iw, ih = im.width * scale, im.height * scale
-            drop = min(0.04 * ih, 3)                           # the lowest strokes just touch the line, clear of the name
-            c.drawImage(ImageReader(im), sx1 + 6, sy - drop, width=iw, height=ih, mask="auto")
+            drop = 0.30 * ih                                   # about 30% of the signature sits below the line
+            c.drawImage(ImageReader(im), (sx1 + sx2 - iw) / 2, sy - drop, width=iw, height=ih, mask="auto")  # centred on the line
         except Exception:
             pass
     c.setStrokeColor(TD)
@@ -934,17 +936,17 @@ def build_certificate(r):
     c.setFillColor(colors.HexColor("#444444"))
     if SIGNATURE["name"]:
         c.setFont("Helvetica-Bold", 8.5)
-        c.drawString(sx1, sy - 11, SIGNATURE["name"])
+        c.drawString(sx1, sy - 24, SIGNATURE["name"])
         c.setFont("Helvetica", 8)
         c.setFillColor(colors.HexColor("#666666"))
-        c.drawString(sx1, sy - 21, "Town Clerk, Town of Winchester")
+        c.drawString(sx1, sy - 34, "Town Clerk, Town of Winchester")
     else:
         c.setFont("Helvetica", 8)
         c.setFillColor(colors.HexColor("#666666"))
-        c.drawString(sx1, sy - 11, "Town Clerk, Town of Winchester")
+        c.drawString(sx1, ay, "Town Clerk, Town of Winchester")
     c.setFillColor(colors.HexColor("#666666"))
     c.setFont("Helvetica", 8)
-    c.drawString(x0 + 0.35 * inch, sy - 11, f"Application {s(r.get('application_id'))}")
+    c.drawString(x0 + 0.55 * inch + colw, ay, f"Application {s(r.get('application_id'))}")  # right column
 
     # Below the certificate
     c.setFillColor(colors.HexColor("#444444"))
