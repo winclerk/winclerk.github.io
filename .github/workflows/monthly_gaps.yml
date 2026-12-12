@@ -1,0 +1,44 @@
+name: Monthly records gap list
+
+# Emails the Clerk a list of missing agendas and minutes on the portal.
+# Runs at 13:30 UTC on the 1st of each month (7:30 AM CST / 8:30 AM CDT),
+# after the morning sync has refreshed data.json. Run it any time from the
+# Actions tab with "Run workflow".
+
+on:
+  schedule:
+    - cron: '30 13 1 * *'
+  workflow_dispatch:
+
+jobs:
+  gaps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Email the gap list
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python monthly_gaps.py
+
+      - name: Send failure email
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Monthly records gap list" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
