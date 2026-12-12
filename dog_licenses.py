@@ -15,12 +15,22 @@ file ID, so it can be renamed or moved within the library) and, for each row:
           license_cert_file, emails it to the owner (if there is an email),
           then stamps license_cert_sent.
 
-  HUB (first): the Clerk Hub's Licenses tab saves a small "mark paid" note
+  HUB (first): the Clerk Hub's Licenses tab saves small notes (mark paid, tag
+     handed over, owner's tag choice, re-send certificate). For "mark paid":
      (request-<application>-<time>.json) in 2026 and Newer/Dog License Requests and
      asks Make to start this workflow. Each note sets payment_status = Paid plus how
      it was paid, the payment date and check number, and a clerk_notes line; then
      the note is filed in Requests/Processed with its result. The hub reads the
      register (and Processed, for a refused note) to show what happened.
+
+  TAG HAND-OVER: tag_delivery holds the owner's choice (Mail / Pick up, or Counter
+     from staff mode) and tag_given records when the tag left the office
+     ("Mailed 2026-12-12"). Both columns are added at the far right of the register
+     if missing. A counter license is marked handed over when it is issued.
+
+  SIGNATURE: the certificate's signature line uses "Clerk signature.png" and
+     "Clerk name.txt" from Dog License Certificates in SharePoint (never the public
+     repo). Missing files leave the line blank / show the title only.
 
   0. TAGS (before 1 and 2): each new application for a license year listed on
      the register's "Tag Stock" sheet gets the lowest unused tag number in that
@@ -71,6 +81,11 @@ LOW_STOCK_WARNING = 5          # email the Clerk when this many tags are left
 REQUESTS_FOLDER   = "Dog License Requests"   # in FOLDER; the Clerk Hub's mark-paid notes
 PROCESSED_FOLDER  = "Processed"              # inside REQUESTS_FOLDER
 PAY_METHODS = {"QuickBooks": "Online (QuickBooks)", "Cash": "Cash", "Check": "Check"}
+NEW_COLUMNS = ["tag_delivery", "tag_given"]  # added at the far right of the register if missing
+DELIVERY_CHOICES = ("Mail", "Pick up", "Counter")
+HANDED_OVER = {"Mailed": "Mailed", "Picked up": "Picked up", "Counter": "Handed over at the counter"}
+SIGNATURE_FILE = "Clerk signature.png"       # in CERT_FOLDER (private SharePoint, never the repo)
+CLERK_NAME_FILE = "Clerk name.txt"           # in CERT_FOLDER: the name printed under the signature
 
 SEND_FROM   = "luke@winchester.wi.gov"     # real mailbox (clerk@ is a forward, not a mailbox)
 CLERK_EMAIL = "clerk@winchester.wi.gov"
@@ -233,6 +248,31 @@ def write_cells(token, headers, app_id, updates):
             print(f"   ! {app_id}: write {col} failed ({r.status_code})")
             ok = False
     return ok
+
+
+def ensure_columns(token, headers):
+    """Add NEW_COLUMNS at the far right of the DogLicenses table if they're missing. Returns headers."""
+    for name in NEW_COLUMNS:
+        if name in headers:
+            continue
+        if DRY_RUN:
+            print(f"   [dry run] would add column {name}")
+            continue
+        auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        r = requests.post(REGISTER_URL + f"/workbook/tables/{TABLE}/columns/add", headers=auth,
+                          json={"index": None}, timeout=60)
+        if not r.ok:
+            print(f" ! could not add column {name} ({r.status_code})")
+            return headers
+        idx = r.json().get("index", len(headers))
+        ok = patch_range(token, SHEET, f"{col_letter(idx)}1", [[name]])   # header cell = column name
+        if ok:
+            headers = headers + [name]
+            print(f"Added register column {name}")
+        else:
+            print(f" ! column added but naming it {name} failed")
+            return headers
+    return headers
 
 
 def patch_range(token, sheet, address, values):
@@ -435,13 +475,41 @@ def list_requests(token):
     return sorted(notes, key=lambda i: int(i["name"].rsplit("-", 1)[1].split(".")[0]))
 
 
+def note_date(note, key):
+    """A YYYY-MM-DD date from the note (default today), not in the future. Returns (date, reason)."""
+    day = s(note.get(key)) or today_iso()
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "bad date"
+    if d > date.fromisoformat(today_iso()):
+        return None, "date is in the future"
+    return d, None
+
+
 def check_request(note):
     """Return (clean request, None) or (None, reason it was refused)."""
-    if not isinstance(note, dict) or note.get("kind") != "mark-paid":
-        return None, "not a mark-paid request"
+    kind = s(note.get("kind")) if isinstance(note, dict) else ""
+    if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue"):
+        return None, "unknown request kind"
     app_id = s(note.get("application_id"))
     if not APP_ID_RE.match(app_id):
         return None, "bad application number"
+    if kind == "tag-given":
+        how = s(note.get("how"))
+        if how not in HANDED_OVER:
+            return None, "unknown hand-over"
+        d, why = note_date(note, "date")
+        if why:
+            return None, why
+        return {"kind": kind, "application_id": app_id, "how": how, "day": d}, None
+    if kind == "set-delivery":
+        choice = s(note.get("choice"))
+        if choice not in ("Mail", "Pick up"):
+            return None, "unknown tag choice"
+        return {"kind": kind, "application_id": app_id, "choice": choice}, None
+    if kind == "reissue":
+        return {"kind": kind, "application_id": app_id}, None
     method = s(note.get("payment_type"))
     if method not in PAY_METHODS:
         return None, "unknown payment method"
@@ -460,7 +528,7 @@ def check_request(note):
         return None, "payment date is in the future"
     if note.get("rabies_checked") is not True:
         return None, "rabies certificate not marked as checked"
-    return {"application_id": app_id, "method": method, "check": check, "day": d}, None
+    return {"kind": kind, "application_id": app_id, "method": method, "check": check, "day": d}, None
 
 
 def file_request(token, item, note, result):
@@ -479,6 +547,35 @@ def file_request(token, item, note, result):
         return
     requests.delete(f"{GRAPH}/drives/{DRIVE_ID}/items/{item['id']}",
                     headers={"Authorization": f"Bearer {token}"}, timeout=60)
+
+
+def apply_other(token, headers, row, req, item, note):
+    """tag-given, set-delivery and reissue notes from the Clerk Hub."""
+    app_id, kind, status = req["application_id"], req["kind"], s(row.get("status")).lower()
+    if kind == "tag-given":
+        if status != "issued":
+            return file_request(token, item, note, "refused: the license isn't issued yet")
+        if s(row.get("tag_given")):
+            return file_request(token, item, note, "not changed: already recorded as " + s(row.get("tag_given")))
+        updates = {"tag_given": f"{HANDED_OVER[req['how']]} {req['day'].isoformat()}"}
+        msg = "done: " + updates["tag_given"]
+    elif kind == "set-delivery":
+        updates = {"tag_delivery": req["choice"]}
+        msg = "done: tag choice " + req["choice"]
+    else:  # reissue
+        if status != "issued" or not s(row.get("license_cert_sent")):
+            return file_request(token, item, note, "refused: no certificate has been sent yet")
+        line = f"Certificate re-sent from Clerk Hub {today_iso()}."
+        updates = {"license_cert_sent": "", "clerk_notes": (s(row.get("clerk_notes")) + " " + line).strip()}
+        msg = "done: certificate will be re-sent"
+    if write_cells(token, headers, app_id, updates):
+        row.update(updates)
+        if kind == "reissue":
+            row["_reissue"] = True
+        print(f" - {app_id}: {kind} from the Clerk Hub")
+        file_request(token, item, note, msg)
+    else:
+        print(f" - {app_id}: hub {kind} could not be written; trying again next run")
 
 
 def process_requests(token, headers, rows):
@@ -519,6 +616,9 @@ def process_requests(token, headers, rows):
         if status == "void":
             print(f" - {app_id}: hub request ignored (void)")
             file_request(token, item, note, "not changed: the application is Void")
+            continue
+        if req["kind"] != "mark-paid":
+            apply_other(token, headers, row, req, item, note)
             continue
         if s(row.get("payment_status")).lower() == "paid":
             print(f" - {app_id}: hub request ignored (already Paid)")
@@ -611,6 +711,23 @@ def button(href, label):
             f'text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:600;">{escape(label)}</a></p>')
 
 
+def mailing_address(r):
+    city = ", ".join(x for x in [s(r.get("city")), " ".join(x for x in [s(r.get("state")), s(r.get("zip")).lstrip("'")] if x)] if x)
+    return ", ".join(x for x in [s(r.get("address1")), s(r.get("address2")), city] if x)
+
+
+def delivery_text(r):
+    """How the owner gets the tag, in plain words ('' if they haven't said)."""
+    choice = s(r.get("tag_delivery"))
+    if choice == "Mail":
+        return "Mailed to " + mailing_address(r)
+    if choice == "Pick up":
+        return "Pick up at Town Hall, " + TOWN_ADDR
+    if choice == "Counter":
+        return "Handed over at the counter"
+    return ""
+
+
 def confirmation_email(r):
     pending = s(r.get("payment_status")).lower() != "paid"
     late = (as_float(r.get("late_fee")) or 0) > 0
@@ -624,6 +741,7 @@ def confirmation_email(r):
         ("Dog", " / ".join(x for x in [s(r.get("pet_name")), s(r.get("breed")), s(r.get("color"))] if x)),
         ("Total due", money(r.get("total_due"))),
         ("Payment", "Received" if not pending else "Not yet reviewed"),
+        ("Getting your tag", delivery_text(r)),
     ])
     if pending and pay:
         body += "<p>If you haven't paid yet, you can pay online now:</p>" + button(pay, f"Pay {money(r.get('total_due'))} with QuickBooks")
@@ -633,18 +751,50 @@ def confirmation_email(r):
     return wrap("Application received", body)
 
 
-def certificate_email(r):
+def certificate_email(r, reissue=False):
     body = (f'<p>Hello {escape(s(r.get("owner_first")))}, the {escape(s(r.get("license_year")))} dog license for '
             f'<strong>{escape(s(r.get("pet_name")))}</strong> has been issued. Your certificate is attached.</p>')
+    if reissue:
+        body += "<p>This updated certificate replaces the one we sent earlier.</p>"
     body += detail_rows([
         ("Tag number", s(r.get("tag_number"))),
         ("Valid through", fmt_date(r.get("end_date")) or f"December 31, {s(r.get('license_year'))}"),
         ("Rabies vaccination expires", fmt_date(r.get("rabies_expiration"))),
     ])
-    body += ("<p>Keep the tag on your dog's collar. If you didn't pick up the tag in person, call the Town Clerk at "
-             f"{escape(CLERK_PHONE)} to make arrangements or to have it mailed to you.</p>"
-             f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>")
+    choice, given = s(r.get("tag_delivery")), s(r.get("tag_given"))
+    if given:
+        tag = ""
+    elif choice == "Mail":
+        tag = f"<p>We'll mail your tag to {escape(mailing_address(r))}. If that address isn't right, please call {escape(CLERK_PHONE)}.</p>"
+    elif choice == "Pick up":
+        tag = (f"<p>Your tag is ready to pick up at Town Hall, {escape(TOWN_ADDR)}. "
+               f"Please call {escape(CLERK_PHONE)} if you'd like to arrange a time or have it mailed instead.</p>")
+    elif choice == "Counter":
+        tag = ""
+    else:
+        tag = (f"<p>If you didn't pick up the tag in person, call the Town Clerk at {escape(CLERK_PHONE)} "
+               "to make arrangements or to have it mailed to you.</p>")
+    body += "<p>Keep the tag on your dog's collar.</p>" + tag
+    body += f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>"
     return wrap("Your dog license", body)
+
+
+SIGNATURE = {"png": None, "name": ""}
+
+
+def load_signature(token):
+    """Fetch the clerk's signature image and printed name from SharePoint (once per run)."""
+    auth = {"Authorization": f"Bearer {token}"}
+    try:
+        r = requests.get(item_url(FOLDER, CERT_FOLDER, SIGNATURE_FILE) + "/content", headers=auth, timeout=60)
+        if r.ok and r.content[:8] == b"\x89PNG\r\n\x1a\n":
+            SIGNATURE["png"] = r.content
+        r = requests.get(item_url(FOLDER, CERT_FOLDER, CLERK_NAME_FILE) + "/content", headers=auth, timeout=60)
+        if r.ok:
+            SIGNATURE["name"] = r.content.decode("utf-8-sig", "replace").strip().splitlines()[0][:60] if r.content.strip() else ""
+    except requests.RequestException:
+        pass
+    print("Signature: " + ("image found" if SIGNATURE["png"] else "no image") + (", name set" if SIGNATURE["name"] else ", no name"))
 
 
 def as_float(v):
@@ -763,14 +913,36 @@ def build_certificate(r):
                   ("Valid through", fmt_date(r.get("end_date")) or f"December 31, {yr}")]
     block(x0 + 0.55 * inch + colw, ytop2, "License", fee_pairs, colw)
 
-    # Signature line
-    sy = y0 + 0.55 * inch
+    # Signature line (image and name from SharePoint, see load_signature)
+    sy = y0 + 0.62 * inch
+    sx1, sx2 = x0 + w - 3.4 * inch, x0 + w - 0.35 * inch
+    if SIGNATURE["png"]:
+        try:
+            from PIL import Image as PILImage
+            from reportlab.lib.utils import ImageReader
+            im = PILImage.open(io.BytesIO(SIGNATURE["png"])).convert("RGBA")
+            bw, bh = (sx2 - sx1) - 12, 0.62 * inch            # box above the line
+            scale = min(bw / im.width, bh / im.height)
+            iw, ih = im.width * scale, im.height * scale
+            c.drawImage(ImageReader(im), sx1 + 6, sy + 1, width=iw, height=ih, mask="auto")
+        except Exception:
+            pass
     c.setStrokeColor(TD)
     c.setLineWidth(0.75)
-    c.line(x0 + w - 3.4 * inch, sy, x0 + w - 0.35 * inch, sy)
+    c.line(sx1, sy, sx2, sy)
+    c.setFillColor(colors.HexColor("#444444"))
+    if SIGNATURE["name"]:
+        c.setFont("Helvetica-Bold", 8.5)
+        c.drawString(sx1, sy - 11, SIGNATURE["name"])
+        c.setFont("Helvetica", 8)
+        c.setFillColor(colors.HexColor("#666666"))
+        c.drawString(sx1, sy - 21, "Town Clerk, Town of Winchester")
+    else:
+        c.setFont("Helvetica", 8)
+        c.setFillColor(colors.HexColor("#666666"))
+        c.drawString(sx1, sy - 11, "Town Clerk, Town of Winchester")
     c.setFillColor(colors.HexColor("#666666"))
     c.setFont("Helvetica", 8)
-    c.drawString(x0 + w - 3.4 * inch, sy - 11, "Town Clerk, Town of Winchester")
     c.drawString(x0 + 0.35 * inch, sy - 11, f"Application {s(r.get('application_id'))}")
 
     # Below the certificate
@@ -806,6 +978,8 @@ def main():
     sent_conf = sent_cert = waiting_pay = 0
 
     stock = ensure_tag_stock(token, getattr(fetch_register, "workbook", None))
+    headers = ensure_columns(token, headers)
+    load_signature(token)
     hub_paid = process_requests(token, headers, rows)
     assigned, released, auto_issued = assign_tags(token, headers, rows, stock)
 
@@ -850,7 +1024,7 @@ def main():
             updates = {"license_cert_file": link}
             if has_email:
                 if send_mail(token, email, f"Your {s(r.get('license_year'))} dog license for {s(r.get('pet_name'))}",
-                             certificate_email(r), attachment=(fname, pdf)):
+                             certificate_email(r, reissue=bool(r.get("_reissue"))), attachment=(fname, pdf)):
                     updates["license_cert_sent"] = now_stamp()
                     sent_cert += 1
                     print(f" - {app_id}: certificate saved and emailed")
@@ -858,6 +1032,14 @@ def main():
                 updates["license_cert_sent"] = "PDF saved (no email)"
                 print(f" - {app_id}: certificate saved (no email on file)")
             write_cells(token, headers, app_id, updates)
+
+        # 3. A counter license is handed over when it's issued
+        if (issued_ready and s(r.get("tag_delivery")) == "Counter" and not s(r.get("tag_given"))
+                and "tag_given" in headers):
+            day = as_date(r.get("issued_date")) or date.fromisoformat(today_iso())
+            given = f"{HANDED_OVER['Counter']} {day.isoformat()}"
+            if write_cells(token, headers, app_id, {"tag_given": given}):
+                r["tag_given"] = given
 
     print(f"Done. Marked paid from the hub: {hub_paid}  Tags assigned: {assigned}  Released: {released}  Issued on payment: {auto_issued}  "
           f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}")
