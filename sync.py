@@ -57,6 +57,17 @@ FLAT_SITES = [
              "labeled_folders": ["Presentations", "Resources"]},
             {"name": "NEMSD",                 "label": "Northwoods EMS District", "max_depth": 0},
             {"name": "Fire Department",       "label": "Fire & Rescue",           "max_depth": 0},
+            # Outside bodies whose agendas and notices the Town posts as a
+            # courtesy (kept out of Governance > Notices, which is only for
+            # the Town's own legal notices). One folder per body; only files
+            # directly inside it publish, so each body's Internal Only
+            # subfolder (meeting packets etc.) never does.
+            {"name": "Intermunicipal Committees", "label": "Landfill Venture Group",
+             "folder": "Landfill Venture Group"},
+            {"name": "School Districts",      "label": "North Lakeland School District",
+             "folder": "North Lakeland School District"},
+            {"name": "School Districts",      "label": "Lakeland Union High School",
+             "folder": "Lakeland Union High School"},
         ],
     },
     {
