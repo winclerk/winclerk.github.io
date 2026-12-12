@@ -170,6 +170,10 @@ def default_message(now=None):
 
 
 FONT = "font-family:Aptos,Calibri,Helvetica,sans-serif;font-size:12pt;color:#000"
+# Matches Luke's own Outlook signature: Electrolize, name and title bold, teal links.
+SIG_FONT = "font-family:Electrolize,Aptos,Calibri,Helvetica,sans-serif;font-size:12pt;color:#000"
+TEAL = "#00505a"
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
 def signature_html(lines):
@@ -179,9 +183,15 @@ def signature_html(lines):
             words, url = line.split(" | ", 1)
             url = url.strip()
             if re.match(r"^https://[^\s\"'<>]+$", url):
-                out.append(f'<a href="{escape(url, quote=True)}" style="color:#00505a"><b>{escape(words.strip())}</b></a>')
+                # a blank line before the booking link, as in Outlook
+                out.append(f'<br><a href="{escape(url, quote=True)}" style="color:{TEAL}"><b>{escape(words.strip())}</b></a>')
                 continue
             line = words
+        line = line.strip()
+        if EMAIL_RE.match(line):
+            addr = escape(line, quote=True)
+            out.append(f'<a href="mailto:{addr}" style="color:{TEAL};text-decoration:none">{escape(line)}</a>')
+            continue
         text = escape(line)
         out.append(f"<b>{text}</b>" if i < 2 else text)
     return "<br>".join(out)
@@ -191,7 +201,7 @@ def email_html(message, signature):
     body = "<br>".join(escape(l) for l in message.split("\n"))
     sig = signature_html(signature)
     return (f'<div style="{FONT}">{body}</div>'
-            + (f'<div style="{FONT};margin-top:14px">{sig}</div>' if sig else ""))
+            + (f'<div style="{SIG_FONT};margin-top:14px">{sig}</div>' if sig else ""))
 
 
 def is_agenda(name):

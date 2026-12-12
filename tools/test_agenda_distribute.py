@@ -68,6 +68,9 @@ check(A.default_message(datetime(2026, 1, 1, 9)).startswith("Good morning,")
 h = A.email_html("<b>x</b>\nline2", ["Pat <Clerk>", "Town Clerk", "Book | https://example.com/a?b&c", "Bad | javascript:alert(1)"])
 check("&lt;b&gt;x&lt;/b&gt;<br>line2" in h and "<b>Pat &lt;Clerk&gt;</b>" in h, "message and name escaped")
 check('href="https://example.com/a?b&amp;c"' in h and "javascript" not in h, "only https links")
+h2 = A.email_html("hi", ["Pat", "Clerk", "pat@example.gov", "Book | https://example.com/b"])
+check("font-family:Electrolize" in h2 and 'href="mailto:pat@example.gov"' in h2, "signature font and email link")
+check("font-family:Electrolize" not in h2.split("</div>")[0], "message stays in Aptos")
 
 # sent log
 item = {"id": "A1", "cTag": "c1"}
