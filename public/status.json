@@ -1,18 +1,18 @@
 {
  "version": 1,
- "generated": "2026-12-12T06:23:08Z",
+ "generated": "2026-12-12T09:25:48Z",
  "systems": [
   {
    "id": "microsoft",
    "name": "Microsoft 365",
-   "level": "green",
-   "note": "Running normally"
+   "level": "yellow",
+   "note": "Exchange Online having problems"
   },
   {
    "id": "portal",
    "name": "Records portal sync",
    "level": "green",
-   "note": "Last synced 12:22 AM"
+   "note": "Last synced 3:25 AM"
   },
   {
    "id": "sign-winchester-sign-1",
@@ -23,8 +23,8 @@
   {
    "id": "kiosk-records-kiosk",
    "name": "Records kiosk",
-   "level": "green",
-   "note": "Ready for visitors"
+   "level": "red",
+   "note": "Not working right now"
   }
  ]
 }
