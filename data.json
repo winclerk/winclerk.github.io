@@ -1,14 +1,22 @@
 {
   "meetings": [
     {
-      "id": "regular-2026-11-09",
-      "title": "Regular Town Board Meeting - November 9, 2026",
+      "id": "regular-2026-12-14",
+      "title": "Regular Town Board Meeting - December 14, 2026",
       "type": "regular",
       "status": "upcoming",
-      "date": "2026-11-09",
+      "date": "2026-12-14",
       "time": "6:00 PM",
       "location": "Winchester Town Hall",
-      "documents": [],
+      "documents": [
+        {
+          "label": "Regular Meeting Agenda",
+          "filename": "Agenda_RTBM_20261214.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAOB7oZR3OkRJQNEeRiosdgAY_A4-c_DUQTbOHAOli6Bco",
+          "date": "2026-12-14",
+          "posted": "2026-12-12"
+        }
+      ],
       "subfolders": [
         {
           "name": "3. Previous Meeting Minutes",
@@ -44,11 +52,32 @@
           "name": "7. Discussion and Possible Action",
           "documents": [
             {
+              "label": "2026-09 Website Privacy Policy",
+              "filename": "Policy_2026-09_Website-Privacy_20261214.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC2pWb5hf73SpZvYZ7aZPg6AcVeLWowFb9464CSON9siH4",
+              "date": "2026-12-14",
+              "posted": "2026-12-11"
+            },
+            {
+              "label": "2026-10 Warming Shelters Resolution",
+              "filename": "Resolution_2026-10_Warming-Shelters_20261214.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQD6tptit6e-Ro8CGX_ETl8uAeHsRIK0WRniA6NDha5Uma4",
+              "date": "2026-12-14",
+              "posted": "2026-12-11"
+            },
+            {
+              "label": "2026-11 Returned Payment Fee Resolution",
+              "filename": "Resolution_2026-11_Returned-Payment-Fee_20261214.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDsS0H6XlP7TYsxVBXPW0jNAXh4RfMm69eRqCQv3gSiQOU",
+              "date": "2026-12-14",
+              "posted": "2026-12-11"
+            },
+            {
               "label": "2026-10 Town Roads Ordinance",
               "filename": "Ordinance_2026-10_Town-Roads_20261123.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAjq3LsHgKFT48ZvDSwfc_pAeIvccEsETAku5MP1gR8MS0",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCOTfAGdDXzQ5A6mXCMg9SUAdkCCOsYZU_gTTCtlKTZvd8",
               "date": "2026-11-23",
-              "posted": "2026-12-09"
+              "posted": "2026-12-12"
             }
           ],
           "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAxOJp7inx8Q6DVe-5v49FVATtv4FGFxNC-Pm62ucL__6g"
