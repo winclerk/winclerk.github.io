@@ -1,18 +1,18 @@
 {
  "version": 1,
- "generated": "2026-12-13T21:55:06Z",
+ "generated": "2026-12-13T22:55:26Z",
  "systems": [
   {
    "id": "microsoft",
    "name": "Microsoft 365",
-   "level": "yellow",
-   "note": "SharePoint Online, Microsoft OneDrive having problems"
+   "level": "green",
+   "note": "Running normally"
   },
   {
    "id": "portal",
    "name": "Records portal sync",
    "level": "green",
-   "note": "Last synced 3:54 PM"
+   "note": "Last synced 4:55 PM"
   },
   {
    "id": "sign-winchester-sign-1",
