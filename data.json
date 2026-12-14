@@ -52,6 +52,20 @@
           "name": "4. Reports",
           "documents": [
             {
+              "label": "Clerks Report Report",
+              "filename": "Report_Clerks-Report_20261214.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/g/IQBLCIF25wl-T5RiSPgeyv4TAfFhkfPNuZqIvu_7srfmDpk",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBxNlsnLoV8Sp_ar6p2Bs8HAZot7pUtC9jV_vPs7LrQgTo",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
               "label": "Treasurer's Report",
               "filename": "Report_Treasurer_202611.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCmkEBQUnNLSLG925b7ezjxAUVBUttrJY63AaDLxvDVLdU",
@@ -101,6 +115,33 @@
             }
           ],
           "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAxOJp7inx8Q6DVe-5v49FVATtv4FGFxNC-Pm62ucL__6g"
+        },
+        {
+          "name": "8. New Business",
+          "documents": [
+            {
+              "label": "Delmore Winchester 2027 Roads Annual",
+              "filename": "Delmore Winchester 2027 Roads Annual.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC7PyMbasdnTJ1Nz2JUy44MARfWYzcjkgoBgTEtb7JjNto",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "Leave Policy Cost Benefit - Crew and Transfer Station",
+              "filename": "Leave Policy Cost-Benefit - Crew and Transfer Station.xlsx",
+              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQAmuBJLPRRPQbRue-rU7_dwAdHVIS2PkGgQKe9HlRr5dcY",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "ToW Employee PTO Redline Red Handbook (revised)",
+              "filename": "Handbook_ToW-Employee-PTO-Redline-Red_20261209.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/g/IQDlzbcISzqHQJj8gjA9rgkDAd9iAc82iRl1GX4EDPZmJKo",
+              "date": "2026-12-09",
+              "posted": "2026-12-14"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAZ4yFr0iXySrYS3pATEGFNAV9zXUIc6aX8ckh2gOQshHY"
         },
         {
           "name": "Financial",
