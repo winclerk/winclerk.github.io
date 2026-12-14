@@ -95,7 +95,7 @@
             {
               "label": "November Disbursements",
               "filename": "Report_Disbursements_202611.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC_bYmotCTgRahc_198Uh70ASqHPaE0-5rCA18xDK1SrbM",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQApzKwzJEfIQrNwPA9lzk3UAYkYeg4CslWmNN8Vua36S7Q",
               "date": "2026-12-14",
               "posted": "2026-12-14"
             },
@@ -105,6 +105,14 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCVVuU8vE3lQ7j5MYfP_6LIAYMdBS7w2OWbiHtLrBPywVU",
               "date": "2026-12-14",
               "posted": "2026-12-14"
+            },
+            {
+              "label": "Receipt 2309 4904 9424",
+              "filename": "Receipt-2309-4904-9424.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA8yAnt0pS4RrNM0sM7KCnUAal4k_Y_462CybXYFyySusc",
+              "date": "2026-12-14",
+              "posted": "2026-12-14",
+              "group": "US Bank Credit Card"
             },
             {
               "label": "Reconciliation Checking Report",
@@ -142,7 +150,13 @@
               "posted": "2026-12-13"
             }
           ],
-          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAGfnahinW2SJqJHm5jte--AXHlg4nLOCdRMBrYEDhA7rw"
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAGfnahinW2SJqJHm5jte--AXHlg4nLOCdRMBrYEDhA7rw",
+          "groups": [
+            {
+              "name": "US Bank Credit Card",
+              "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAe0Bz-dCaTSLQgR_-I8GkRAUEef4-xACS2wsSBP-_9UbE"
+            }
+          ]
         }
       ]
     },
