@@ -93,6 +93,41 @@
           "name": "Financial",
           "documents": [
             {
+              "label": "Balance Sheet Report",
+              "filename": "Report_Balance-Sheet_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCpKYh5RRq1QpDeMZip4y5PAQ8mzhcMV0OpuwCKU2WTz3Q",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "November Disbursements",
+              "filename": "Report_Disbursements_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC_bYmotCTgRahc_198Uh70ASqHPaE0-5rCA18xDK1SrbM",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "P&L Report",
+              "filename": "Report_P&L_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCVVuU8vE3lQ7j5MYfP_6LIAYMdBS7w2OWbiHtLrBPywVU",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "Reconciliation Checking Report",
+              "filename": "Report_Reconciliation-Checking_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCnoG8-Lp-DTpI_G2mYr4L8ASd2VnZXKFWJaSjP5xZ8Lrw",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA6ConuoiPCQojPRGPeDWj6AWQt3AyrQHGiyhdjoT4CSTQ",
+              "date": "2026-12-14",
+              "posted": "2026-12-14"
+            },
+            {
               "label": "Reconciliation Money Market Report",
               "filename": "Report_Reconciliation-MM_202611.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDFdr_PgcbsR5RU0eUCrdRvAfjnFeSnWRx2ercZ524Trh8",
