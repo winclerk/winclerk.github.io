@@ -5592,6 +5592,13 @@
               "posted": "2026-09-30"
             },
             {
+              "label": "NEMSD Budget Committee Agenda",
+              "filename": "Agenda_NEMSD-Budget-Committee_20260529.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQCA75A6Pr2GQql4OEqfxusqAWNZo_1rS9EkqRi54JNXQbk",
+              "date": "2026-05-29",
+              "posted": "2026-09-30"
+            },
+            {
               "label": "NEMSD Building Committee Agenda",
               "filename": "Agenda_NEMSD-Building-Committee_20260529.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/s/BoardsCommitteesCommissions/IQBHvkk0XSj0QYfACNg6zKjYAeR_x6KbS5xnSVPgteVY2oA",
@@ -6642,7 +6649,43 @@
       "libraries": [
         {
           "name": "Contracts",
-          "documents": []
+          "documents": [
+            {
+              "label": "Contract ToW NLDC AIS Revised",
+              "filename": "Contract_ToW-NLDC-AIS-Revised_20261202.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQAA-GMUVaAoQIBDQu36awffARYNdeOF_XXe4gcx2TvXkRs",
+              "date": "2026-12-02",
+              "posted": "2026-12-04"
+            },
+            {
+              "label": "Contract Pitlik Old O Papoose Lk",
+              "filename": "Contract_Pitlik-Old-O-Papoose-Lk_20261113.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBqU2ozLNE-RbPniuZ3ahA7ARZUZ4XM0uAMKaudich3akM",
+              "date": "2026-11-13",
+              "posted": "2026-11-13"
+            },
+            {
+              "label": "Contract Beazley Cyber Insurance 2026 27",
+              "filename": "Contract_Beazley-Cyber-Insurance-2026-27_20261027.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBT3Hbp7a5TQoXnbhFDEpNJAVOI4WNX_ukdzbx6KY4iAvA",
+              "date": "2026-10-27",
+              "posted": "2026-10-27"
+            },
+            {
+              "label": "Contract Marsh General Insurance 2026 27",
+              "filename": "Contract_Marsh-General-Insurance-2026-27_20261027.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQCG7aEB0RJeT70QMPIxjao1Acocq4_iwWuggmOk-T48EQY",
+              "date": "2026-10-27",
+              "posted": "2026-10-27"
+            },
+            {
+              "label": "Contract MJ Electric Lease",
+              "filename": "Contract_MJ-Electric-Lease_20260925.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQA79Cy0YaHITbqIzH6qqb-XAaXS5jp2O22Cg3BJXJ5mJ1o",
+              "date": "2026-09-25",
+              "posted": "2026-09-25"
+            }
+          ]
         },
         {
           "name": "Taxes",
