@@ -23,6 +23,13 @@ file ID, so it can be renamed or moved within the library) and, for each row:
      the note is filed in Requests/Processed with its result. The hub reads the
      register (and Processed, for a refused note) to show what happened.
 
+  QUICK ISSUE: at the counter the hub's Quick issue saves a quick-issue note (owner name, phone,
+     dog name, spayed/neutered, payment, the tag already handed over). The run adds the row as
+     Issued + Paid with source "Counter (quick issue)" and holds the certificate. Finish
+     application (finish note + the rabies scan, uploaded as scan-<application>-<time>.<ext> in
+     Dog License Requests) fills in the rest, moves the scan to Rabies Certificates/<year>, sets
+     source to Counter, and the certificate is made on the same run.
+
   TAG HAND-OVER: tag_delivery holds the owner's choice (Mail / Pick up, or Counter
      from staff mode) and tag_given records when the tag left the office
      ("Mailed 2026-12-12"). Both columns are added at the far right of the register
@@ -61,7 +68,7 @@ import re
 import sys
 import base64
 import urllib.parse
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from html import escape
 
 import requests
@@ -91,13 +98,32 @@ SEND_FROM   = "luke@winchester.wi.gov"     # real mailbox (clerk@ is a forward, 
 # "Waiting on you" emails: one as soon as something new needs the Clerk, then one each
 # weekday morning at ALERT_HOUR (Central) while anything is still waiting.
 # Change ALERT_TO (and SEND_FROM, if wanted) when notify@winchester.wi.gov is live.
-ALERT_TO        = "clerk@winchester.wi.gov"
+ALERT_TO        = "luke@winchester.wi.gov"    # direct: mail sent to clerk@ from this mailbox never reached the inbox
 ALERT_HOUR      = 9                          # 9 AM Central; the first run at or after it sends the reminder
 ALERT_LATEST    = 12                         # ...as long as that run is before noon (GitHub sometimes skips runs)
 ALERT_WEEKDAYS  = (0, 1, 2, 3, 4)            # Monday to Friday (0 = Monday)
 ALERT_STATE     = "clerk-alerts.json"        # in REQUESTS_FOLDER: what was already emailed, and when
 HUB_URL         = "https://claude.ai/artifact/WkGzEtzk7daFTES3Q3DQ9y"   # Clerk Hub (opens only for its owner)
 NO_TAG_AFTER_MIN, NO_CONFIRM_AFTER_MIN = 10, 15   # same as the Clerk Hub's problem rules
+# Payment reminder to the applicant: sent once, this many days after the Clerk marks
+# "Payment not received" in the Clerk Hub, only if the application is still unpaid.
+# QUICK ISSUE (Clerk Hub, at the counter): the tag is handed over right away with only the basic
+# details; the certificate waits until "Finish application" adds the rest and the rabies scan.
+FEES = {"fixed": 5, "intact": 10, "late": 5}   # same as data-fee-* on the website form and FEES in the hub
+QUICK_SOURCE = "Counter (quick issue)"          # source while the rest of the application is missing
+RABIES_FOLDER = "Rabies Certificates"           # in FOLDER, one subfolder per license year
+SCAN_NAME_RE = re.compile(r"^scan-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.(jpg|png|pdf)$")
+FINISH_FIELDS = {   # column: longest allowed (same limits as the website form)
+    "owner_first": 60, "owner_last": 60, "phone": 20, "email": 120, "address1": 100, "address2": 100,
+    "city": 60, "state": 2, "zip": 10, "pet_name": 40, "breed": 60, "color": 40, "sex": 6,
+    "chip_number": 30, "veterinarian": 80, "rabies_expiration": 10, "vaccine_mfr": 40,
+    "vaccine_serial": 40, "comments": 500, "replacement": 3,
+}
+FINISH_REQUIRED = ["owner_first", "owner_last", "phone", "address1", "city", "state", "zip", "pet_name",
+                   "breed", "color", "sex", "veterinarian", "rabies_expiration", "vaccine_mfr"]
+
+PAYMENT_REMINDER_DAYS = 3
+NOT_RECEIVED = "Not received"               # payment_status while a reminder is pending
 CLERK_EMAIL = "clerk@winchester.wi.gov"
 CLERK_PHONE = "715-686-2123"
 TOWN_ADDR   = "7228 CTH W, Winchester, WI 54557"
@@ -462,7 +488,7 @@ def stock_alert(token, year, a, b, left, waiting):
             subject = f"Dog tags: {left} {year} tags left"
             body = (f"<p>Only {left} of the {year} tags ({a}-{b}) are left.</p>"
                     "<p>When more tags arrive, raise last_tag on the register's Tag Stock sheet.</p>")
-        if send_mail(token, CLERK_EMAIL, subject, wrap("Dog tag stock", body)):
+        if send_mail(token, ALERT_TO, subject, wrap("Dog tag stock", body)):
             note = (s(row[3]) + f" {kind.capitalize()} alert sent {today_iso()}.").strip()
             patch_range(token, TAG_SHEET, f"D{i}", [[note]])
             print(f" - tag stock {year}: {kind} alert sent")
@@ -500,11 +526,16 @@ def note_date(note, key):
 def check_request(note):
     """Return (clean request, None) or (None, reason it was refused)."""
     kind = s(note.get("kind")) if isinstance(note, dict) else ""
-    if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue"):
+    if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue", "not-received", "not-received-undo",
+                    "quick-issue", "finish"):
         return None, "unknown request kind"
     app_id = s(note.get("application_id"))
     if not APP_ID_RE.match(app_id):
         return None, "bad application number"
+    if kind == "quick-issue":
+        return check_quick(note, app_id)
+    if kind == "finish":
+        return check_finish(note, app_id)
     if kind == "tag-given":
         how = s(note.get("how"))
         if how not in HANDED_OVER:
@@ -518,7 +549,7 @@ def check_request(note):
         if choice not in ("Mail", "Pick up"):
             return None, "unknown tag choice"
         return {"kind": kind, "application_id": app_id, "choice": choice}, None
-    if kind == "reissue":
+    if kind in ("reissue", "not-received", "not-received-undo"):
         return {"kind": kind, "application_id": app_id}, None
     method = s(note.get("payment_type"))
     if method not in PAY_METHODS:
@@ -539,6 +570,236 @@ def check_request(note):
     if note.get("rabies_checked") is not True:
         return None, "rabies certificate not marked as checked"
     return {"kind": kind, "application_id": app_id, "method": method, "check": check, "day": d}, None
+
+
+def clean_text(v, longest):
+    """Trimmed text with no line breaks or control characters, or None if too long / not text."""
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        return None
+    t = re.sub(r"[\x00-\x1f\x7f]+", " ", v).strip()
+    return t if len(t) <= longest else None
+
+
+def phone_ok(t):
+    return bool(re.fullmatch(r"[0-9()+.\- ]{7,20}", t)) and len(re.sub(r"\D", "", t)) >= 10
+
+
+def check_quick(note, app_id):
+    """A quick issue from the Clerk Hub: tag handed over at the counter with the basic details."""
+    q = {"kind": "quick-issue", "application_id": app_id}
+    for key, longest in (("owner_first", 60), ("owner_last", 60), ("phone", 20), ("pet_name", 40)):
+        t = clean_text(note.get(key), longest)
+        if not t:
+            return None, f"{key} missing or too long"
+        q[key] = t
+    if not phone_ok(q["phone"]):
+        return None, "phone number isn't a 10-digit number"
+    year = tag_int(note.get("license_year"))
+    this_year = date.fromisoformat(today_iso()).year
+    if year not in (this_year, this_year + 1):
+        return None, "license year must be this year or next"
+    q["year"] = year
+    tag = s(note.get("tag_number")).lstrip("'")
+    if not re.fullmatch(r"\d{1,8}", tag):
+        return None, "tag number missing or not a number"
+    q["tag"] = tag
+    fixed = s(note.get("spayed_neutered"))
+    if fixed not in ("Yes", "No"):
+        return None, "spayed/neutered must be Yes or No"
+    q["fixed"] = fixed
+    timing = s(note.get("timing")) or "ontime"
+    if timing not in ("ontime", "late") or (timing == "late" and year > this_year):
+        return None, "on time / late is wrong"
+    q["late"] = timing == "late"
+    method = s(note.get("payment_type"))
+    if method not in PAY_METHODS:
+        return None, "unknown payment method"
+    check = s(note.get("check_number"))
+    if method == "Check":
+        if not re.fullmatch(r"\d{1,12}", check):
+            return None, "check number missing or not a number"
+    else:
+        check = ""
+    q["method"], q["check"] = method, check
+    if note.get("rabies_seen") is not True:
+        return None, "rabies certificate not marked as seen"
+    sub = s(note.get("submitted"))
+    q["submitted"] = sub if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", sub) else now_stamp()
+    return q, None
+
+
+def check_finish(note, app_id):
+    """The rest of a quick-issue application, from the Clerk Hub's Finish application form."""
+    fields = note.get("fields")
+    if not isinstance(fields, dict):
+        return None, "no fields"
+    out = {}
+    for key, v in fields.items():
+        if key not in FINISH_FIELDS:
+            return None, f"unknown field {key}"
+        t = clean_text(v, FINISH_FIELDS[key])
+        if t is None:
+            return None, f"{key} too long"
+        out[key] = t
+    if out.get("email") and not EMAIL_RE.match(out["email"]):
+        return None, "email isn't an email address"
+    if out.get("state"):
+        if not re.fullmatch(r"[A-Za-z]{2}", out["state"]):
+            return None, "state must be 2 letters"
+        out["state"] = out["state"].upper()
+    if out.get("zip") and not re.fullmatch(r"\d{5}(-\d{4})?", out["zip"]):
+        return None, "ZIP code isn't 5 digits"
+    if out.get("phone") and not phone_ok(out["phone"]):
+        return None, "phone number isn't a 10-digit number"
+    if out.get("sex") and out["sex"] not in ("Male", "Female"):
+        return None, "sex must be Male or Female"
+    if out.get("replacement") and out["replacement"] not in ("Yes", "No"):
+        return None, "replacement must be Yes or No"
+    if out.get("rabies_expiration"):
+        try:
+            datetime.strptime(out["rabies_expiration"], "%Y-%m-%d")
+        except ValueError:
+            return None, "rabies expiration isn't a date"
+    scan = s(note.get("scan"))
+    if scan and not (SCAN_NAME_RE.match(scan) and scan.startswith("scan-" + app_id + "-")):
+        return None, "bad scan file name"
+    return {"kind": "finish", "application_id": app_id, "fields": out, "scan": scan}, None
+
+
+def add_register_row(token, headers, values):
+    """Add one row at the top of the DogLicenses table (where Make adds website applications)."""
+    if DRY_RUN:
+        print(f"   [dry run] would add register row {values.get('application_id')}")
+        return True
+    row = [values.get(h, "") for h in headers]
+    r = requests.post(REGISTER_URL + f"/workbook/tables/{TABLE}/rows/add",
+                      headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                      json={"index": 0, "values": [row]}, timeout=60)
+    if not r.ok:
+        print(f"   ! could not add register row ({r.status_code})")
+    return r.ok
+
+
+def quick_issue(token, headers, rows, req, item, note):
+    """Create the register row for a tag handed over at the counter. The certificate waits for Finish."""
+    app_id, tag, year = req["application_id"], req["tag"], req["year"]
+    if any(s(x.get("application_id")) == app_id for x in rows):
+        return file_request(token, item, note, "not changed: already in the register")
+    day = today_iso()
+    notes = [f"Quick issue at the counter in Clerk Hub {day}; rabies certificate seen. "
+             "Finish the application (address, dog, vaccine, rabies scan) to make the certificate."]
+    # The tag is already in the owner's hands. If an application that isn't issued yet holds the
+    # same number, that one gets a new tag on this run; if an issued license holds it, flag both.
+    for other in rows:
+        if (s(other.get("status")).lower() == "void" or tag_int(other.get("license_year")) != year
+                or tag_int(other.get("tag_number")) != int(tag)):
+            continue
+        other_id = s(other.get("application_id"))
+        if s(other.get("status")).lower() == "received":
+            line = f"Tag {tag} went to counter sale {app_id}; a new tag is assigned on this run."
+            upd = {"tag_number": "", "clerk_notes": (s(other.get("clerk_notes")) + " " + line).strip()}
+            if write_cells(token, headers, other_id, upd):
+                other.update(upd)
+                print(f" - {other_id}: tag {tag} given up for a counter sale")
+                continue
+        notes.append(f"Tag {tag} is also on {other_id}: check which tag each owner has.")
+        print(f" - {app_id}: tag {tag} is also on {other_id}")
+    fee = FEES["fixed" if req["fixed"] == "Yes" else "intact"]
+    late = FEES["late"] if req["late"] else 0
+    phone = req["phone"]
+    values = {
+        "application_id": app_id, "submitted": req["submitted"], "source": QUICK_SOURCE, "status": "Issued",
+        "license_year": str(year), "tag_number": tag, "issued_date": day, "effective_date": day,
+        "end_date": f"{year}-12-31", "payment_status": "Paid", "payment_type": PAY_METHODS[req["method"]],
+        "payment_date": day, "check_number": ("'" + req["check"]) if req["check"] else "",
+        "license_fee": fee, "late_fee": late, "total_due": fee + late, "replacement": "No",
+        "license_type": "Single", "owner_first": req["owner_first"], "owner_last": req["owner_last"],
+        "phone": ("'" + phone) if phone.isdigit() else phone, "pet_name": req["pet_name"], "species": "Dog",
+        "spayed_neutered": req["fixed"], "confirmation_sent": "Skipped (issued right away)",
+        "clerk_notes": " ".join(notes), "tag_delivery": "Counter",
+        "tag_given": f"{HANDED_OVER['Counter']} {day}",
+    }
+    if add_register_row(token, headers, values):
+        row = dict(values)
+        row["check_number"], row["phone"] = req["check"], phone
+        rows.append(row)
+        print(f" - {app_id}: quick issue, tag {tag}")
+        file_request(token, item, note, f"done: tag {tag} recorded; finish the application for the certificate")
+    else:
+        print(f" - {app_id}: quick issue could not be written; trying again next run")
+
+
+def move_scan(token, scan, year, filename):
+    """Move the hub's uploaded rabies scan into Rabies Certificates/<year>. Returns its link or None."""
+    if DRY_RUN:
+        print(f"   [dry run] would move {scan} to {RABIES_FOLDER}/{year}")
+        return "(dry run)"
+    auth = {"Authorization": f"Bearer {token}"}
+    src = requests.get(item_url(FOLDER, REQUESTS_FOLDER, scan), headers=auth, timeout=60)
+    if not src.ok:
+        # moved on an earlier run whose register write failed?
+        done = requests.get(item_url(FOLDER, RABIES_FOLDER, str(year), filename), headers=auth, timeout=60)
+        if done.ok:
+            return done.json().get("webUrl")
+        print(f"   ! scan {scan} not found ({src.status_code})")
+        return None
+    dest = requests.get(item_url(FOLDER, RABIES_FOLDER, str(year)), headers=auth, timeout=60)
+    if dest.status_code == 404:
+        parent = requests.get(item_url(FOLDER, RABIES_FOLDER), headers=auth, timeout=60)
+        if not parent.ok:
+            return None
+        dest = requests.post(f"{GRAPH}/drives/{DRIVE_ID}/items/{parent.json()['id']}/children",
+                             headers={**auth, "Content-Type": "application/json"},
+                             json={"name": str(year), "folder": {}, "@microsoft.graph.conflictBehavior": "fail"},
+                             timeout=60)
+    if not dest.ok:
+        print(f"   ! rabies folder {year} not available ({dest.status_code})")
+        return None
+    r = requests.patch(f"{GRAPH}/drives/{DRIVE_ID}/items/{src.json()['id']}?@microsoft.graph.conflictBehavior=rename",
+                       headers={**auth, "Content-Type": "application/json"},
+                       json={"parentReference": {"id": dest.json()["id"]}, "name": filename}, timeout=60)
+    if not r.ok:
+        print(f"   ! could not move scan ({r.status_code})")
+        return None
+    return r.json().get("webUrl")
+
+
+def apply_finish(token, headers, row, req, item, note):
+    """Add the rest of a quick-issue application; the certificate is made later in this run."""
+    app_id = req["application_id"]
+    if s(row.get("source")) != QUICK_SOURCE:
+        return file_request(token, item, note, "not changed: this application isn't waiting to be finished")
+    merged = {k: s(row.get(k)).lstrip("'") for k in FINISH_FIELDS}
+    merged.update({k: v for k, v in req["fields"].items() if v or k in ("email", "address2", "chip_number",
+                                                                          "vaccine_serial", "comments")})
+    missing = [k for k in FINISH_REQUIRED if not merged.get(k)]
+    if missing:
+        return file_request(token, item, note, "refused: still missing " + ", ".join(missing))
+    if not req["scan"] and not s(row.get("rabies_cert_file")):
+        return file_request(token, item, note, "refused: no rabies certificate scan")
+    updates = {k: merged[k] for k in FINISH_FIELDS if merged[k] != s(row.get(k)).lstrip("'")}
+    for k in ("phone", "zip", "chip_number"):
+        if k in updates and updates[k].isdigit():
+            updates[k] = "'" + updates[k]        # keep leading zeros / long numbers as text
+    if req["scan"]:
+        ext = req["scan"].rsplit(".", 1)[1]
+        name = safe_filename(f"{app_id} - {merged['owner_last']} - {merged['pet_name']}") + "." + ext
+        link = move_scan(token, req["scan"], s(row.get("license_year")) or "unknown", name)
+        if not link:
+            print(f" - {app_id}: finish waiting, the rabies scan couldn't be moved; trying again next run")
+            return
+        updates["rabies_cert_file"] = link
+    line = f"Application finished in Clerk Hub {today_iso()}."
+    updates["source"] = "Counter"
+    updates["clerk_notes"] = (s(row.get("clerk_notes")) + " " + line).strip()
+    if write_cells(token, headers, app_id, updates):
+        row.update({k: (v.lstrip("'") if isinstance(v, str) else v) for k, v in updates.items()})
+        print(f" - {app_id}: finished from the Clerk Hub")
+        file_request(token, item, note, "done: finished; certificate on this run")
+    else:
+        print(f" - {app_id}: finish could not be written; trying again next run")
 
 
 def file_request(token, item, note, result):
@@ -572,6 +833,20 @@ def apply_other(token, headers, row, req, item, note):
     elif kind == "set-delivery":
         updates = {"tag_delivery": req["choice"]}
         msg = "done: tag choice " + req["choice"]
+    elif kind == "not-received":
+        if status != "received" or s(row.get("payment_status")).lower() == "paid":
+            return file_request(token, item, note, "refused: the application is already paid or issued")
+        if s(row.get("payment_status")) == NOT_RECEIVED:
+            return file_request(token, item, note, "not changed: already marked not received")
+        line = f"{NOT_RECEIVED_NOTE} {today_iso()}."
+        updates = {"payment_status": NOT_RECEIVED, "clerk_notes": (s(row.get("clerk_notes")) + " " + line).strip()}
+        msg = "done: marked not received; reminder due " + (date.fromisoformat(today_iso()) + timedelta(days=PAYMENT_REMINDER_DAYS)).isoformat()
+    elif kind == "not-received-undo":
+        if s(row.get("payment_status")) != NOT_RECEIVED:
+            return file_request(token, item, note, "not changed: not marked not received")
+        line = f"Payment reminder cancelled from Clerk Hub {today_iso()}."
+        updates = {"payment_status": "Pending", "clerk_notes": (s(row.get("clerk_notes")) + " " + line).strip()}
+        msg = "done: reminder cancelled"
     else:  # reissue
         if status != "issued" or not s(row.get("license_cert_sent")):
             return file_request(token, item, note, "refused: no certificate has been sent yet")
@@ -616,6 +891,9 @@ def process_requests(token, headers, rows):
             file_request(token, item, note, "refused: " + why)
             continue
         app_id = req["application_id"]
+        if req["kind"] == "quick-issue":
+            quick_issue(token, headers, rows, req, item, note)
+            continue
         row = next((x for x in rows if s(x.get("application_id")) == app_id
                     and s(x.get("imported_from")).lower() != "ascent"), None)
         if row is None:
@@ -626,6 +904,9 @@ def process_requests(token, headers, rows):
         if status == "void":
             print(f" - {app_id}: hub request ignored (void)")
             file_request(token, item, note, "not changed: the application is Void")
+            continue
+        if req["kind"] == "finish":
+            apply_finish(token, headers, row, req, item, note)
             continue
         if req["kind"] != "mark-paid":
             apply_other(token, headers, row, req, item, note)
@@ -984,6 +1265,70 @@ def wrap_text(text, width):
 
 # ── Main ──────────────────────────────────────────────────────────────
 
+# ── Payment reminders ("Payment not received" in the Clerk Hub) ──────
+NOT_RECEIVED_NOTE = "Payment not received (marked in Clerk Hub)"
+REMINDER_SENT_NOTE = "Payment reminder emailed"
+
+
+def not_received_since(r):
+    """The date the Clerk marked payment not received (latest mark), or None."""
+    days = re.findall(re.escape(NOT_RECEIVED_NOTE) + r" (\d{4}-\d{2}-\d{2})", s(r.get("clerk_notes")))
+    return date.fromisoformat(days[-1]) if days else None
+
+
+def reminder_sent_after(r, since):
+    days = re.findall(re.escape(REMINDER_SENT_NOTE) + r" (\d{4}-\d{2}-\d{2})", s(r.get("clerk_notes")))
+    return any(date.fromisoformat(d) >= since for d in days)
+
+
+def payment_reminder_email(r):
+    late = (as_float(r.get("late_fee")) or 0) > 0
+    pay = PAY_LINKS.get((s(r.get("spayed_neutered")) or "No", late), "")
+    body = (f'<p>Hello {escape(s(r.get("owner_first")))}, thank you for applying to license '
+            f'<strong>{escape(s(r.get("pet_name")))}</strong> for {escape(s(r.get("license_year")))}. '
+            f'We haven\'t received the {escape(money(r.get("total_due")))} license fee yet, so the license '
+            'hasn\'t been issued.</p>')
+    body += detail_rows([
+        ("Application number", s(r.get("application_id"))),
+        ("License year", s(r.get("license_year"))),
+        ("Dog", " / ".join(x for x in [s(r.get("pet_name")), s(r.get("breed")), s(r.get("color"))] if x)),
+        ("Total due", money(r.get("total_due"))),
+    ])
+    if pay:
+        body += "<p>You can pay online now:</p>" + button(pay, f"Pay {money(r.get('total_due'))} with QuickBooks")
+    body += (f"<p>You can also pay by cash or check at Town Hall, {escape(TOWN_ADDR)}, or mail a check payable to "
+             "the Town of Winchester. Please include your application number.</p>"
+             "<p>If you've already paid, please reply to this email so we can look into it. "
+             f"For any questions, call {escape(CLERK_PHONE)}.</p>")
+    return wrap("We haven't received your payment", body)
+
+
+def payment_reminders(token, headers, rows):
+    """Email each applicant the Clerk marked 'not received', once, PAYMENT_REMINDER_DAYS later."""
+    sent = 0
+    today = date.fromisoformat(today_iso())
+    for r in rows:
+        app_id = s(r.get("application_id"))
+        if not APP_ID_RE.match(app_id) or s(r.get("imported_from")).lower() == "ascent":
+            continue
+        if s(r.get("status")).lower() != "received" or s(r.get("payment_status")) != NOT_RECEIVED:
+            continue
+        since = not_received_since(r)
+        if not since or today < since + timedelta(days=PAYMENT_REMINDER_DAYS) or reminder_sent_after(r, since):
+            continue
+        email = s(r.get("email"))
+        if not EMAIL_RE.match(email):
+            continue          # no email: the Clerk sees it in the hub and the morning email
+        if send_mail(token, email, f"Payment needed for your dog license application ({app_id})", payment_reminder_email(r)):
+            line = f"{REMINDER_SENT_NOTE} {today.isoformat()}."
+            note = (s(r.get("clerk_notes")) + " " + line).strip()
+            if write_cells(token, headers, app_id, {"clerk_notes": note}):
+                r["clerk_notes"] = note
+            sent += 1
+            print(f" - {app_id}: payment reminder emailed")
+    return sent
+
+
 # ── "Waiting on you" emails ──────────────────────────────────────────
 def chicago_now():
     try:
@@ -1037,11 +1382,25 @@ def clerk_items(rows, stock, now):
         age = (now - sub).total_seconds() / 60 if sub else 0
         if status == "received" and not paid:
             pay = ", ".join(x for x in [s(r.get("payment_type")), money(r.get("total_due"))] if x)
+            since = not_received_since(r) if s(r.get("payment_status")) == NOT_RECEIVED else None
+            if since:
+                due = since + timedelta(days=PAYMENT_REMINDER_DAYS)
+                if not EMAIL_RE.match(s(r.get("email"))):
+                    extra = f"; payment not received since {since.isoformat()}, no email on file, so call the owner"
+                elif reminder_sent_after(r, since):
+                    extra = f"; payment not received since {since.isoformat()}, reminder emailed to the owner"
+                else:
+                    extra = f"; payment not received since {since.isoformat()}, reminder emails the owner {due.isoformat()}"
+            else:
+                extra = ""
             items.append((f"wait:{app}", "Waiting on you",
-                          f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue"))
+                          f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue{extra}"))
         elif status == "received" and paid:
             items.append((f"problem:paid:{app}", "Problems", f"{who(r)}: marked Paid but not issued yet"))
-        if status == "issued" and paid and s(r.get("tag_number")) and not s(r.get("license_cert_sent")):
+        if s(r.get("source")) == QUICK_SOURCE and status == "issued":
+            items.append((f"finish:{app}", "Finish the application",
+                          f"{who(r)}: tag handed over at the counter; add the rest of the application and the rabies scan"))
+        elif status == "issued" and paid and s(r.get("tag_number")) and not s(r.get("license_cert_sent")):
             items.append((f"problem:cert:{app}", "Problems", f"{who(r)}: issued, but no certificate yet"))
         if status == "received" and not s(r.get("tag_number")) and age > NO_TAG_AFTER_MIN:
             items.append((f"problem:tag:{app}", "Problems", f"{who(r)}: no tag number yet"))
@@ -1063,6 +1422,15 @@ def clerk_items(rows, stock, now):
                 contact = " or ".join(x for x in [s(r.get("phone")), s(r.get("email"))] if x)
                 items.append((f"handover:{app}", "Hand over the tag",
                               f"{who(r)}: ask the owner whether to mail it or hold it for pickup" + (f" ({contact})" if contact else "")))
+    holders = {}
+    for r in rows:
+        if s(r.get("status")).lower() != "void" and tag_int(r.get("tag_number")) is not None:
+            holders.setdefault((tag_int(r.get("license_year")), tag_int(r.get("tag_number"))), []).append(
+                s(r.get("application_id")))
+    for (y, n), ids in sorted(holders.items(), key=lambda kv: (kv[0][0] or 0, kv[0][1])):
+        if len(ids) > 1 and y in stock:
+            items.append((f"problem:dup:{y}:{n}", "Problems",
+                          f"{y} tag {n} is on {len(ids)} licenses ({', '.join(ids)}); check which owner has it"))
     for y, (a, b) in sorted(stock.items()):
         left = (b - a + 1) - len(used.get(y, set()))
         if left <= LOW_STOCK_WARNING:
@@ -1099,7 +1467,7 @@ def save_alert_state(token, state):
 
 
 def alert_email(items, new_keys, reminder):
-    order = ["Problems", "Waiting on you", "Hand over the tag", "Waiting for pickup"]
+    order = ["Problems", "Waiting on you", "Finish the application", "Hand over the tag", "Waiting for pickup"]
     n_new = sum(1 for k, _, _ in items if k in new_keys)
     if reminder:
         intro = f"<p>Good morning. {len(items)} dog license item{'s' if len(items) != 1 else ''} still need{'s' if len(items) == 1 else ''} you.</p>"
@@ -1191,6 +1559,9 @@ def main():
 
         # 2. Certificate
         if status == "issued" and s(r.get("tag_number")) and not s(r.get("license_cert_sent")):
+            if s(r.get("source")) == QUICK_SOURCE:
+                print(f" - {app_id}: quick issue; certificate waits until the application is finished")
+                continue
             if s(r.get("payment_status")).lower() != "paid":
                 waiting_pay += 1
                 print(f" - {app_id}: issued but payment_status is not Paid; certificate held")
@@ -1223,9 +1594,10 @@ def main():
             if write_cells(token, headers, app_id, {"tag_given": given}):
                 r["tag_given"] = given
 
+    reminders = payment_reminders(token, headers, rows)
     clerk_alerts(token, stock)
     print(f"Done. Marked paid from the hub: {hub_paid}  Tags assigned: {assigned}  Released: {released}  Issued on payment: {auto_issued}  "
-          f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}")
+          f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}  Payment reminders: {reminders}")
 
 
 if __name__ == "__main__":
