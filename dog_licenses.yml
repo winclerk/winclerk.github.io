@@ -1,0 +1,53 @@
+name: Dog license emails and certificates
+
+# Tags, confirmations and issued-license certificates for the Dog License
+# Register (see dog_licenses.py).
+#  - Make.com starts it right after each website submission.
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started,
+#    running alongside it (workflow_run, requested). That covers:
+#      - the Clerk Hub's buttons (Mark paid, Quick issue, Finish, Start the run),
+#        which run Make's "Portal sync" scenario (6840394); and
+#      - Make's hourly Portal sync schedule (:45, 6:45 AM-11:45 PM Central),
+#        which is the reliable backup (GitHub often skips its own timers).
+#  - It also runs every 30 minutes on weekdays during the work day (12:00-23:30 UTC,
+#    about 6 or 7 AM to 5 or 6 PM Central depending on daylight saving time),
+#    as a second backup, when GitHub doesn't skip it.
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+# Runs never overlap (concurrency below); a second start waits for the first.
+# Nothing is committed and logs show application numbers only (public repo).
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '*/30 12-23 * * 1-5'
+
+concurrency:
+  group: dog-licenses
+  cancel-in-progress: false
+
+jobs:
+  dog_licenses:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl reportlab Pillow
+
+      - name: Run dog_licenses.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python dog_licenses.py
