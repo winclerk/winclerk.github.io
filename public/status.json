@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated": "2026-12-16T20:55:41Z",
+ "generated": "2026-12-16T21:36:26Z",
  "systems": [
   {
    "id": "microsoft",
@@ -12,13 +12,13 @@
    "id": "portal",
    "name": "Records portal sync",
    "level": "green",
-   "note": "Last synced 2:55 PM"
+   "note": "Last synced 3:36 PM"
   },
   {
    "id": "sign-winchester-sign-1",
    "name": "Window sign",
-   "level": "green",
-   "note": "Showing current postings"
+   "level": "red",
+   "note": "Not heard from since 2:58 PM"
   },
   {
    "id": "kiosk-records-kiosk",
