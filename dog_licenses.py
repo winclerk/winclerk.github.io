@@ -48,6 +48,11 @@ file ID, so it can be renamed or moved within the library) and, for each row:
      The Tag Stock sheet is created on the first run (2027 = 2051-2125); add a
      row for each new license year.
 
+  PHONES: every phone in the register is kept as 123-456-7890 (an extension stays as
+     "ext. 12"). Counter entries are saved that way, and each run tidies any other row,
+     website applications and Ascent rows included. A number that isn't a 10-digit US
+     number is left exactly as typed. The log shows application numbers only.
+
 Rows imported from Ascent are never emailed (their *_sent cells are pre-filled).
 To re-send / reprint a certificate: clear license_cert_sent for that row.
 
@@ -586,6 +591,99 @@ def phone_ok(t):
     return bool(re.fullmatch(r"[0-9()+.\- ]{7,20}", t)) and len(re.sub(r"\D", "", t)) >= 10
 
 
+PHONE_PLACEHOLDERS = {"n/a", "na", "none", "-", "--", "tbd", "unknown"}
+PHONE_EXT = re.compile(r"^(.*?)[\s,]*(?:x|ext\.?|extension)\s*(\d{1,6})\s*$", re.I)
+
+
+def format_phone(value):
+    """Return value as 123-456-7890 (with ' ext. N' kept), '' for blank, the value
+       unchanged for placeholders like n/a, or None when it can't be converted.
+       Same rules as sync_permits.py, licenses.py and the website's phone snippet."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):            # Excel stores 7155550100 as a number
+        if isinstance(value, float) and not value.is_integer():
+            return None
+        text = str(int(value))
+    else:
+        text = str(value).strip().lstrip("'")
+    if not text:
+        return ""
+    if text.lower() in PHONE_PLACEHOLDERS:
+        return text
+    ext = ""
+    m = PHONE_EXT.match(text)
+    if m:
+        text, ext = m.group(1), f" ext. {m.group(2)}"
+    if re.search(r"[A-Za-z]", text):
+        return None
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10 or digits[0] in "01":
+        return None
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}{ext}"
+
+
+def tidy_phone(value):
+    """The phone as it should be saved: 123-456-7890 when possible, otherwise as typed."""
+    new = format_phone(value)
+    return new if new is not None else s(value)
+
+
+def normalize_phones(token, headers, rows):
+    """Rewrite every register phone that isn't 123-456-7890 yet (website applications arrive
+       from Make as typed; Ascent rows came in as (715) 555-0100). Updates the rows in memory
+       too, so certificates and emails use the tidy number. Returns (fixed, left_as_typed)."""
+    if "phone" not in headers:
+        return 0, 0
+    changes, left = {}, 0
+    for r in rows:
+        raw = r.get("phone")
+        if raw is None or s(raw) == "":
+            continue
+        new = format_phone(raw)
+        app_id = s(r.get("application_id"))
+        if new is None:
+            left += 1
+            print(f" - {app_id or 'a row with no application number'}: phone isn't a 10-digit number; left as typed")
+            continue
+        if isinstance(raw, str) and new == raw:
+            continue
+        r["phone"] = new                          # downstream sees the tidy number either way
+        if app_id:
+            changes[app_id] = new
+        else:
+            left += 1
+            print(" - a row with no application number: phone not tidied (can't find the row safely)")
+    if not changes:
+        return 0, left
+    if DRY_RUN:
+        print(f"   [dry run] would tidy {len(changes)} phone number(s)")
+        return len(changes), left
+    # Find each row's CURRENT sheet row once (Make inserts new applications at the top).
+    try:
+        r = requests.get(REGISTER_URL + f"/workbook/tables/{TABLE}/columns/application_id",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        r.raise_for_status()
+        where = {s(v[0]): i + 1 for i, v in enumerate(r.json().get("values", [])) if v and s(v[0])}
+    except requests.RequestException as e:
+        print(f" - phones: couldn't read the register's rows ({type(e).__name__}); trying again next run")
+        return 0, left
+    letter = col_letter(headers.index("phone"))
+    fixed = 0
+    for app_id, new in changes.items():
+        row = where.get(app_id)
+        if not row or row == 1:
+            print(f"   ! {app_id}: row not found when tidying the phone")
+            continue
+        if patch_range(token, SHEET, f"{letter}{row}", [[new]]):
+            fixed += 1
+    return fixed, left
+
+
 def check_quick(note, app_id):
     """A quick issue from the Clerk Hub: tag handed over at the counter with the basic details."""
     q = {"kind": "quick-issue", "application_id": app_id}
@@ -708,7 +806,7 @@ def quick_issue(token, headers, rows, req, item, note):
         print(f" - {app_id}: tag {tag} is also on {other_id}")
     fee = FEES["fixed" if req["fixed"] == "Yes" else "intact"]
     late = FEES["late"] if req["late"] else 0
-    phone = req["phone"]
+    phone = tidy_phone(req["phone"])
     values = {
         "application_id": app_id, "submitted": req["submitted"], "source": QUICK_SOURCE, "status": "Issued",
         "license_year": str(year), "tag_number": tag, "issued_date": day, "effective_date": day,
@@ -779,6 +877,8 @@ def apply_finish(token, headers, row, req, item, note):
         return file_request(token, item, note, "refused: still missing " + ", ".join(missing))
     if not req["scan"] and not s(row.get("rabies_cert_file")):
         return file_request(token, item, note, "refused: no rabies certificate scan")
+    if merged.get("phone"):
+        merged["phone"] = tidy_phone(merged["phone"])
     updates = {k: merged[k] for k in FINISH_FIELDS if merged[k] != s(row.get(k)).lstrip("'")}
     for k in ("phone", "zip", "chip_number"):
         if k in updates and updates[k].isdigit():
@@ -1529,6 +1629,9 @@ def main():
 
     stock = ensure_tag_stock(token, getattr(fetch_register, "workbook", None))
     headers = ensure_columns(token, headers)
+    phones_fixed, phones_left = normalize_phones(token, headers, rows)
+    if phones_fixed or phones_left:
+        print(f"Phones tidied to 123-456-7890: {phones_fixed}  Left as typed: {phones_left}")
     load_signature(token)
     hub_paid = process_requests(token, headers, rows)
     assigned, released, auto_issued = assign_tags(token, headers, rows, stock)
