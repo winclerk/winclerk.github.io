@@ -1,0 +1,51 @@
+name: License applications and approvals
+
+# Operator's licenses and accommodations permits, and the Town's other licenses as they are turned on
+# in license_types.py (see licenses.py). Dogs stay in dog_licenses.yml.
+#  - Make.com starts it right after each website application.
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started,
+#    running alongside it (workflow_run, requested), the same way dog_licenses.yml does.
+#    That covers the Clerk Hub's license buttons (they run Make's "Portal sync" scenario)
+#    and Make's hourly Portal sync schedule.
+#  - It also runs every 30 minutes on weekdays during the work day (12:00-23:30 UTC,
+#    about 6 or 7 AM to 5 or 6 PM Central), so a register change (payment marked Paid,
+#    Clerk or Treasurer validation typed in) is picked up within half an hour.
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+# Runs never overlap (concurrency below). Nothing is committed and logs show
+# application numbers only (public repo).
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '15,45 12-23 * * 1-5'
+
+concurrency:
+  group: licenses
+  cancel-in-progress: false
+
+jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl reportlab pypdf
+
+      - name: Run licenses.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python licenses.py
