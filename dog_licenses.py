@@ -23,7 +23,8 @@ file ID, so it can be renamed or moved within the library) and, for each row:
      the note is filed in Requests/Processed with its result. The hub reads the
      register (and Processed, for a refused note) to show what happened.
 
-  QUICK ISSUE: at the counter the hub's Quick issue saves a quick-issue note (owner name, phone,
+  QUICK ISSUE: (also posted to the Teams Licenses chat through Make, form_type dog_counter_notice)
+     at the counter the hub's Quick issue saves a quick-issue note (owner name, phone,
      dog name, spayed/neutered, payment, the tag already handed over). The run adds the row as
      Issued + Paid with source "Counter (quick issue)" and holds the certificate. Finish
      application (finish note + the rabies scan, uploaded as scan-<application>-<time>.<ext> in
@@ -128,6 +129,9 @@ FINISH_REQUIRED = ["owner_first", "owner_last", "phone", "address1", "city", "st
                    "breed", "color", "sex", "veterinarian", "rabies_expiration", "vaccine_mfr"]
 
 PAYMENT_REMINDER_DAYS = 3
+# Teams: a counter license from the Clerk Hub's Quick issue is posted to the Licenses chat
+# through Make (the same webhook the website and permit_notify.py use; Make picks the chat).
+MAKE_HOOK = "https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr"
 NOT_RECEIVED = "Not received"               # payment_status while a reminder is pending
 CLERK_EMAIL = "clerk@winchester.wi.gov"
 CLERK_PHONE = "715-686-2123"
@@ -780,6 +784,26 @@ def add_register_row(token, headers, values):
     return r.ok
 
 
+def post_counter_notice(values):
+    """Ask Make to post a counter license to the Teams Licenses chat. Never stops the run."""
+    if DRY_RUN:
+        print(f"   [dry run] would post {values['application_id']} to the Licenses chat")
+        return False
+    body = {"form_type": "dog_counter_notice", "source": "Clerk Hub"}
+    for k in ("application_id", "owner_first", "owner_last", "phone", "pet_name", "license_year",
+              "tag_number", "payment_type", "total_due", "tag_delivery"):
+        v = values.get(k, "")
+        body[k] = v.lstrip("'") if isinstance(v, str) else v
+    try:
+        r = requests.post(MAKE_HOOK, json=body, timeout=30)
+        ok = r.status_code < 400
+    except requests.RequestException:
+        ok = False
+    if not ok:
+        print(f" - {values['application_id']}: couldn't post to the Licenses chat (the license itself is saved)")
+    return ok
+
+
 def quick_issue(token, headers, rows, req, item, note):
     """Create the register row for a tag handed over at the counter. The certificate waits for Finish."""
     app_id, tag, year = req["application_id"], req["tag"], req["year"]
@@ -824,6 +848,7 @@ def quick_issue(token, headers, rows, req, item, note):
         row["check_number"], row["phone"] = req["check"], phone
         rows.append(row)
         print(f" - {app_id}: quick issue, tag {tag}")
+        post_counter_notice(values)
         file_request(token, item, note, f"done: tag {tag} recorded; finish the application for the certificate")
     else:
         print(f" - {app_id}: quick issue could not be written; trying again next run")
