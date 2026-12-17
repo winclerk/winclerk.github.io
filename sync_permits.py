@@ -246,7 +246,8 @@ def fetch_source(token, source):
             permit_num_col_idx = i + 1
             break
 
-    meta = {"header_row": header_row, "sheet_name": sheet_name, "permit_num_col_idx": permit_num_col_idx}
+    meta = {"header_row": header_row, "sheet_name": sheet_name, "permit_num_col_idx": permit_num_col_idx,
+            "headers": headers}
     wb.close()
     return out, meta
 
@@ -313,6 +314,75 @@ def assign_permit_numbers(token, source, rows, meta):
             max_seq -= 1
 
     return assigned
+
+
+# ══════════════════════════════════════════════════════════════
+# PHONE NUMBERS — every phone column as 123-456-7890 (Luke, Dec 17, 2026)
+# ══════════════════════════════════════════════════════════════
+# Left alone (not a number): blank, "n/a" and similar. Anything else that isn't a
+# 10-digit US number (or 1 + 10 digits) is left as typed and listed in the log by
+# permit number and column only, never the value, because this repo is public.
+_PHONE_PLACEHOLDERS = {"n/a", "na", "none", "-", "--", "tbd", "unknown"}
+_PHONE_EXT = re.compile(r"^(.*?)[\s,]*(?:x|ext\.?|extension)\s*(\d{1,6})\s*$", re.I)
+
+
+def format_phone(value):
+    """Return value as 123-456-7890 (with ' ext. N' kept), '' for blank, the value
+       unchanged for placeholders like n/a, or None when it can't be converted."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):            # Excel stores 7155550100 as a number
+        if isinstance(value, float) and not value.is_integer():
+            return None
+        text = str(int(value))
+    else:
+        text = str(value).strip()
+    if not text:
+        return ""
+    if text.lower() in _PHONE_PLACEHOLDERS:
+        return text
+    ext = ""
+    m = _PHONE_EXT.match(text)
+    if m:
+        text, ext = m.group(1), f" ext. {m.group(2)}"
+    if re.search(r"[A-Za-z]", text):
+        return None
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10 or digits[0] in "01":
+        return None
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}{ext}"
+
+
+def normalize_phones(token, source, rows, meta):
+    """Rewrite every phone column in the tracker as 123-456-7890, both in memory
+       (so permits.json, emails and PDFs use it) and in the workbook itself.
+       Returns (cells_fixed, cells_left_as_typed)."""
+    if not rows or not meta or not meta.get("sheet_name") or not meta.get("headers"):
+        return 0, 0
+    cols = [(i + 1, h) for i, h in enumerate(meta["headers"]) if h and "phone" in h.lower()]
+    fixed = left = 0
+    for col_idx, header in cols:
+        letter = _col_letter(col_idx)
+        for r in rows:
+            raw = r.get(header)
+            if raw is None or _s(raw) == "":
+                continue
+            new = format_phone(raw)
+            if new is None:
+                left += 1
+                ident = _s(r.get("permit_number")) or f"row {r['_excel_row']}"
+                print(f"     {source['label']}: {ident} {header} isn't a 10-digit number; left as typed")
+                continue
+            if isinstance(raw, str) and new == raw:
+                continue
+            r[header] = new                         # downstream sees the tidy number either way
+            if _patch_cell(token, source, meta["sheet_name"], f"{letter}{r['_excel_row']}", new):
+                fixed += 1
+    return fixed, left
 
 
 def _patch_cell(token, source, sheet_name, cell_address, value):
@@ -629,6 +699,11 @@ def sync_permits(token, write_github_fn):
         assigned = assign_permit_numbers(token, source, rows, meta)
         if assigned:
             print(f"   {source['label']}: {assigned} new permit number(s) assigned")
+
+        fixed, left = normalize_phones(token, source, rows, meta)
+        if fixed or left:
+            print(f"   {source['label']}: {fixed} phone number(s) changed to 123-456-7890"
+                  + (f", {left} left as typed" if left else ""))
 
         all_rows.append((source, rows))
 
