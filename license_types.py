@@ -138,7 +138,7 @@ LICENSE_TYPES = {
     #   - Town Fee Schedule (effective July 15, 2026): Operator's License $20.00
     #     (prorated to June 30 of upcoming year).
     #   - forms/OperatorLicenseApplication_2022.pdf: the Town's application (the online
-    #     form asks the same questions; Social Security numbers are not collected online).
+    #     form asks the same questions; Social Security numbers are called in and written on by hand).
     #   - forms/OperatorsLicense_blank.pdf: the Town's license design, filled in at issue.
     "operator": {
         "enabled": True,
@@ -153,11 +153,22 @@ LICENSE_TYPES = {
         # Prorated by month (Fee Schedule: "prorated to June 30"): $20 x the months from the
         # month applied in through June, / 12. December = 7 months = $11.67.
         "fee_proration": "monthly",
-        "pay_link": None,                         # one fixed link can't match a prorated fee
+        # A full $20 fee can be paid online; prorated fees are check or cash only (Luke, Dec 17,
+        # 2026). Put the Town's $20 QuickBooks link here and it shows only when the fee is $20.
+        "pay_link": "https://connect.intuit.com/pay/Winchester/scs-v1-550e4acef91041d599b9cfe8fc8d99538318453c2aef421a8c29f2f06bc7c53a6dd88def06d146f89ae404ce727d1123-0?locale=EN_US&cta=copylistmultilink",
+        "pay_link_full_fee_only": True,
+        "pay_offline": {"methods": "check or cash", "payee": "the Town of Winchester",
+                        "address": "7228 County Hwy W, Winchester, WI 54557"},
+        # Social Security numbers aren't collected online; applicants call it in (Luke, Dec 17, 2026)
+        "confirm_note": ("One more step: we don't collect Social Security numbers online. Please call the "
+                         "Clerk's office at 715-686-2123 to give yours."),
         # Licenses end June 30. license_year is the year it ends (2027 = July 1, 2026 to
         # June 30, 2027). Applications from July 1 on are for the next license year, so a
         # June application is for the license ending that June 30 (one month, $1.67; Luke).
         "term": {"kind": "june30", "next_year_from": (7, 1)},
+        # Renewals from people who already hold a license for the current year are for the
+        # next license year, at the full fee (Luke, Dec 17, 2026)
+        "next_year_if": {"application_kind": "Renewal", "active_license": "Yes"},
         "renewal_notice": None,                   # no reminder emails; set (month, day) to turn on
         "renewal_deadline_text": "June 30",
         # Issued when payment_status is Paid and the Clerk has typed a date or initials here
@@ -177,8 +188,9 @@ LICENSE_TYPES = {
         "title_field": "name",
         # Email wording
         "year_label": "License period",
-        "email_rows": [("Name", "name"), ("Business", "employment"), ("Business address", "premises_street")],
+        "email_rows": [("Application", "application_kind"), ("Name", "name"), ("Business", "employment"), ("Business address", "premises_street")],
         "premises_city": "Winchester, WI 54557",      # second address line on the license
+        "no_business": ("no_business", "employment", "Not specified"),   # flag, field it fills, wording (Luke)
         "review_text": ("The Town Clerk will review your application and run a background check. "
                         "Once your license is issued, you'll get an email with your license attached."),
         "number_label": "License number",
@@ -187,19 +199,29 @@ LICENSE_TYPES = {
         "issued_note": "",
         "issued_headline": "Your license is issued",
         "issued_subject": "Issued",
+        # required can be True, False, or (field, value): required only when that answer is chosen
         "fields": [
+            ("application_kind", "New application or renewal", "choice", True, ("New", "Renewal")),
+            ("active_license", "Active license for the current license year", "choice",
+             ("application_kind", "Renewal"), ("Yes", "No")),
             ("name",        "Full name",                    "text",  True,  120),
             ("residence",   "Home address (residing at)",   "text",  True,  200),
             ("dob",         "Date of birth",                "date",  True,  18),   # 18 = youngest age
-            ("employment",  "Business where you'll serve",  "text",  True,  120),
-            ("premises_street", "Business street address",  "text",  True,  120),   # town line is fixed
+            # Someone who doesn't work at one business ticks this box; the two business
+            # answers are then skipped and "no_business_value" goes in the register and license.
+            ("no_business", "I don't work with a specific business", "flag", False, None),
+            ("employment",  "Business where you'll serve",  "text",  ("no_business", ""),  120),
+            ("premises_street", "Business street address",  "text",  ("no_business", ""),  120),   # town line is fixed
             ("email",       "E-mail address",               "email", True,  120),
             ("phone",       "Phone number",                 "phone", True,  30),
             ("certify",     "Certification",                "check", True,  None),
             ("signed_name", "Signature (typed name)",       "text",  True,  120),
             ("notes",       "Notes for the Clerk",          "text",  False, 500),
         ],
-        "attachments": [],
+        "attachments": [
+            # key, label, required: proof of training is required for new applications, optional for renewals
+            ("training_proof", "Proof of training", ("application_kind", "New")),
+        ],
         # The application of record: the Town's form (top copy) with the answers on it
         "form_pdf": {
             "file": "forms/OperatorLicenseApplication_2022.pdf",
@@ -217,9 +239,9 @@ LICENSE_TYPES = {
                 "_signature":    (350, 352.5, 205),
                 "_footer":       (72, 384, 470),
             },
-            "fixed": {"_ssn": "Not collected with online applications"},
+            # the Social Security number line stays blank: the Clerk writes it in when the applicant calls
             "joined": {"_location": (["employment", "premises_street"], ", ", ", Winchester, WI 54557")},
-            "footer_fields": [("application_id", "Online application"), ("email", "Email"), ("phone", "Phone")],
+            "footer_fields": [("application_id", "Online application"), ("application_kind", "Type"), ("email", "Email"), ("phone", "Phone")],
         },
         # The license sheet Luke approved Dec 17, 2026 (license_card.py, art in forms/operator/):
         # an employer copy plus two wallet cards; the card backs carry a QR code to apply_url.
