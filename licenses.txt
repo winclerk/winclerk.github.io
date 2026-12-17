@@ -92,6 +92,25 @@ GRAPH   = "https://graph.microsoft.com/v1.0"
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 PHONE_RE = re.compile(r"^[0-9()+.\- x]{7,30}$")
+_PHONE_EXT = re.compile(r"^(.*?)[\s,]*(?:x|ext\.?|extension)\s*(\d{1,6})\s*$", re.I)
+
+
+def format_phone(value):
+    """123-456-7890 (with ' ext. N' kept) for a 10-digit US number or 1 + 10 digits;
+       None when it isn't one, so the caller can keep what was typed (Luke, Dec 17, 2026)."""
+    text = s(value)
+    ext = ""
+    m = _PHONE_EXT.match(text)
+    if m:
+        text, ext = m.group(1), f" ext. {m.group(2)}"
+    if not text or re.search(r"[A-Za-z]", text):
+        return None
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10 or digits[0] in "01":
+        return None
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}{ext}"
 
 BASE_COLUMNS = ["application_id", "submitted", "source", "status"]
 PAY_METHODS = {"Cash": "Cash", "Check": "Check", "QuickBooks": "Online (QuickBooks)"}   # Clerk Hub choices
@@ -547,6 +566,8 @@ def check_application(p):
             problems.append(label)
         elif kind == "phone" and not PHONE_RE.match(t):
             problems.append(label)
+        elif kind == "phone":
+            t = format_phone(t) or t                # 123-456-7890 whenever it's a 10-digit number
         elif kind == "choice" and t not in extra:
             problems.append(label)
         elif kind == "year":
