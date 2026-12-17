@@ -1,0 +1,1078 @@
+"""
+licenses.py: applications, emails and issued copies for the Town's licenses
+(everything except dogs, which stay in dog_licenses.py).
+
+The settings for each license (questions, files, fee, pay link, term, checks,
+number format, form PDF) are in license_types.py. This script does the same steps
+for every license that is turned on there:
+
+  1. INTAKE: the website form sends the application to Make, which saves it as
+     <application number>.json in SharePoint
+     (Records Archive > Permits > 2026 and Newer > License Applications > Incoming)
+     and starts this workflow. Each new file is checked (required answers, lengths,
+     email, attachment type and size). A good one:
+       - saves each attached file to License Applications/<license>/<year>/
+       - prints the answers onto the Town's own form and saves that PDF beside them
+       - adds a row at the top of the license's table in License Register.xlsx
+       - moves the .json to Incoming/Processed
+     A file that fails the checks moves to Incoming/Rejected and the Clerk is emailed.
+  2. CONFIRMATION: emails the applicant "We received your application" with the
+     pay link (while payment is still pending) and a copy of their filled form.
+  3. ISSUE: when payment_status is Paid and every check column for that license
+     (for accommodations: clerk_validated and treasurer_validated) has a date or
+     initials, it gives the next number, sets status Issued, reprints the form
+     with the Town's section filled in, saves it, and emails it to the owner.
+  4. RENEWAL REMINDER: on and after the license's reminder date, emails each holder
+     of an issued license that ends this year who hasn't applied for next year.
+  5. CLERK EMAILS: one email when something new needs the Clerk, and one each
+     weekday morning while anything still waits.
+
+The register (License Register.xlsx in 2026 and Newer) is created on the first run,
+with one sheet and table per license. Missing columns are added at the far right.
+The Clerk works in the register directly: set payment_status to Paid (and
+payment_type, payment_date, check_number), and type a date or initials in the
+check columns. To re-send an issued copy: clear license_sent for that row.
+
+PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public.
+This script never commits anything and only prints application numbers,
+never names, addresses or emails.
+
+Runs from .github/workflows/licenses.yml. Env: AZURE_TENANT_ID, AZURE_CLIENT_ID,
+AZURE_CLIENT_SECRET (existing secrets). DRY_RUN=1 builds everything but sends and
+writes nothing. LOCAL_TEST=1 is used by the tests only.
+"""
+
+import io
+import os
+import re
+import sys
+import json
+import base64
+import urllib.parse
+from datetime import datetime, date, timedelta
+from html import escape
+
+import requests
+
+from license_types import LICENSE_TYPES
+
+# ── Settings (successor-editable) ─────────────────────────────────────
+DRIVE_ID        = "b!c95LT9gy6kqiItDGFto7RFnHF7mxITJGsCZJt01CCvi1TQvoZoFtT7YMKBgrUG67"  # Records Archive > Permits
+FOLDER          = "2026 and Newer"
+REGISTER_NAME   = "License Register.xlsx"            # in FOLDER (created on the first run)
+APPS_FOLDER     = "License Applications"             # in FOLDER
+INCOMING        = "Incoming"                         # in APPS_FOLDER: where Make saves new applications
+PROCESSED       = "Processed"                        # in INCOMING
+REJECTED        = "Rejected"                         # in INCOMING
+ALERT_STATE     = "clerk-alerts.json"                # in APPS_FOLDER
+SIGNATURE_FOLDER = "Dog License Certificates"        # the Clerk's signature and name files (same as dogs)
+SIGNATURE_FILE  = "Clerk signature.png"
+CLERK_NAME_FILE = "Clerk name.txt"
+
+SEND_FROM   = "luke@winchester.wi.gov"    # real mailbox (clerk@ is a forward, not a mailbox)
+ALERT_TO    = "clerk@winchester.wi.gov"   # change when notify@winchester.wi.gov is live
+ALERT_HOUR, ALERT_LATEST, ALERT_WEEKDAYS = 9, 12, (0, 1, 2, 3, 4)
+CLERK_EMAIL = "clerk@winchester.wi.gov"
+CLERK_PHONE = "715-686-2123"
+TOWN_ADDR   = "7228 CTH W, Winchester, WI 54557"
+
+MAX_FILE_BYTES  = 3_500_000          # each attachment, same as the dog form
+MAX_TOTAL_BYTES = 3_500_000          # all attachments together (Make's request size)
+FILE_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png",
+              "image/heic": "heic", "image/heif": "heif"}
+MAGIC = {"pdf": [b"%PDF"], "jpg": [b"\xff\xd8\xff"], "png": [b"\x89PNG"],
+         "heic": [b"ftyp"], "heif": [b"ftyp"]}
+
+GRAPH   = "https://graph.microsoft.com/v1.0"
+DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+PHONE_RE = re.compile(r"^[0-9()+.\- x]{7,30}$")
+
+BASE_COLUMNS = ["application_id", "submitted", "source", "status"]
+STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number", "fee",
+                 "issued_date", "expires", "attachments", "application_pdf", "issued_pdf",
+                 "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
+
+
+# ── Small helpers ─────────────────────────────────────────────────────
+def s(v):
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def as_date(v):
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    t = s(v).lstrip("'")
+    if not t:
+        return None
+    if re.fullmatch(r"\d{4,5}(\.\d+)?", t):              # Excel serial number
+        return (datetime(1899, 12, 30) + timedelta(days=float(t))).date()
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%Y-%m-%d %H:%M", "%m/%d/%Y %H:%M"):
+        try:
+            return datetime.strptime(t[:16], fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
+def fmt_date(v):
+    d = as_date(v)
+    return d.strftime("%B %-d, %Y") if d else s(v)
+
+
+def money(v):
+    try:
+        return f"${float(v):,.2f}"
+    except (TypeError, ValueError):
+        return s(v)
+
+
+def chicago_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Chicago")).replace(tzinfo=None)
+    except Exception:
+        return datetime.now()
+
+
+def now_stamp():
+    return chicago_now().strftime("%Y-%m-%d %H:%M")
+
+
+def today():
+    return chicago_now().date()
+
+
+def col_letter(i):  # 0-based
+    out, i = "", i + 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        out = chr(65 + r) + out
+    return out
+
+
+def safe_filename(t):
+    return re.sub(r"[^A-Za-z0-9 ._-]+", "", t).strip()[:80] or "file"
+
+
+def path_url(*parts):
+    return "/".join(urllib.parse.quote(p, safe="") for p in parts)
+
+
+def cell(v):
+    """A value as it goes into Excel: text that Excel would read as a formula or a number
+       (phone, ZIP, permit numbers) gets a leading apostrophe."""
+    t = s(v)
+    if t and (t[0] in "=+-@" or re.fullmatch(r"[0-9 ()+.\-]+", t)):
+        return "'" + t
+    return t
+
+
+def norm(v):
+    return re.sub(r"\s+", " ", s(v).lower().lstrip("'")).strip()
+
+
+def columns_for(cfg):
+    names = BASE_COLUMNS + [f[0] for f in cfg["fields"] if f[2] != "check"]
+    names += ["certified"] + [c for c, _ in cfg["checks"]] + [cfg["number_column"]] + STATE_COLUMNS
+    out = []
+    for n in names:
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def license_year_for(cfg, d):
+    m, dd = cfg["term"]["next_year_from"]
+    return d.year + 1 if (d.month, d.day) >= (m, dd) else d.year
+
+
+def expires_for(cfg, year):
+    if cfg["term"].get("kind") == "june30":          # e.g. operator's licenses: July 1 to June 30
+        return date(int(year), 6, 30)
+    return date(int(year), 12, 31)
+
+
+def period_label(cfg, year):
+    """How the license year reads to people: 2027 for a calendar year, 2026-27 for a
+       license that runs July 1, 2026 to June 30, 2027 (stored as 2027, the year it ends)."""
+    y = s(year)
+    if cfg["term"].get("kind") == "june30" and re.fullmatch(r"\d{4}", y):
+        return f"{int(y) - 1}-{y[-2:]}"
+    return y
+
+
+def received_date(item):
+    """The Chicago date SharePoint got the application file (not the date the website
+       sent, which the applicant could change, and not the day this run picked it up)."""
+    t = s(item.get("createdDateTime"))
+    try:
+        from zoneinfo import ZoneInfo
+        d = datetime.strptime(t[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=ZoneInfo("UTC"))
+        return d.astimezone(ZoneInfo("America/Chicago")).date()
+    except Exception:
+        return today()
+
+
+def fee_for(cfg, year, applied):
+    """The fee for an application. With "fee_proration": "monthly" (operator's licenses),
+       the yearly fee x the months left in the license period, counting the month applied
+       in through June, / 12, rounded to the cent at the end: $20 in December = 20 x 7 / 12
+       = $11.67. Never more than the full fee."""
+    full = float(cfg["fee"])
+    if cfg.get("fee_proration") != "monthly":
+        return full
+    end = expires_for(cfg, year)
+    months = (end.year * 12 + end.month) - (applied.year * 12 + applied.month) + 1
+    months = max(1, min(12, months))
+    return round(full * months / 12 + 1e-9, 2)
+
+
+def age_on(born, d):
+    return d.year - born.year - ((d.month, d.day) < (born.month, born.day))
+
+
+def ordinal(n):
+    n = int(n)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+# ── Graph ─────────────────────────────────────────────────────────────
+class Graph:
+    def __init__(self):
+        r = requests.post(
+            f"https://login.microsoftonline.com/{os.environ['AZURE_TENANT_ID']}/oauth2/v2.0/token",
+            data={"client_id": os.environ["AZURE_CLIENT_ID"],
+                  "client_secret": os.environ["AZURE_CLIENT_SECRET"],
+                  "grant_type": "client_credentials",
+                  "scope": "https://graph.microsoft.com/.default"}, timeout=60)
+        r.raise_for_status()
+        self.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    def path(self, *parts):
+        return f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(FOLDER, *parts)}:"
+
+    def get(self, url, **kw):
+        return requests.get(url, headers=self.h, timeout=120, **kw)
+
+    def send(self, method, url, **kw):
+        h = dict(self.h)
+        h.update(kw.pop("headers", {}))
+        return requests.request(method, url, headers=h, timeout=120, **kw)
+
+    def item(self, *parts):
+        r = self.get(self.path(*parts))
+        return r.json() if r.ok else None
+
+    def children(self, *parts):
+        r = self.get(self.path(*parts) + "/children?$top=200")
+        if r.status_code == 404:
+            return []
+        r.raise_for_status()
+        return r.json().get("value", [])
+
+    def download(self, item_id):
+        r = self.get(f"{GRAPH}/drives/{DRIVE_ID}/items/{item_id}/content")
+        r.raise_for_status()
+        return r.content
+
+    def upload(self, parts, data, ctype, rename=False):
+        """Save a file (creating folders on the way). Returns its item (id, webUrl)."""
+        if DRY_RUN:
+            print(f"   [dry run] would save {parts[-1][:12]}…")
+            return {"id": "", "webUrl": "(dry run)"}
+        url = self.path(*parts) + "/content"
+        if rename:
+            url += "?@microsoft.graph.conflictBehavior=rename"
+        r = self.send("PUT", url, data=data, headers={"Content-Type": ctype})
+        r.raise_for_status()
+        return r.json()
+
+    def ensure_folder(self, *parts):
+        if DRY_RUN or self.item(*parts):
+            return
+        parent = self.path(*parts[:-1]) if len(parts) > 1 else f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(FOLDER)}:"
+        r = self.send("POST", parent + "/children",
+                      json={"name": parts[-1], "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})
+        if not r.ok and r.status_code != 409:
+            r.raise_for_status()
+
+    def move(self, item_id, *folder_parts):
+        if DRY_RUN:
+            return True
+        self.ensure_folder(*folder_parts)
+        dest = self.item(*folder_parts)
+        r = self.send("PATCH", f"{GRAPH}/drives/{DRIVE_ID}/items/{item_id}",
+                      json={"parentReference": {"id": dest["id"]},
+                            "@microsoft.graph.conflictBehavior": "rename"})
+        return r.ok
+
+    def send_mail(self, to_addr, subject, html, attachments=()):
+        if DRY_RUN:
+            print(f"   [dry run] would email: {subject[:60]}")
+            return True
+        msg = {"subject": subject, "body": {"contentType": "HTML", "content": html},
+               "toRecipients": [{"emailAddress": {"address": to_addr}}],
+               "replyTo": [{"emailAddress": {"address": CLERK_EMAIL}}]}
+        if attachments:
+            msg["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment", "name": n,
+                                   "contentType": "application/pdf",
+                                   "contentBytes": base64.b64encode(d).decode("ascii")}
+                                  for n, d in attachments]
+        r = self.send("POST", f"{GRAPH}/users/{SEND_FROM}/sendMail",
+                      json={"message": msg, "saveToSentItems": True})
+        if r.status_code == 202:
+            return True
+        print(f"   ! send failed ({r.status_code})")
+        return False
+
+
+# ── Register (License Register.xlsx) ──────────────────────────────────
+class Register:
+    def __init__(self, g):
+        self.g = g
+        self.item = g.item(REGISTER_NAME)
+        if not self.item:
+            self.create()
+        self.url = f"{GRAPH}/drives/{DRIVE_ID}/items/{self.item['id']}" if self.item.get("id") else ""
+        self.headers, self.rows = {}, {}
+        self.load()
+
+    def create(self):
+        """First run: a workbook with one sheet and table per turned-on license."""
+        from openpyxl import Workbook
+        from openpyxl.worksheet.table import Table, TableStyleInfo
+        wb = Workbook()
+        wb.remove(wb.active)
+        for key, cfg in LICENSE_TYPES.items():
+            if not cfg.get("enabled"):
+                continue
+            ws = wb.create_sheet(cfg["sheet"])
+            cols = columns_for(cfg)
+            ws.append(cols)
+            ws.append([""] * len(cols))      # Excel tables need one row; it is ignored
+            t = Table(displayName=cfg["table"], ref=f"A1:{col_letter(len(cols) - 1)}2")
+            t.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+            ws.add_table(t)
+            ws.freeze_panes = "B2"
+            for i in range(len(cols)):
+                ws.column_dimensions[col_letter(i)].width = 18
+        buf = io.BytesIO()
+        wb.save(buf)
+        print("Creating License Register.xlsx")
+        self.item = self.g.upload([REGISTER_NAME], buf.getvalue(),
+                                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    def load(self):
+        from openpyxl import load_workbook
+        if not self.url:                      # dry run on the first run
+            for key, cfg in LICENSE_TYPES.items():
+                if cfg.get("enabled"):
+                    self.headers[key], self.rows[key] = columns_for(cfg), []
+            return
+        wb = load_workbook(io.BytesIO(self.g.download(self.item["id"])), data_only=True)
+        for key, cfg in LICENSE_TYPES.items():
+            if not cfg.get("enabled"):
+                continue
+            if cfg["sheet"] not in wb.sheetnames:
+                self.add_sheet(cfg)
+                self.headers[key], self.rows[key] = columns_for(cfg), []
+                continue
+            vals = list(wb[cfg["sheet"]].iter_rows(values_only=True))
+            headers = [s(h) for h in vals[0]] if vals else []
+            rows = [{h: v for h, v in zip(headers, r)} for r in vals[1:]
+                    if any(x not in (None, "") for x in r) and s(r[0])]
+            self.headers[key] = self.ensure_columns(cfg, headers)
+            self.rows[key] = rows
+
+    def add_sheet(self, cfg):
+        if DRY_RUN:
+            print(f"   [dry run] would add sheet {cfg['sheet']}")
+            return
+        cols = columns_for(cfg)
+        r = self.g.send("POST", self.url + "/workbook/worksheets/add", json={"name": cfg["sheet"]})
+        r.raise_for_status()
+        addr = f"A1:{col_letter(len(cols) - 1)}1"
+        self.patch(cfg["sheet"], addr, [cols])
+        r = self.g.send("POST", self.url + "/workbook/tables/add",
+                        json={"address": f"{cfg['sheet']}!{addr}", "hasHeaders": True})
+        r.raise_for_status()
+        tid = r.json().get("id")
+        self.g.send("PATCH", self.url + f"/workbook/tables/{tid}", json={"name": cfg["table"]})
+        print(f"Added sheet {cfg['sheet']}")
+
+    def ensure_columns(self, cfg, headers):
+        for name in columns_for(cfg):
+            if name in headers:
+                continue
+            if DRY_RUN:
+                print(f"   [dry run] would add column {name}")
+                headers = headers + [name]
+                continue
+            r = self.g.send("POST", self.url + f"/workbook/tables/{cfg['table']}/columns/add", json={"index": None})
+            if not r.ok:
+                print(f" ! could not add column {name} ({r.status_code})")
+                return headers
+            idx = r.json().get("index", len(headers))
+            if self.patch(cfg["sheet"], f"{col_letter(idx)}1", [[name]]):
+                headers = headers + [name]
+                print(f"Added column {name} to {cfg['sheet']}")
+        return headers
+
+    def patch(self, sheet, address, values):
+        if DRY_RUN:
+            return True
+        url = self.url + f"/workbook/worksheets/{urllib.parse.quote(sheet)}/range(address='{address}')"
+        r = self.g.send("PATCH", url, json={"values": values})
+        if not r.ok:
+            print(f"   ! write {sheet}!{address} failed ({r.status_code})")
+        return r.ok
+
+    def add_row(self, key, cfg, values):
+        """Insert at the top of the table (newest first, like the other registers)."""
+        headers = self.headers[key]
+        row = [cell(values.get(h, "")) for h in headers]
+        if DRY_RUN:
+            print(f"   [dry run] would add register row {values.get('application_id')}")
+        else:
+            r = self.g.send("POST", self.url + f"/workbook/tables/{cfg['table']}/rows",
+                            json={"index": 0, "values": [row]})
+            r.raise_for_status()
+        self.rows[key].insert(0, dict(values))
+
+    def sheet_row(self, cfg, app_id):
+        r = self.g.get(self.url + f"/workbook/tables/{cfg['table']}/columns/application_id")
+        r.raise_for_status()
+        for i, v in enumerate(r.json().get("values", [])):
+            if v and s(v[0]) == app_id:
+                return i + 1
+        return None
+
+    def write(self, key, cfg, row, updates):
+        row.update(updates)
+        app_id = s(row.get("application_id"))
+        if DRY_RUN:
+            print(f"   [dry run] would write {sorted(updates)} for {app_id}")
+            return True
+        n = self.sheet_row(cfg, app_id)
+        if not n:
+            print(f"   ! {app_id}: row not found when writing back")
+            return False
+        ok = True
+        headers = self.headers[key]
+        for col, value in updates.items():
+            if col not in headers:
+                print(f"   ! column {col} missing")
+                ok = False
+                continue
+            ok &= self.patch(cfg["sheet"], f"{col_letter(headers.index(col))}{n}", [[cell(value)]])
+        return ok
+
+
+# ── Intake: checking an application ───────────────────────────────────
+def check_application(p):
+    """Returns (license key, cleaned answers, attachments [(key, label, ext, bytes)], problems)."""
+    problems = []
+    key = s(p.get("license_type"))
+    cfg = LICENSE_TYPES.get(key)
+    if not cfg or not cfg.get("enabled"):
+        return key, {}, [], ["unknown license type"]
+    app_id = s(p.get("application_id"))
+    if not re.fullmatch(cfg["prefix"] + r"-\d{8}-[A-Z0-9]{4}", app_id):
+        problems.append("application number")
+    raw = p.get("fields") if isinstance(p.get("fields"), dict) else {}
+    out = {"application_id": app_id}
+    for fkey, label, kind, required, extra in cfg["fields"]:
+        v = raw.get(fkey)
+        t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s(v))
+        if kind == "check":
+            ok = v is True or t.lower() in ("true", "yes", "on", "1")
+            if required and not ok:
+                problems.append(label)
+            out["certified"] = "Yes" if ok else ""
+            continue
+        if not t:
+            if required:
+                problems.append(label)
+            out[fkey] = ""
+            continue
+        if kind == "text" and extra and len(t) > extra:
+            problems.append(f"{label} too long")
+        elif kind == "email" and (not EMAIL_RE.match(t) or len(t) > (extra or 120)):
+            problems.append(label)
+        elif kind == "phone" and not PHONE_RE.match(t):
+            problems.append(label)
+        elif kind == "choice" and t not in extra:
+            problems.append(label)
+        elif kind == "year":
+            y = today().year
+            if not re.fullmatch(r"\d{4}", t) or int(t) not in (y, y + 1):
+                problems.append(label)
+        elif kind == "date":                       # extra = youngest allowed age, if any
+            try:
+                born = date.fromisoformat(t)
+            except ValueError:
+                born = None
+            if not born or born.year < 1900 or born > today() or (extra and age_on(born, today()) < extra):
+                problems.append(label)
+        out[fkey] = t
+    files = []
+    total = 0
+    got = {s(a.get("field")): a for a in (p.get("attachments") or []) if isinstance(a, dict)}
+    for akey, label, required in cfg["attachments"]:
+        a = got.get(akey)
+        if not a or not s(a.get("data")):
+            if required:
+                problems.append(label)
+            continue
+        ext = FILE_TYPES.get(s(a.get("type")).lower())
+        try:
+            data = base64.b64decode(s(a.get("data")), validate=True)
+        except Exception:
+            data = b""
+        total += len(data)
+        if not ext or not data:
+            problems.append(f"{label}: file type")
+            continue
+        if len(data) > MAX_FILE_BYTES:
+            problems.append(f"{label}: file too big")
+            continue
+        head = data[:16]
+        if not any(head.startswith(m) or (m == b"ftyp" and head[4:8] == m) for m in MAGIC[ext]):
+            problems.append(f"{label}: file isn't a real {ext.upper()}")
+            continue
+        files.append((akey, label, ext, data))
+    if total > MAX_TOTAL_BYTES * 1.05:
+        problems.append("attachments too big together")
+    return key, out, files, problems
+
+
+# ── PDFs ──────────────────────────────────────────────────────────────
+SIGNATURE = {"png": None, "name": ""}
+
+
+def load_signature(g):
+    try:
+        r = g.get(g.path(SIGNATURE_FOLDER, SIGNATURE_FILE) + "/content")
+        if r.ok and r.content[:8] == b"\x89PNG\r\n\x1a\n":
+            SIGNATURE["png"] = r.content
+        r = g.get(g.path(SIGNATURE_FOLDER, CLERK_NAME_FILE) + "/content")
+        if r.ok and r.content.strip():
+            SIGNATURE["name"] = r.content.decode("utf-8-sig", "replace").strip().splitlines()[0][:60]
+    except requests.RequestException:
+        pass
+
+
+def fill_form(cfg, row, issued=False):
+    """The Town's form with the answers printed on it. issued=True also fills the
+       'For Town use only' lines."""
+    from pypdf import PdfReader, PdfWriter
+    from reportlab.pdfgen import canvas
+    from reportlab.lib import colors
+
+    spec = cfg["form_pdf"]
+    here = os.path.dirname(os.path.abspath(__file__))
+    reader = PdfReader(os.path.join(here, spec["file"]))
+    page = reader.pages[spec["page"]]
+    W, H = float(page.mediabox.width), float(page.mediabox.height)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(W, H))
+    c.setFillColor(colors.HexColor("#0B2E6B"))
+
+    def put(x, y_line, text, size=9.5, max_w=295):
+        text = s(text).lstrip("'")
+        if not text:
+            return
+        while size > 6 and c.stringWidth(text, "Helvetica", size) > max_w:
+            size -= 0.5
+        while c.stringWidth(text, "Helvetica", size) > max_w and len(text) > 3:
+            text = text[:-2] + "…"
+        c.setFont("Helvetica", size)
+        c.drawString(x, H - y_line + 2.2, text)
+
+    vals = dict(row)
+    for fkey, _, kind, _, _ in cfg["fields"]:
+        if kind == "date":
+            vals[fkey] = fmt_date(row.get(fkey))
+    vals["_signature"] = (f"/s/ {s(row.get('signed_name'))}  (signed online, application {s(row.get('application_id'))})"
+                          if s(row.get("signed_name")) else "")
+    vals["_signed_date"] = fmt_date(row.get("submitted"))
+    signed = as_date(row.get("submitted"))
+    if signed:
+        vals.update(_signed_day=ordinal(signed.day), _signed_month=signed.strftime("%B"),
+                    _signed_yy=signed.strftime("%y"))
+    vals.update(spec.get("fixed", {}))
+    for key, (keys, sep, suffix) in spec.get("joined", {}).items():   # e.g. business, street, town
+        vals[key] = sep.join(s(row.get(k)).lstrip("'") for k in keys if s(row.get(k))) + (suffix if any(s(row.get(k)) for k in keys) else "")
+    if spec.get("footer_fields"):
+        vals["_footer"] = "   ".join(f"{lbl}: {s(row.get(k)).lstrip(chr(39))}" for k, lbl in spec["footer_fields"]
+                                     if s(row.get(k)))
+    if issued:
+        checks = cfg["checks"]
+        vals["_clerk"] = s(row.get(checks[0][0])) if checks else ""
+        vals["_treasurer"] = s(row.get(checks[1][0])) if len(checks) > 1 else ""
+        vals["_number"] = s(row.get(cfg["number_column"]))
+    for field, pos in spec["text"].items():
+        x, y = pos[0], pos[1]
+        max_w = pos[2] if len(pos) > 2 else (92 if field in ("_clerk", "_treasurer", "_number") else 295)
+        put(x, y, vals.get(field, ""), max_w=max_w)
+    c.setStrokeColor(colors.HexColor("#0B2E6B"))
+    c.setLineWidth(1)
+    for field, options in spec.get("circle", {}).items():
+        box = options.get(s(row.get(field)))
+        if box:
+            x0, x1, t, b = box
+            c.ellipse(x0 - 2.5, H - b - 2.5, x1 + 2.5, H - t + 2.5, stroke=1, fill=0)
+    if issued:
+        c.setFont("Helvetica", 7.5)
+        c.drawString(390, H - 755 + 2.2, f"Issued {fmt_date(row.get('issued_date'))}, expires {fmt_date(row.get('expires'))}")
+    c.save()
+
+    from pypdf import PdfReader as R2
+    overlay = R2(io.BytesIO(buf.getvalue())).pages[0]
+    writer = PdfWriter()
+    for i, p in enumerate(reader.pages):
+        if i == spec["page"]:
+            p.merge_page(overlay)
+            if spec.get("crop"):                 # keep one copy of a form printed twice on a page
+                x0, top, x1, bottom = spec["crop"]
+                from pypdf.generic import RectangleObject
+                p.mediabox = p.cropbox = RectangleObject([x0, H - bottom, x1, H - top])
+        writer.add_page(p)
+    writer.add_metadata({"/Title": f"{cfg['name']} {s(row.get('application_id'))}",
+                         "/Author": "Town of Winchester"})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def fill_license(cfg, row):
+    """The license itself, for licenses whose issued document is the Town's own license
+       design (license_pdf in license_types.py), with the blanks filled in."""
+    from pypdf import PdfReader, PdfWriter
+    from reportlab.pdfgen import canvas
+    from reportlab.lib import colors
+    from reportlab.lib.utils import ImageReader
+
+    spec = cfg["license_pdf"]
+    here = os.path.dirname(os.path.abspath(__file__))
+    reader = PdfReader(os.path.join(here, spec["file"]))
+    page = reader.pages[0]
+    W, H = float(page.mediabox.width), float(page.mediabox.height)
+    issued = as_date(row.get("issued_date")) or today()
+    ends = as_date(row.get("expires")) or expires_for(cfg, row.get("license_year"))
+    fee = s(row.get("fee")) or f"{cfg['fee']:.2f}"
+    try:
+        fee = f"{float(fee):,.2f}"
+    except ValueError:
+        pass
+    vals = dict(row)
+    vals.update({
+        "_number": s(row.get(cfg["number_column"])),
+        "_issued_md": f"{issued.strftime('%B')} {ordinal(issued.day)}", "_issued_yy": issued.strftime("%y"),
+        "_issued_day": ordinal(issued.day), "_issued_month": issued.strftime("%B"),
+        "_fee": fee,
+        "_ends_md": f"{ends.strftime('%B')} {ordinal(ends.day)}", "_ends_yy": ends.strftime("%y"),
+        "_given_yy": issued.strftime("%y"),
+        "_clerk_name": SIGNATURE["name"],
+    })
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(W, H))
+    c.setFillColor(colors.black)
+    abbr = lambda d: {1: "Jan.", 2: "Feb.", 8: "Aug.", 9: "Sept.", 10: "Oct.", 11: "Nov.", 12: "Dec."}.get(
+        d.month, d.strftime("%B"))
+    short = {"_issued_md": f"{abbr(issued)} {ordinal(issued.day)}", "_ends_md": f"{abbr(ends)} {ordinal(ends.day)}"}
+    for field, (x, y_bottom, size, max_w) in spec["text"].items():
+        text = s(vals.get(field)).lstrip("'")
+        if not text:
+            continue
+        if field in short and c.stringWidth(text, "Helvetica", min(size, 9)) > max_w and len(text) > len(short[field]):
+            text = short[field]                     # e.g. Sept. 17th where September 17th won't fit
+        while size > 7 and c.stringWidth(text, "Helvetica", size) > max_w:
+            size -= 0.5
+        c.setFont("Helvetica", size)
+        c.drawString(x, H - y_bottom + 2.4, text)
+    sig = spec.get("signature")                  # the Clerk's saved signature, as on dog certificates
+    if sig and SIGNATURE["png"]:
+        x0, x1, y_line, h = sig
+        img = ImageReader(io.BytesIO(SIGNATURE["png"]))
+        iw, ih = img.getSize()
+        w = min(x1 - x0, h * iw / ih)
+        c.drawImage(img, x0 + (x1 - x0 - w) / 2, H - y_line, width=w, height=w * ih / iw, mask="auto")
+    c.save()
+    overlay = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
+    page.merge_page(overlay)
+    writer = PdfWriter()
+    writer.add_page(page)
+    writer.add_metadata({"/Title": f"{cfg['name']} {vals['_number']}", "/Author": "Town of Winchester"})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def license_sheet(cfg, row):
+    """The Town's own license sheet (license_card.py): the employer copy plus two wallet
+       cards, with renewal QR codes on the card backs (page 2, print double-sided, flip on
+       short edge)."""
+    import license_card
+    issued = as_date(row.get("issued_date")) or today()
+    ends = as_date(row.get("expires")) or expires_for(cfg, row.get("license_year"))
+    fee = s(row.get("fee")) or f"{cfg['fee']:.2f}"
+    try:
+        fee = f"{float(fee):,.2f}"
+    except ValueError:
+        pass
+    v = {
+        "number": s(row.get(cfg["number_column"])),
+        "name": s(row.get("name")).lstrip("'"),
+        "premises": s(row.get("employment")).lstrip("'"),
+        "premises_street": s(row.get("premises_street")).lstrip("'"),
+        "premises_city": cfg.get("premises_city", ""),
+        "issued": issued, "ends": ends, "fee": fee,
+        # the license after this one: July 1 of the end year to June 30 the year after
+        "next_period": f"{ends.year}-{str(ends.year + 1)[-2:]}",
+        "renew_url": s(cfg.get("apply_url")),
+        "signature_png": SIGNATURE["png"],
+        "clerk_name": SIGNATURE["name"],
+    }
+    return getattr(license_card, cfg["license_sheet"] + "_sheet")(v)
+
+
+# ── Email HTML ────────────────────────────────────────────────────────
+def detail_rows(pairs):
+    trs = "".join(
+        f'<tr><td style="padding:6px 14px 6px 0;vertical-align:top;font-weight:600;color:#555;font-size:13px;">{escape(k)}</td>'
+        f'<td style="padding:6px 0;vertical-align:top;color:#222;font-size:14px;">{escape(s(v).lstrip(chr(39)))}</td></tr>'
+        for k, v in pairs if s(v))
+    return f'<table style="border-collapse:collapse;margin:18px 0;width:100%;">{trs}</table>'
+
+
+def wrap(cfg, headline, body_html):
+    return (
+        '<!DOCTYPE html><html><head><meta charset="utf-8"></head>'
+        '<body style="margin:0;padding:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">'
+        '<div style="max-width:640px;margin:0 auto;background:#fff;">'
+        '<div style="background:#193C3C;padding:18px 26px;">'
+        '<div style="color:#A59664;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;">Town of Winchester, Wisconsin</div>'
+        f'<div style="color:#fff;font-size:16px;margin-top:2px;">{escape(cfg["name"])}</div></div>'
+        f'<div style="padding:28px 26px;"><h1 style="margin:0 0 14px 0;color:#193C3C;font-size:22px;line-height:1.25;">{escape(headline)}</h1>'
+        f'<div style="color:#222;font-size:15px;line-height:1.55;">{body_html}</div></div>'
+        '<div style="background:#F5F2EC;padding:16px 26px;color:#6b5f3e;font-size:11px;line-height:1.55;text-align:center;">'
+        f'Town of Winchester &middot; {escape(TOWN_ADDR)}<br>{escape(CLERK_PHONE)} &middot; '
+        f'<a href="mailto:{CLERK_EMAIL}" style="color:#00505A;">{CLERK_EMAIL}</a></div>'
+        '</div></body></html>')
+
+
+def button(href, label):
+    return (f'<p style="margin:18px 0;"><a href="{escape(href)}" style="display:inline-block;background:#00505A;color:#fff;'
+            f'text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:600;">{escape(label)}</a></p>')
+
+
+def hello(cfg, row):
+    name = s(row.get(cfg["greeting_field"]))
+    return f"Hello {escape(name)}," if name else "Hello,"
+
+
+def confirmation_email(cfg, row):
+    paid = s(row.get("payment_status")).lower() == "paid"
+    fee = s(row.get("fee")) or cfg["fee"]
+    body = (f"<p>{hello(cfg, row)} we received your application for a {escape(period_label(cfg, row.get('license_year')))} "
+            f"{escape(cfg['name'])} for <strong>{escape(s(row.get(cfg['title_field'])))}</strong>. "
+            "A copy of the form you filled in is attached.</p>")
+    body += detail_rows([("Application number", row.get("application_id")),
+                         (cfg.get("year_label", "Permit year"), period_label(cfg, row.get("license_year")))]
+                        + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])]
+                        + [("Fee", money(fee) + " fee"),
+                           ("Payment", "Received" if paid else "Not received yet")])
+    if not paid and cfg.get("pay_link"):
+        body += "<p>If you haven't paid yet, you can pay the fee online now:</p>" + button(
+            cfg["pay_link"], f"Pay the {money(fee)} fee with QuickBooks")
+    body += ("<p>" + escape(cfg.get("review_text", "The Town Clerk and Treasurer will review your application and "
+             "attachments. Once it's approved, you'll get an email with your authorization number and a copy of the "
+             "approved form.")) + "</p>"
+             f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>")
+    return wrap(cfg, "Application received", body)
+
+
+def issued_email(cfg, row, reissue=False):
+    body = (f"<p>{hello(cfg, row)} your {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} for "
+            f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> has been "
+            f"{escape(cfg.get('issued_word', 'approved'))}. "
+            f"{escape(cfg.get('issued_attached', 'Your copy of the approved form is attached.'))}</p>")
+    if reissue:
+        body += "<p>This updated copy replaces the one we sent earlier.</p>"
+    body += detail_rows([(cfg.get("number_label", "Authorization number"), row.get(cfg["number_column"]))]
+                        + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])]
+                        + [("Valid through", fmt_date(row.get("expires")))])
+    note = cfg.get("issued_note", "Please put your authorization number on each quarterly accommodations tax return. "
+                                  "Returns and payment go to the Town Treasurer.")
+    if note:
+        body += f"<p>{escape(note)}</p>"
+    body += f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>"
+    return wrap(cfg, cfg.get("issued_headline", "Your authorization is approved"), body)
+
+
+def renewal_email(cfg, row, next_year):
+    body = (f"<p>{hello(cfg, row)} your {escape(cfg['name'])} for "
+            f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> ends on "
+            f"{escape(fmt_date(row.get('expires')))}. Please renew it for {next_year} before "
+            f"{escape(cfg['renewal_deadline_text'])}. The renewal fee is {money(cfg['fee'])}.</p>")
+    body += detail_rows([(cfg.get("number_label", "Authorization number"), row.get(cfg["number_column"]))]
+                        + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])])
+    body += button(cfg["apply_url"], "Renew online")
+    body += f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>"
+    return wrap(cfg, f"Time to renew for {next_year}", body)
+
+
+# ── Steps ─────────────────────────────────────────────────────────────
+def intake(g, reg, alerts):
+    files = [f for f in g.children(APPS_FOLDER, INCOMING) if "file" in f and f["name"].endswith(".json")]
+    for f in sorted(files, key=lambda x: x.get("createdDateTime", "")):
+        try:
+            p = json.loads(g.download(f["id"]).decode("utf-8"))
+        except Exception:
+            p = {}
+        key, vals, atts, problems = check_application(p if isinstance(p, dict) else {})
+        app_id = vals.get("application_id") or "(no number)"
+        cfg = LICENSE_TYPES.get(key)
+        if cfg and any(s(r.get("application_id")) == app_id for r in reg.rows.get(key, [])):
+            problems = ["already in the register"]
+        if problems:
+            print(f" - {app_id}: rejected ({'; '.join(problems)[:200]})")
+            g.move(f["id"], APPS_FOLDER, INCOMING, REJECTED)
+            alerts.append(("Application not added", app_id, "Problems: " + "; ".join(problems)))
+            continue
+        applied = received_date(f)
+        year = vals.get("license_year") or str(license_year_for(cfg, applied))
+        base = [APPS_FOLDER, cfg["folder"], year]
+        g.ensure_folder(APPS_FOLDER)
+        g.ensure_folder(APPS_FOLDER, cfg["folder"])
+        g.ensure_folder(*base)
+        links = []
+        for akey, label, ext, data in atts:
+            ctype = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}.get(ext, "application/octet-stream")
+            it = g.upload(base + [f"{app_id} - {safe_filename(label)}.{ext}"], data, ctype, rename=True)
+            links.append(it.get("webUrl", ""))
+        vals.update({
+            "submitted": s(p.get("submitted"))[:16] or now_stamp(),
+            "source": "Online", "status": "Received", "license_year": year,
+            "payment_status": "Pending", "payment_type": "Online (QuickBooks)" if cfg.get("pay_link") else "",
+            "fee": f"{fee_for(cfg, year, applied):.2f}", "expires": expires_for(cfg, year).isoformat(),
+            "attachments": " ".join(links),
+        })
+        pdf = fill_form(cfg, vals)
+        it = g.upload(base + [f"{app_id} - Application.pdf"], pdf, "application/pdf", rename=True)
+        vals["application_pdf"] = it.get("webUrl", "")
+        reg.add_row(key, cfg, vals)
+        g.move(f["id"], APPS_FOLDER, INCOMING, PROCESSED)
+        alerts.append(("New application", app_id, "Check payment, then fill in: " +
+                       ", ".join(lbl for _, lbl in cfg["checks"])))
+        print(f" + {app_id}: added")
+
+
+def confirmations(g, reg):
+    for key, rows in reg.rows.items():
+        cfg = LICENSE_TYPES[key]
+        for row in rows:
+            if s(row.get("confirmation_sent")) or s(row.get("source")) != "Online":
+                continue
+            to = s(row.get(cfg["email_field"]))
+            if not EMAIL_RE.match(to):
+                continue
+            app_id = s(row.get("application_id"))
+            pdf = fill_form(cfg, row)
+            if g.send_mail(to, f"Application received: {cfg['name']} {app_id}", confirmation_email(cfg, row),
+                           [(f"{app_id} - Application.pdf", pdf)]):
+                reg.write(key, cfg, row, {"confirmation_sent": now_stamp()})
+                print(f" > {app_id}: confirmation sent")
+
+
+def number_series(cfg, row):
+    """Which series a new number belongs to. "issue_year" (operator's licenses): the
+       calendar year it is issued, so numbers start over on January 1. Otherwise the
+       license year."""
+    if cfg.get("number_series") == "issue_year":
+        d = as_date(row.get("issued_date")) or today()
+        return str(d.year)
+    return s(row.get("license_year"))
+
+
+def next_number(cfg, rows, row=None):
+    """The next {seq}. With number_per_year, numbers start over each year (the license
+       year, or the issue year when number_series is "issue_year"), and first_number is
+       {year: first seq} for the year(s) that started before this system; a later year
+       with no numbers yet starts at 1."""
+    rx = re.compile(cfg["number_regex"])
+    per_year = cfg.get("number_per_year") and row is not None
+    year = number_series(cfg, row) if row is not None else ""
+    if per_year and cfg.get("number_series") == "issue_year":
+        pool = [r for r in rows if s(r.get(cfg["number_column"])).startswith(year + "-")]
+    elif per_year:
+        pool = [r for r in rows if s(r.get("license_year")) == year]
+    else:
+        pool = rows
+    seqs = [int(m.group(1)) for r in pool for m in [rx.match(s(r.get(cfg["number_column"])))] if m]
+    if seqs:
+        return max(seqs) + 1
+    first = cfg.get("first_number")
+    if per_year:
+        first = first or {}
+        if year in first:
+            return first[year]
+        if first and re.fullmatch(r"\d{4}", year) and int(year) > max(int(k) for k in first):
+            return 1
+        return None
+    return first
+
+
+def issue(g, reg, alerts):
+    for key, rows in reg.rows.items():
+        cfg = LICENSE_TYPES[key]
+        for row in rows:
+            status = s(row.get("status"))
+            app_id = s(row.get("application_id"))
+            if status in ("Void", "Denied", "Withdrawn"):
+                continue
+            ready = (s(row.get("payment_status")).lower() == "paid"
+                     and all(s(row.get(c)) for c, _ in cfg["checks"]))
+            if status != "Issued" and ready:
+                number = s(row.get(cfg["number_column"]))
+                if not number:
+                    seq = next_number(cfg, rows, row)
+                    if seq is None:
+                        alerts.append(("Starting number needed", app_id,
+                                       f"Set first_number for {cfg['name']} in license_types.py, "
+                                       "or type the number in the register yourself."))
+                        continue
+                    ly = s(row.get("license_year"))
+                    iy = str((as_date(row.get("issued_date")) or today()).year)
+                    number = cfg["number_format"].format(seq=seq, yy=ly[-2:], yyyy=ly, issued_yyyy=iy,
+                                                         start=(int(ly) - 1) if ly.isdigit() else ly)
+                upd = {"status": "Issued", cfg["number_column"]: number,
+                       "issued_date": s(row.get("issued_date")) or today().isoformat()}
+                if not s(row.get("expires")):
+                    upd["expires"] = expires_for(cfg, row.get("license_year")).isoformat()
+                reg.write(key, cfg, row, upd)
+                status = "Issued"
+                print(f" * {app_id}: issued")
+            if status == "Issued" and not s(row.get("license_sent")):
+                if cfg.get("license_sheet"):
+                    pdf, doc = license_sheet(cfg, row), "License"
+                    if not s(cfg.get("apply_url")):
+                        alerts.append(("Renewal QR code left off", app_id,
+                                       f"Set apply_url for {cfg['name']} in license_types.py to the "
+                                       "online form's page; until then the cards say to contact the Clerk."))
+                elif cfg.get("license_pdf"):
+                    pdf, doc = fill_license(cfg, row), "License"
+                else:
+                    pdf, doc = fill_form(cfg, row, issued=True), "Approved"
+                year = s(row.get("license_year"))
+                it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+                to = s(row.get(cfg["email_field"]))
+                sent = True
+                if EMAIL_RE.match(to):
+                    sent = g.send_mail(to, f"{cfg.get('issued_subject', 'Approved')}: {cfg['name']} {s(row.get(cfg['number_column']))}",
+                                       issued_email(cfg, row, reissue=bool(s(row.get("issued_pdf")))),
+                                       [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)])
+                if sent:
+                    reg.write(key, cfg, row, {"license_sent": now_stamp(), "issued_pdf": it.get("webUrl", "")})
+                    print(f" > {app_id}: {doc.lower()} copy sent")
+
+
+def renewals(g, reg):
+    t = today()
+    for key, rows in reg.rows.items():
+        cfg = LICENSE_TYPES[key]
+        if not cfg.get("renewal_notice"):            # reminders off for this license
+            continue
+        m, d = cfg["renewal_notice"]
+        if (t.month, t.day) < (m, d):
+            continue
+        nxt = t.year + 1
+        applied = {tuple(norm(r.get(k)) for k in cfg["renewal_key"])
+                   for r in rows if s(r.get("license_year")) == str(nxt) and s(r.get("status")) not in ("Void", "Withdrawn")}
+        for row in rows:
+            if (s(row.get("status")) != "Issued" or s(row.get("license_year")) != str(t.year)
+                    or s(row.get("renewal_notice_sent"))):
+                continue
+            if tuple(norm(row.get(k)) for k in cfg["renewal_key"]) in applied:
+                continue
+            to = s(row.get(cfg["email_field"]))
+            if EMAIL_RE.match(to) and g.send_mail(to, f"Time to renew: {cfg['name']} for {nxt}",
+                                                  renewal_email(cfg, row, nxt)):
+                reg.write(key, cfg, row, {"renewal_notice_sent": now_stamp()})
+                print(f" > {s(row.get('application_id'))}: renewal reminder sent")
+
+
+def waiting_items(reg):
+    out = []
+    for key, rows in reg.rows.items():
+        cfg = LICENSE_TYPES[key]
+        for row in rows:
+            if s(row.get("status")) in ("Issued", "Void", "Denied", "Withdrawn"):
+                continue
+            need = []
+            if s(row.get("payment_status")).lower() != "paid":
+                need.append("payment")
+            need += [lbl for c, lbl in cfg["checks"] if not s(row.get(c))]
+            if need:
+                out.append((cfg["name"], s(row.get("application_id")), "Waiting on: " + ", ".join(need)))
+    return out
+
+
+def clerk_emails(g, reg, alerts):
+    state_parts = [APPS_FOLDER, ALERT_STATE]
+    st = {}
+    it = g.item(*state_parts)
+    if it:
+        try:
+            st = json.loads(g.download(it["id"]).decode("utf-8"))
+        except Exception:
+            st = {}
+    now = chicago_now()
+    waiting = waiting_items(reg)
+    morning = (now.weekday() in ALERT_WEEKDAYS and ALERT_HOUR <= now.hour < ALERT_LATEST
+               and st.get("last_digest") != now.date().isoformat())
+    if not alerts and not (morning and waiting):
+        return
+    items = [(a, b, c) for a, b, c in alerts] + ([("Still waiting", b, c) for _, b, c in waiting] if morning else [])
+    lis = "".join(f"<li><strong>{escape(a)}</strong>: {escape(b)}. {escape(c)}</li>" for a, b, c in items)
+    html = wrap({"name": "Licenses"}, "Licenses waiting on you",
+                f"<ul>{lis}</ul><p>Open License Register.xlsx in Records Archive &gt; Permits &gt; {escape(FOLDER)}.</p>")
+    if g.send_mail(ALERT_TO, f"Licenses: {len(items)} item(s) need you", html):
+        if morning:
+            st["last_digest"] = now.date().isoformat()
+        g.upload(state_parts, json.dumps(st).encode(), "application/json")
+
+
+def main():
+    print("Licenses run" + (" (dry run)" if DRY_RUN else ""))
+    g = Graph()
+    for parts in ([APPS_FOLDER], [APPS_FOLDER, INCOMING]):
+        g.ensure_folder(*parts)
+    reg = Register(g)
+    load_signature(g)
+    alerts = []
+    steps = (("intake", lambda: intake(g, reg, alerts)), ("confirmations", lambda: confirmations(g, reg)),
+             ("issue", lambda: issue(g, reg, alerts)), ("renewals", lambda: renewals(g, reg)),
+             ("clerk emails", lambda: clerk_emails(g, reg, alerts)))
+    failed = False
+    for name, fn in steps:
+        try:
+            fn()
+        except Exception as e:          # keep going; one bad step shouldn't stop the rest
+            failed = True
+            print(f" ! {name} failed: {type(e).__name__}")
+    print("Done")
+    if failed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
