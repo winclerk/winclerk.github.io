@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T16:53:56Z",
+  "updated": "2026-12-17T17:57:03Z",
   "permits": [
     {
       "id": "2026-ROW-08",
@@ -1101,7 +1101,7 @@
       "endDate": "2026-12-31",
       "traffic": "Flaggers",
       "contactName": "Darren Nyrose",
-      "contactPhone": "(608) 844-9820",
+      "contactPhone": "608-844-9820",
       "geoType": "line",
       "coordinates": [
         [
@@ -1162,7 +1162,7 @@
       "endDate": "2026-12-31",
       "traffic": "Flaggers",
       "contactName": "Darren Nyrose",
-      "contactPhone": "(608) 844-9820",
+      "contactPhone": "608-844-9820",
       "geoType": "line",
       "coordinates": [
         [
@@ -1215,7 +1215,7 @@
       "endDate": "2026-12-31",
       "traffic": "Flaggers",
       "contactName": "Darren Nyrose",
-      "contactPhone": "(608) 844-9820",
+      "contactPhone": "608-844-9820",
       "geoType": "line",
       "coordinates": [
         [
@@ -1922,7 +1922,7 @@
       "endDate": "2027-03-09",
       "traffic": "Lane closure",
       "contactName": "Chonburi Thao",
-      "contactPhone": "6518704341",
+      "contactPhone": "651-870-4341",
       "geoType": "line",
       "coordinates": [
         [
@@ -2079,7 +2079,7 @@
       "endDate": "2027-10-26",
       "traffic": "Lane closure",
       "contactName": "Chonburi Thao",
-      "contactPhone": "6518704341",
+      "contactPhone": "651-870-4341",
       "geoType": "multiline",
       "segments": [
         [

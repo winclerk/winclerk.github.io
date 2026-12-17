@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T16:54:00Z",
+  "updated": "2026-12-17T17:57:11Z",
   "permits": {
     "sub:2026-08-21T00:22:55.508Z": {
       "public": "81eea9c61cafa84d7269cd417331a2942419c1d7730989d49e0b64426899f94a"
@@ -47,16 +47,16 @@
       "public": "96d8aa99fe52227f68583755706e0ec9ba33688fd1cac4b5a23edcd7b52cfc72"
     },
     "2026-RC-04": {
-      "public": "9e46e51c6beae2add9b682e7efb3682dfb68b6c4bb4e890b99da555232c259da"
+      "public": "35e036961f06906c9a01c8ce08c62d231860d1ce9a2f2f1da786f4bb0c79e1f1"
     },
     "2026-RC-03": {
-      "public": "1b8e68dc4668a1c235b233994e02cd800a713c0ebdec1e713c303ca63745caa3"
+      "public": "e5368fa79cf21956c4e00ef674c2b8be423453258662a0414076d42157630d16"
     },
     "2026-RC-02": {
-      "public": "c8fc4eb4dbab6b492c1015403ac87478082057ef560ead92f45186daed8f77d7"
+      "public": "caacda82e45af3f54b27ed1308bef8506933932cb047e5cff1980e88acbd5ab5"
     },
     "2026-RC-01": {
-      "public": "61142fa690982b67d378333a1d47bed0c3d52a65c4e054e7261a3a21e5770abb"
+      "public": "8d9ed18e47397d5d90401963ad00f31bf80242b13af9d17d6079df841bacffad"
     },
     "2026-ROW-09": {
       "public": "a1d71cb2bee63fd8fd5cdfc90be04287cbf5411971adc9ac515d5d1039de6af6"
@@ -68,10 +68,10 @@
       "public": "e23bc8747245d70d339e6797d994eafb766aaa8c330e9c1bd1f9e05ec83e39c5"
     },
     "2026-ROW-11": {
-      "public": "17fb95f85ec3d30fb921e0e8f6aac05d9395c1dd502eee815c3637a69917d794"
+      "public": "26862812ae8a3d8046fbd09171c284ad9391600f5c0c9612efa1c7691c896a79"
     },
     "2026-ROW-13": {
-      "public": "209c1e8a83839a40fe322e24e30c032e029c889a13c4e7411b32aa08ca89cbbb"
+      "public": "9a93d4b511360a2bfedbbb8b34a0d601ba5fe232ad1ec048e7ec2859d4ac6830"
     },
     "2026-RC-05": {
       "public": "93c14826eca82e2398c973d853636f6f8a40fb9d27ea0b7b0c7066d38daefb79"
