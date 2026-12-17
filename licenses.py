@@ -26,6 +26,9 @@ for every license that is turned on there:
      of an issued license that ends this year who hasn't applied for next year.
   5. CLERK EMAILS: one email when something new needs the Clerk, and one each
      weekday morning while anything still waits.
+  0. CLERK HUB NOTES (first): the Clerk Hub's Licenses tab saves notes in
+     License Applications/Requests (mark paid, check done, resend); each is applied to the
+     register and filed in Requests/Processed with its result.
 
 The register (License Register.xlsx in 2026 and Newer) is created on the first run,
 with one sheet and table per license. Missing columns are added at the far right.
@@ -65,6 +68,8 @@ INCOMING        = "Incoming"                         # in APPS_FOLDER: where Mak
 PROCESSED       = "Processed"                        # in INCOMING
 REJECTED        = "Rejected"                         # in INCOMING
 ALERT_STATE     = "clerk-alerts.json"                # in APPS_FOLDER
+REQUESTS        = "Requests"                         # in APPS_FOLDER: notes the Clerk Hub saves
+REQUESTS_DONE   = "Processed"                        # in REQUESTS: each note, with what was done
 SIGNATURE_FOLDER = "Dog License Certificates"        # the Clerk's signature and name files (same as dogs)
 SIGNATURE_FILE  = "Clerk signature.png"
 CLERK_NAME_FILE = "Clerk name.txt"
@@ -87,8 +92,29 @@ GRAPH   = "https://graph.microsoft.com/v1.0"
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 PHONE_RE = re.compile(r"^[0-9()+.\- x]{7,30}$")
+_PHONE_EXT = re.compile(r"^(.*?)[\s,]*(?:x|ext\.?|extension)\s*(\d{1,6})\s*$", re.I)
+
+
+def format_phone(value):
+    """123-456-7890 (with ' ext. N' kept) for a 10-digit US number or 1 + 10 digits;
+       None when it isn't one, so the caller can keep what was typed (Luke, Dec 17, 2026)."""
+    text = s(value)
+    ext = ""
+    m = _PHONE_EXT.match(text)
+    if m:
+        text, ext = m.group(1), f" ext. {m.group(2)}"
+    if not text or re.search(r"[A-Za-z]", text):
+        return None
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10 or digits[0] in "01":
+        return None
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}{ext}"
 
 BASE_COLUMNS = ["application_id", "submitted", "source", "status"]
+PAY_METHODS = {"Cash": "Cash", "Check": "Check", "QuickBooks": "Online (QuickBooks)"}   # Clerk Hub choices
+REQUEST_NAME_RE = re.compile(r"^request-([A-Z]{3}-\d{8}-[A-Z0-9]{4})-(\d{1,15})\.json$")
 STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number", "fee",
                  "issued_date", "expires", "attachments", "application_pdf", "issued_pdf",
                  "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
@@ -180,7 +206,9 @@ def norm(v):
 
 def columns_for(cfg):
     names = BASE_COLUMNS + [f[0] for f in cfg["fields"] if f[2] != "check"]
-    names += ["certified"] + [c for c, _ in cfg["checks"]] + [cfg["number_column"]] + STATE_COLUMNS
+    # license_year is set at intake for every license; it is listed here so it is kept in the
+    # register even when the form doesn't ask for it (operator's licenses)
+    names += ["license_year", "certified"] + [c for c, _ in cfg["checks"]] + [cfg["number_column"]] + STATE_COLUMNS
     out = []
     for n in names:
         if n not in out:
@@ -191,6 +219,17 @@ def columns_for(cfg):
 def license_year_for(cfg, d):
     m, dd = cfg["term"]["next_year_from"]
     return d.year + 1 if (d.month, d.day) >= (m, dd) else d.year
+
+
+def year_for_application(cfg, vals, applied):
+    """The license year an application is for: the one running on the day it arrived, or the
+       next one when its answers match the license type's "next_year_if" (operator's licenses:
+       a renewal from someone who already holds a license for the current year)."""
+    year = license_year_for(cfg, applied)
+    rule = cfg.get("next_year_if")
+    if rule and all(s(vals.get(k)) == v for k, v in rule.items()):
+        year += 1
+    return year
 
 
 def expires_for(cfg, year):
@@ -312,6 +351,12 @@ class Graph:
                       json={"parentReference": {"id": dest["id"]},
                             "@microsoft.graph.conflictBehavior": "rename"})
         return r.ok
+
+    def delete(self, item_id):
+        if DRY_RUN:
+            return True
+        r = self.send("DELETE", f"{GRAPH}/drives/{DRIVE_ID}/items/{item_id}")
+        return r.ok or r.status_code == 404
 
     def send_mail(self, to_addr, subject, html, attachments=()):
         if DRY_RUN:
@@ -488,14 +533,30 @@ def check_application(p):
         problems.append("application number")
     raw = p.get("fields") if isinstance(p.get("fields"), dict) else {}
     out = {"application_id": app_id}
+
+    def needed(req):
+        """required may be True/False or (field, value): required only when that answer was given.
+        A conditional answer that doesn't apply (its condition isn't met) is not kept."""
+        if isinstance(req, (tuple, list)):
+            f, val = req
+            return s(out.get(f) if f in out else raw.get(f)) == val, True
+        return bool(req), False
+
     for fkey, label, kind, required, extra in cfg["fields"]:
         v = raw.get(fkey)
         t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s(v))
+        required, conditional = needed(required)
+        if conditional and not required:
+            out[fkey] = ""
+            continue
         if kind == "check":
             ok = v is True or t.lower() in ("true", "yes", "on", "1")
             if required and not ok:
                 problems.append(label)
             out["certified"] = "Yes" if ok else ""
+            continue
+        if kind == "flag":                          # an optional tick box, kept as Yes or blank
+            out[fkey] = "Yes" if (v is True or t.lower() in ("true", "yes", "on", "1")) else ""
             continue
         if not t:
             if required:
@@ -508,6 +569,8 @@ def check_application(p):
             problems.append(label)
         elif kind == "phone" and not PHONE_RE.match(t):
             problems.append(label)
+        elif kind == "phone":
+            t = format_phone(t) or t                # 123-456-7890 whenever it's a 10-digit number
         elif kind == "choice" and t not in extra:
             problems.append(label)
         elif kind == "year":
@@ -522,10 +585,14 @@ def check_application(p):
             if not born or born.year < 1900 or born > today() or (extra and age_on(born, today()) < extra):
                 problems.append(label)
         out[fkey] = t
+    nb = cfg.get("no_business")                     # (flag, field, wording): no specific business
+    if nb and out.get(nb[0]) == "Yes":
+        out[nb[1]] = nb[2]
     files = []
     total = 0
     got = {s(a.get("field")): a for a in (p.get("attachments") or []) if isinstance(a, dict)}
     for akey, label, required in cfg["attachments"]:
+        required, _ = needed(required)
         a = got.get(akey)
         if not a or not s(a.get("data")):
             if required:
@@ -609,7 +676,8 @@ def fill_form(cfg, row, issued=False):
                     _signed_yy=signed.strftime("%y"))
     vals.update(spec.get("fixed", {}))
     for key, (keys, sep, suffix) in spec.get("joined", {}).items():   # e.g. business, street, town
-        vals[key] = sep.join(s(row.get(k)).lstrip("'") for k in keys if s(row.get(k))) + (suffix if any(s(row.get(k)) for k in keys) else "")
+        # the town line goes on only when every part is there ("Not specified" stands alone)
+        vals[key] = sep.join(s(row.get(k)).lstrip("'") for k in keys if s(row.get(k))) + (suffix if all(s(row.get(k)) for k in keys) else "")
     if spec.get("footer_fields"):
         vals["_footer"] = "   ".join(f"{lbl}: {s(row.get(k)).lstrip(chr(39))}" for k, lbl in spec["footer_fields"]
                                      if s(row.get(k)))
@@ -733,7 +801,8 @@ def license_sheet(cfg, row):
         "name": s(row.get("name")).lstrip("'"),
         "premises": s(row.get("employment")).lstrip("'"),
         "premises_street": s(row.get("premises_street")).lstrip("'"),
-        "premises_city": cfg.get("premises_city", ""),
+        # no town line under "Not specified"
+        "premises_city": cfg.get("premises_city", "") if s(row.get("premises_street")) else "",
         "issued": issued, "ends": ends, "fee": fee,
         # the license after this one: July 1 of the end year to June 30 the year after
         "next_period": f"{ends.year}-{str(ends.year + 1)[-2:]}",
@@ -790,9 +859,24 @@ def confirmation_email(cfg, row):
                         + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])]
                         + [("Fee", money(fee) + " fee"),
                            ("Payment", "Received" if paid else "Not received yet")])
-    if not paid and cfg.get("pay_link"):
+    link = cfg.get("pay_link")
+    if link and cfg.get("pay_link_full_fee_only"):          # one fixed link only matches the full fee
+        try:
+            if abs(float(fee) - float(cfg["fee"])) > 0.005:
+                link = None
+        except (TypeError, ValueError):
+            link = None
+    if not paid and link:
         body += "<p>If you haven't paid yet, you can pay the fee online now:</p>" + button(
-            cfg["pay_link"], f"Pay the {money(fee)} fee with QuickBooks")
+            link, f"Pay the {money(fee)} fee with QuickBooks")
+    offline = cfg.get("pay_offline")                        # check or cash: who to pay and where
+    if not paid and offline:
+        lead = (f"You can also pay by {offline['methods']}." if link
+                else f"Please pay the {money(fee)} fee by {offline['methods']}.")
+        body += (f"<p>{escape(lead)} Make checks payable to {escape(offline['payee'])} and mail or bring them "
+                 f"to {escape(offline['address'])}.</p>")
+    if cfg.get("confirm_note"):
+        body += f"<p><strong>{escape(cfg['confirm_note'])}</strong></p>"
     body += ("<p>" + escape(cfg.get("review_text", "The Town Clerk and Treasurer will review your application and "
              "attachments. Once it's approved, you'll get an email with your authorization number and a copy of the "
              "approved form.")) + "</p>"
@@ -849,7 +933,7 @@ def intake(g, reg, alerts):
             alerts.append(("Application not added", app_id, "Problems: " + "; ".join(problems)))
             continue
         applied = received_date(f)
-        year = vals.get("license_year") or str(license_year_for(cfg, applied))
+        year = vals.get("license_year") or str(year_for_application(cfg, vals, applied))
         base = [APPS_FOLDER, cfg["folder"], year]
         g.ensure_folder(APPS_FOLDER)
         g.ensure_folder(APPS_FOLDER, cfg["folder"])
@@ -862,7 +946,10 @@ def intake(g, reg, alerts):
         vals.update({
             "submitted": s(p.get("submitted"))[:16] or now_stamp(),
             "source": "Online", "status": "Received", "license_year": year,
-            "payment_status": "Pending", "payment_type": "Online (QuickBooks)" if cfg.get("pay_link") else "",
+            "payment_status": "Pending",
+            # a prorated fee can't use the fixed link, so it's check or cash (filled in when marked paid)
+            "payment_type": "Online (QuickBooks)" if cfg.get("pay_link") and not (
+                cfg.get("pay_link_full_fee_only") and abs(fee_for(cfg, year, applied) - float(cfg["fee"])) > 0.005) else "",
             "fee": f"{fee_for(cfg, year, applied):.2f}", "expires": expires_for(cfg, year).isoformat(),
             "attachments": " ".join(links),
         })
@@ -874,6 +961,142 @@ def intake(g, reg, alerts):
         alerts.append(("New application", app_id, "Check payment, then fill in: " +
                        ", ".join(lbl for _, lbl in cfg["checks"])))
         print(f" + {app_id}: added")
+
+
+# ── Clerk Hub notes ───────────────────────────────────────────────────
+# The Clerk Hub's Licenses tab doesn't edit the register itself. It saves a small note,
+# request-<application number>-<time>.json, in License Applications/Requests and starts
+# this workflow. Each note is checked, applied to the register, then saved in
+# Requests/Processed with its result ("done: ..." / "not changed: ..." / "refused: ...")
+# so the hub can show what happened. Kinds:
+#   mark-paid   payment_type (Cash, Check, QuickBooks), payment_date, check_number for a check
+#   check-done  check (a check column of that license), date, initials (optional)
+#   resend      email the issued license again (clears license_sent)
+def note_day(note, key):
+    t = s(note.get(key)) or today().isoformat()
+    try:
+        d = datetime.strptime(t, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "bad date"
+    if d > today():
+        return None, "date is in the future"
+    return d, None
+
+
+def check_request(note, app_id, cfg):
+    """(clean request, None) or (None, why it was refused)."""
+    if not isinstance(note, dict):
+        return None, "not readable"
+    kind = s(note.get("kind"))
+    if s(note.get("application_id")) != app_id:
+        return None, "application number doesn't match the file name"
+    if kind == "mark-paid":
+        method = s(note.get("payment_type"))
+        if method not in PAY_METHODS:
+            return None, "unknown payment method"
+        check = s(note.get("check_number")) if method == "Check" else ""
+        if method == "Check" and not re.fullmatch(r"\d{1,12}", check):
+            return None, "check number missing or not a number"
+        d, why = note_day(note, "payment_date")
+        if why:
+            return None, why
+        return {"kind": kind, "method": method, "check": check, "day": d}, None
+    if kind == "check-done":
+        col = s(note.get("check"))
+        if col not in [c for c, _ in cfg["checks"]]:
+            return None, "unknown check"
+        initials = s(note.get("initials")).upper()
+        if initials and not re.fullmatch(r"[A-Z]{1,4}", initials):
+            return None, "initials should be 1 to 4 letters"
+        d, why = note_day(note, "date")
+        if why:
+            return None, why
+        return {"kind": kind, "check": col, "initials": initials, "day": d}, None
+    if kind == "resend":
+        return {"kind": kind}, None
+    return None, "unknown request kind"
+
+
+def apply_request(row, req, cfg):
+    """(updates, result) for one checked note. updates is None when nothing changes."""
+    status = s(row.get("status"))
+    stamp = today().isoformat()
+    notes = s(row.get("clerk_notes"))
+    if status in ("Void", "Denied", "Withdrawn"):
+        return None, f"not changed: the application is {status}"
+    if req["kind"] == "mark-paid":
+        if s(row.get("payment_status")).lower() == "paid":
+            return None, "not changed: already Paid"
+        how = PAY_METHODS[req["method"]] + (f" #{req['check']}" if req["check"] else "")
+        upd = {"payment_status": "Paid", "payment_type": PAY_METHODS[req["method"]],
+               "payment_date": req["day"].isoformat(),
+               "clerk_notes": (notes + f" Marked paid in Clerk Hub {stamp} ({how}).").strip()}
+        if req["check"]:
+            upd["check_number"] = req["check"]
+        return upd, "done: marked Paid"
+    if req["kind"] == "check-done":
+        label = dict(cfg["checks"])[req["check"]]
+        if s(row.get(req["check"])):
+            return None, f"not changed: {label.lower()} already recorded"
+        value = (req["initials"] + " " if req["initials"] else "") + req["day"].isoformat()
+        return ({req["check"]: value,
+                 "clerk_notes": (notes + f" {label} recorded in Clerk Hub {stamp}.").strip()},
+                f"done: {label.lower()} recorded")
+    # resend
+    if status != "Issued" or not s(row.get("license_sent")):
+        return None, "refused: the license hasn't been sent yet"
+    return ({"license_sent": "", "clerk_notes": (notes + f" License re-sent from Clerk Hub {stamp}.").strip()},
+            "done: the license will be emailed again")
+
+
+def file_request(g, item, note, result):
+    """Save the note with its result in Requests/Processed, then take it out of Requests."""
+    body = dict(note) if isinstance(note, dict) else {"raw": s(note)[:500]}
+    body["result"] = result
+    body["processed"] = now_stamp()
+    try:
+        g.upload([APPS_FOLDER, REQUESTS, REQUESTS_DONE, item["name"]],
+                 json.dumps(body, indent=1).encode("utf-8"), "application/json", rename=True)
+    except Exception as e:
+        print(f"   ! could not file {item['name'][:30]} ({type(e).__name__}); left in place")
+        return False
+    g.delete(item["id"])
+    return True
+
+
+def process_requests(g, reg):
+    prefixes = {cfg["prefix"]: key for key, cfg in LICENSE_TYPES.items() if cfg.get("enabled")}
+    notes = []
+    for it in g.children(APPS_FOLDER, REQUESTS):
+        m = REQUEST_NAME_RE.match(it.get("name", "")) if "file" in it else None
+        if m:
+            notes.append((int(m.group(2)), m.group(1), it))
+    for _, app_id, it in sorted(notes, key=lambda x: x[0]):
+        key = prefixes.get(app_id[:3])
+        try:
+            note = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+        except Exception:
+            note = None
+        if not key:
+            req, why = None, "not a license this system handles"
+        else:
+            cfg = LICENSE_TYPES[key]
+            req, why = check_request(note, app_id, cfg)
+        if not req:
+            print(f" - {app_id}: hub note refused ({why})")
+            file_request(g, it, note, "refused: " + why)
+            continue
+        row = next((r for r in reg.rows.get(key, []) if s(r.get("application_id")) == app_id), None)
+        if row is None:
+            print(f" - {app_id}: hub note refused (not in the register)")
+            file_request(g, it, note, "refused: not in the register")
+            continue
+        upd, result = apply_request(row, req, cfg)
+        if upd and not reg.write(key, cfg, row, upd):
+            print(f" - {app_id}: hub note could not be written; trying again next run")
+            continue
+        print(f" - {app_id}: hub {req['kind']}: {result.split(':')[0]}")
+        file_request(g, it, note, result)
 
 
 def confirmations(g, reg):
@@ -1054,12 +1277,14 @@ def clerk_emails(g, reg, alerts):
 def main():
     print("Licenses run" + (" (dry run)" if DRY_RUN else ""))
     g = Graph()
-    for parts in ([APPS_FOLDER], [APPS_FOLDER, INCOMING]):
+    for parts in ([APPS_FOLDER], [APPS_FOLDER, INCOMING], [APPS_FOLDER, REQUESTS],
+                  [APPS_FOLDER, REQUESTS, REQUESTS_DONE]):
         g.ensure_folder(*parts)
     reg = Register(g)
     load_signature(g)
     alerts = []
-    steps = (("intake", lambda: intake(g, reg, alerts)), ("confirmations", lambda: confirmations(g, reg)),
+    steps = (("hub notes", lambda: process_requests(g, reg)),
+             ("intake", lambda: intake(g, reg, alerts)), ("confirmations", lambda: confirmations(g, reg)),
              ("issue", lambda: issue(g, reg, alerts)), ("renewals", lambda: renewals(g, reg)),
              ("clerk emails", lambda: clerk_emails(g, reg, alerts)))
     failed = False
