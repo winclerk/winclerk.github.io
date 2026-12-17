@@ -1,0 +1,273 @@
+"""
+license_types.py: the settings for each Town license that licenses.py handles.
+
+Each entry describes one license: the questions the website form asks, the files
+it needs, the fee and pay link, when it expires, what the Town must check before
+it is issued, and how its number looks. licenses.py does the rest the same way
+for every license, the way dog_licenses.py does it for dogs.
+
+To add a license later: copy a block, change it, set "enabled": True, and add its
+website form. Nothing here is secret (this repository is public).
+
+Sources for the accommodations settings:
+  - Ordinance 2026-08, Accommodations Tax (adopted Nov 9, 2026; effective Dec 9, 2026):
+    $25 initial and annual renewal fee, one permit per place of business, calendar
+    year permits that end Dec 31, renew before Dec 15.
+  - Application for Accommodation Tax Authorization, Revision 2 July 2025
+    (forms/RoomTaxPermit_rev2-2025.pdf): the questions, the three copies to attach,
+    and "The Clerk and Treasurer will review the form for completeness, assign an
+    authorization number and return a copy of the form to the owner."
+"""
+
+LICENSE_TYPES = {
+    "accommodations": {
+        "enabled": True,
+        "prefix": "ACC",                          # application numbers: ACC-20261212-AB12
+        "name": "Accommodations Tax Authorization",
+        "short": "accommodations permit",
+        "sheet": "Accommodations",                # sheet and table in License Register.xlsx
+        "table": "AccommodationsPermits",
+        "folder": "Accommodations",               # License Applications/<folder>/<year>/
+        "apply_url": "https://winchesterwi.com/your-government/short-term-rental/",
+        "fee": 25.00,
+        "pay_link": "https://connect.intuit.com/pay/Winchester/scs-v1-1afbd9ce6c294f66806484bb34c30a8fe2fa71d9fe174764910597b79bb22ffdbccc69f3141246fcbc8461239a0ddee2-0?locale=EN_US",
+        # License year = calendar year. Applications from this date on are for next year.
+        "term": {"kind": "calendar", "next_year_from": (12, 1)},
+        # Renewal reminder: emailed to every holder of an issued permit that ends
+        # this year who has not applied for next year yet.
+        "renewal_notice": (11, 15),                 # Nov 15
+        "renewal_deadline_text": "December 15",
+        # Who must sign off before the permit is issued (a date or initials in each
+        # column). payment_status = Paid is always required too.
+        "checks": [
+            ("clerk_validated", "Clerk validation"),
+            ("treasurer_validated", "Treasurer validation"),
+        ],
+        # Authorization number given at issue. {seq} counts up from the highest number
+        # already in the register (or from first_number if there is none yet).
+        # Set first_number before the first permit is issued, or leave it None and the
+        # script waits and tells the Clerk to set it.
+        "number_column": "authorization_number",
+        "number_format": "WIN{seq}-{yy}",
+        "number_regex": r"^WIN(\d+)-\d{2}$",
+        "first_number": None,
+        # What the owner gets when it's issued: a copy of the form with the Town's
+        # section filled in (the form's own instructions).
+        "issue_docs": ["form"],
+        # Same property and owner = a renewal of the same permit
+        "renewal_key": ["property_address", "owner_email"],
+        "email_field": "owner_email",
+        "greeting_field": "owner_name",
+        "title_field": "property_name",
+        "fields": [
+            # key, label, kind, required, max length / options
+            ("license_year",      "Permit year",                          "year",   True,  None),
+            ("application_type",  "New or renewal",                       "choice", True,  ["New", "Renewal"]),
+            ("property_name",     "Name of property to be rented",        "text",   True,  120),
+            ("property_address",  "Physical address of rental property",  "text",   True,  200),
+            ("owner_name",        "Name of owner",                        "text",   True,  120),
+            ("owner_mailing",     "Mailing address of owner",             "text",   True,  200),
+            ("owner_email",       "E-mail address of owner",              "email",  True,  120),
+            ("owner_phone",       "Phone number of owner",                "phone",  True,  30),
+            ("legal_org",         "Legal organization",                   "choice", True,  ["Sole proprietorship", "Partnership", "Corporation", "LLC"]),
+            ("seller_permit",     "Wisconsin Seller Permit #",            "text",   True,  40),
+            ("trh_permit",        "Vilas County Tourist Rooming House Permit # (Planning and Zoning)", "text", True, 40),
+            ("trh_license",       "Vilas County Tourist Rooming House License # (Health Department)",  "text", True, 40),
+            ("marketplace",       "Do you use a marketplace",             "choice", True,  ["Yes", "No", "Sometimes"]),
+            ("marketplaces",      "If so, which companies",               "text",   False, 200),
+            ("agent_name",        "Name of resident agent",               "text",   True,  120),
+            ("agent_address",     "Address of resident agent",            "text",   True,  200),
+            ("agent_email",       "E-mail address of resident agent",     "email",  False, 120),
+            ("agent_phone",       "Phone number of resident agent",       "phone",  True,  30),
+            ("certify",           "Certification",                        "check",  True,  None),
+            ("signed_name",       "Signature of owner (typed name)",      "text",   True,  120),
+            ("notes",             "Notes for the Clerk",                  "text",   False, 500),
+        ],
+        "attachments": [
+            # key, label, required
+            ("seller_permit_copy", "Copy of Wisconsin Seller Permit", True),
+            ("trh_permit_copy",    "Copy of Vilas County Tourist Rooming House Permit or application", True),
+            ("trh_license_copy",   "Copy of Vilas County Tourist Rooming House License or application", True),
+        ],
+        # The form of record: the Town's own PDF with the answers printed on it.
+        "form_pdf": {
+            "file": "forms/RoomTaxPermit_rev2-2025.pdf",
+            "page": 0,
+            # field -> (x, y_top_of_line) in PDF points from the top-left; text sits on the line
+            "text": {
+                "property_name":    (250, 226),
+                "property_address": (250, 251),
+                "owner_name":       (250, 263),
+                "owner_mailing":    (250, 276),
+                "owner_email":      (250, 288),
+                "owner_phone":      (250, 301),
+                "seller_permit":    (250, 362),
+                "trh_permit":       (250, 424),
+                "trh_license":      (250, 485),
+                "marketplaces":     (250, 510),
+                "agent_name":       (250, 547),
+                "agent_address":    (250, 560),
+                "agent_email":      (250, 573),
+                "agent_phone":      (250, 585),
+                "_signature":       (250, 659),
+                "_signed_date":     (250, 684),
+                "_clerk":           (287, 731),
+                "_treasurer":       (287, 743),
+                "_number":          (287, 755),
+            },
+            # choice field -> {option: (x0, x1, y_top, y_bottom)} ovals drawn around the answer
+            "circle": {
+                "legal_org": {
+                    "Sole proprietorship": (251.3, 345.5, 315.1, 326.1),
+                    "Partnership":         (357.7, 414.7, 315.1, 326.1),
+                    "Corporation":         (426.8, 486.6, 315.1, 326.1),
+                    "LLC":                 (496.0, 517.3, 315.1, 326.1),
+                },
+                "marketplace": {
+                    "Yes":       (251.3, 268.6, 486.2, 497.2),
+                    "No":        (280.7, 295.9, 486.2, 497.2),
+                    "Sometimes": (305.3, 358.5, 486.2, 497.2),
+                },
+            },
+        },
+    },
+
+    # Operator's (bartender) license. Sources:
+    #   - Ordinance 2022-02: the Clerk issues it on a complete application and the fee,
+    #     once the applicant meets s. 125.04(5); licenses end June 30.
+    #   - Town Fee Schedule (effective July 15, 2026): Operator's License $20.00
+    #     (prorated to June 30 of upcoming year).
+    #   - forms/OperatorLicenseApplication_2022.pdf: the Town's application (the online
+    #     form asks the same questions; Social Security numbers are called in and written on by hand).
+    #   - forms/OperatorsLicense_blank.pdf: the Town's license design, filled in at issue.
+    "operator": {
+        "enabled": True,
+        "prefix": "OPR",
+        "name": "Operator's License",
+        "short": "operator's license",
+        "sheet": "Operators",
+        "table": "OperatorLicenses",
+        "folder": "Operators",
+        "apply_url": "",                          # the website page, once it's live
+        "fee": 20.00,                             # a full year; see fee_proration
+        # Prorated by month (Fee Schedule: "prorated to June 30"): $20 x the months from the
+        # month applied in through June, / 12. December = 7 months = $11.67.
+        "fee_proration": "monthly",
+        # A full $20 fee can be paid online; prorated fees are check or cash only (Luke, Dec 17,
+        # 2026). Put the Town's $20 QuickBooks link here and it shows only when the fee is $20.
+        "pay_link": "https://connect.intuit.com/pay/Winchester/scs-v1-550e4acef91041d599b9cfe8fc8d99538318453c2aef421a8c29f2f06bc7c53a6dd88def06d146f89ae404ce727d1123-0?locale=EN_US&cta=copylistmultilink",
+        "pay_link_full_fee_only": True,
+        "pay_offline": {"methods": "check or cash", "payee": "the Town of Winchester",
+                        "address": "7228 County Hwy W, Winchester, WI 54557"},
+        # Social Security numbers aren't collected online; applicants call it in (Luke, Dec 17, 2026)
+        "confirm_note": ("One more step: we don't collect Social Security numbers online. Please call the "
+                         "Clerk's office at 715-686-2123 to give yours."),
+        # Licenses end June 30. license_year is the year it ends (2027 = July 1, 2026 to
+        # June 30, 2027). Applications from July 1 on are for the next license year, so a
+        # June application is for the license ending that June 30 (one month, $1.67; Luke).
+        "term": {"kind": "june30", "next_year_from": (7, 1)},
+        # Renewals from people who already hold a license for the current year are for the
+        # next license year, at the full fee (Luke, Dec 17, 2026)
+        "next_year_if": {"application_kind": "Renewal", "active_license": "Yes"},
+        "renewal_notice": None,                   # no reminder emails; set (month, day) to turn on
+        "renewal_deadline_text": "June 30",
+        # Issued when payment_status is Paid and the Clerk has typed a date or initials here
+        "checks": [("background_check", "Background check")],
+        # License numbers like 2026-17: the year it's issued, then a count in the order
+        # licenses are issued, starting over on January 1. first_number = {year: next count}
+        # for the year this system started in; later years start at 01 by themselves.
+        "number_column": "license_number",
+        "number_format": "{issued_yyyy}-{seq:02d}",
+        "number_regex": r"^\d{4}-(\d+)$",
+        "number_per_year": True,
+        "number_series": "issue_year",
+        "first_number": {"2026": 17},
+        "renewal_key": ["name", "dob"],
+        "email_field": "email",
+        "greeting_field": "name",
+        "title_field": "name",
+        # Email wording
+        "year_label": "License period",
+        "email_rows": [("Application", "application_kind"), ("Name", "name"), ("Business", "employment"), ("Business address", "premises_street")],
+        "premises_city": "Winchester, WI 54557",      # second address line on the license
+        "review_text": ("The Town Clerk will review your application and run a background check. "
+                        "Once your license is issued, you'll get an email with your license attached."),
+        "number_label": "License number",
+        "issued_word": "issued",
+        "issued_attached": "Your license is attached.",
+        "issued_note": "",
+        "issued_headline": "Your license is issued",
+        "issued_subject": "Issued",
+        # required can be True, False, or (field, value): required only when that answer is chosen
+        "fields": [
+            ("application_kind", "New application or renewal", "choice", True, ("New", "Renewal")),
+            ("active_license", "Active license for the current license year", "choice",
+             ("application_kind", "Renewal"), ("Yes", "No")),
+            ("name",        "Full name",                    "text",  True,  120),
+            ("residence",   "Home address (residing at)",   "text",  True,  200),
+            ("dob",         "Date of birth",                "date",  True,  18),   # 18 = youngest age
+            ("employment",  "Business where you'll serve",  "text",  True,  120),
+            ("premises_street", "Business street address",  "text",  True,  120),   # town line is fixed
+            ("email",       "E-mail address",               "email", True,  120),
+            ("phone",       "Phone number",                 "phone", True,  30),
+            ("certify",     "Certification",                "check", True,  None),
+            ("signed_name", "Signature (typed name)",       "text",  True,  120),
+            ("notes",       "Notes for the Clerk",          "text",  False, 500),
+        ],
+        "attachments": [
+            # key, label, required: proof of training is required for new applications, optional for renewals
+            ("training_proof", "Proof of training", ("application_kind", "New")),
+        ],
+        # The application of record: the Town's form (top copy) with the answers on it
+        "form_pdf": {
+            "file": "forms/OperatorLicenseApplication_2022.pdf",
+            "page": 0,
+            "crop": (0, 36, 612, 392),            # the page prints the form twice; keep the top copy
+            "text": {
+                "name":          (84, 114, 200),
+                "residence":     (381, 114, 165),
+                "_signed_day":   (387, 240, 37),
+                "_signed_month": (457, 240, 52),
+                "_signed_yy":    (527, 240, 13),
+                "_ssn":          (344, 272, 205),
+                "_location":     (72, 295, 220),
+                "dob":           (350, 318, 205),
+                "_signature":    (350, 352.5, 205),
+                "_footer":       (72, 384, 470),
+            },
+            # the Social Security number line stays blank: the Clerk writes it in when the applicant calls
+            "joined": {"_location": (["employment", "premises_street"], ", ", ", Winchester, WI 54557")},
+            "footer_fields": [("application_id", "Online application"), ("application_kind", "Type"), ("email", "Email"), ("phone", "Phone")],
+        },
+        # The license sheet Luke approved Dec 17, 2026 (license_card.py, art in forms/operator/):
+        # an employer copy plus two wallet cards; the card backs carry a QR code to apply_url.
+        # It replaces the older design below, which is kept only for reference.
+        "license_sheet": "operator",
+        # The older license: the Town's design with its dotted blanks filled in (not used
+        # while license_sheet is set).
+        # field -> (x, y of the bottom of the line, font size, widest it can be) in points from the top-left
+        "license_pdf": {
+            "file": "forms/OperatorsLicense_blank.pdf",
+            "text": {
+                "_number":       (603, 136.3, 12, 60),
+                "_issued_md":    (204, 183.3, 10, 50),
+                "_issued_yy":    (272, 183.5, 11, 16),
+                "name":          (143, 227.6, 11, 500),
+                "_fee":          (436, 260.1, 11, 32),
+                "_ends_md":      (386, 357.5, 11, 50),
+                "_ends_yy":      (456, 358.3, 11, 30),
+                "_issued_day":   (588, 412.9, 11, 24),
+                "_issued_month": (390, 428.5, 11, 40),
+                "_given_yy":     (449, 428.5, 11, 24),
+            },
+            # The Clerk's saved signature (same file as dog certificates) over the Clerk line:
+            # (left, right, y of the line, tallest it can be). Left blank if there's no file.
+            "signature": (466, 612, 452, 30),
+        },
+    },
+
+    # Next, once their forms are built (see the plan on the license flows task):
+    #   "picnic"    PIC  temporary Class B beer / wine (Ordinance 2026-09, state form AB-220)
+    #   "liquor"    LIQ  Class B combination (Ordinance 2018-05, state forms AB-200/AB-100/AB-101)
+    #   "tobacco"   TOB  cigarette, tobacco and nicotine (Ordinance 2018-04)
+}
