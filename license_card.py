@@ -41,10 +41,13 @@ SAFE = 18.0                                        # card art stays this far fro
 def _fonts():
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    for name, f in (("Electrolize", "Electrolize-Regular.ttf"), ("Garamond", "EBGaramond-Regular.ttf"),
-                    ("Garamond-Bold", "EBGaramond-Bold.ttf")):
+    for name, f in (("Electrolize", "Electrolize-Regular"), ("Garamond", "EBGaramond-Regular"),
+                    ("Garamond-Bold", "EBGaramond-Bold")):
         if name not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(name, os.path.join(ASSETS, f)))
+            # the font files may be named .ttf or .bin (a download can rename them)
+            paths = [os.path.join(ASSETS, f + ext) for ext in (".ttf", ".bin")]
+            path = next((x for x in paths if os.path.exists(x)), paths[0])
+            pdfmetrics.registerFont(TTFont(name, path))
 
 
 def _fit(c, text, font, size, max_w, floor=MIN_PT):
