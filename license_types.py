@@ -142,7 +142,7 @@ LICENSE_TYPES = {
     #   - forms/OperatorsLicense_blank.pdf: the Town's license design, filled in at issue.
     "operator": {
         "enabled": True,
-        "prefix": "OPR",
+        "prefix": "OPR",                          # application numbers: OPR-261218-KM
         "name": "Operator's License",
         "short": "operator's license",
         "sheet": "Operators",
