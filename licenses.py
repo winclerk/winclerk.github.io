@@ -53,6 +53,7 @@ writes nothing. LOCAL_TEST=1 is used by the tests only.
 import io
 import os
 import re
+import random
 import sys
 import json
 import base64
@@ -122,7 +123,11 @@ def format_phone(value):
 
 BASE_COLUMNS = ["application_id", "submitted", "source", "status"]
 PAY_METHODS = {"Cash": "Cash", "Check": "Check", "QuickBooks": "Online (QuickBooks)"}   # Clerk Hub choices
-REQUEST_NAME_RE = re.compile(r"^request-([A-Z]{3}-\d{8}-[A-Z0-9]{4})-(\d{1,15})\.json$")
+# Application numbers: PREFIX-YYMMDD-LL (Luke, Dec 18 2026: OPR-261218-KM), or the older
+# PREFIX-YYYYMMDD-XXXX, which stays valid for applications already sent in.
+ID_TAIL = r"(?:\d{6}-[A-Z]{2}|\d{8}-[A-Z0-9]{4})"
+ID_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"           # no I or O, so they can't be read as 1 or 0
+REQUEST_NAME_RE = re.compile(r"^request-([A-Z]{3}-" + ID_TAIL + r")-(\d{1,15})\.json$")
 STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number", "fee",
                  "issued_date", "expires", "attachments", "application_pdf", "issued_pdf",
                  "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
@@ -542,7 +547,7 @@ def check_application(p):
     if not cfg or not cfg.get("enabled"):
         return key, {}, [], ["unknown license type"]
     app_id = s(p.get("application_id"))
-    if not re.fullmatch(cfg["prefix"] + r"-\d{8}-[A-Z0-9]{4}", app_id):
+    if not re.fullmatch(cfg["prefix"] + "-" + ID_TAIL, app_id):
         problems.append("application number")
     raw = p.get("fields") if isinstance(p.get("fields"), dict) else {}
     out = {"application_id": app_id}
@@ -943,6 +948,18 @@ def renewal_email(cfg, row, next_year):
     return wrap(cfg, f"Time to renew for {next_year}", body)
 
 
+def fresh_id(app_id, rows):
+    """A number not in the register yet, same prefix and date as app_id, new letters at the end."""
+    taken = {s(r.get("application_id")) for r in rows}
+    head, tail = app_id.rsplit("-", 1)
+    width = len(tail) if len(tail) in (2, 4) else 2
+    for _ in range(5000):
+        new = head + "-" + "".join(random.choice(ID_LETTERS) for _ in range(width))
+        if new not in taken:
+            return new
+    raise RuntimeError("no free application number for " + head)
+
+
 # ── Steps ─────────────────────────────────────────────────────────────
 def intake(g, reg, alerts):
     files = [f for f in g.children(APPS_FOLDER, INCOMING) if "file" in f and f["name"].endswith(".json")]
@@ -954,8 +971,18 @@ def intake(g, reg, alerts):
         key, vals, atts, problems = check_application(p if isinstance(p, dict) else {})
         app_id = vals.get("application_id") or "(no number)"
         cfg = LICENSE_TYPES.get(key)
-        if cfg and any(s(r.get("application_id")) == app_id for r in reg.rows.get(key, [])):
-            problems = ["already in the register"]
+        same = next((r for r in reg.rows.get(key, []) if s(r.get("application_id")) == app_id), None) if cfg else None
+        if same is not None:
+            if (s(same.get("submitted"))[:16] == s(p.get("submitted"))[:16]
+                    and s(same.get("email")).lower() == s(vals.get("email")).lower()):
+                problems = ["already in the register"]          # the same application sent twice
+            elif not problems:                                  # two people drew the same number
+                old_id = app_id
+                app_id = vals["application_id"] = fresh_id(old_id, reg.rows.get(key, []))
+                print(f" ~ {old_id} was already used: numbered {app_id}")
+                alerts.append(("Application renumbered", app_id,
+                               f"The website gave it {old_id}, which another application already has. "
+                               f"Its confirmation email shows {app_id}."))
         if problems:
             print(f" - {app_id}: rejected ({'; '.join(problems)[:200]})")
             g.move(f["id"], APPS_FOLDER, INCOMING, REJECTED)
