@@ -41,7 +41,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests openpyxl reportlab pypdf
+        run: pip install requests openpyxl reportlab pypdf==6.21.4
 
       - name: Run licenses.py
         env:
