@@ -148,7 +148,7 @@ LICENSE_TYPES = {
         "sheet": "Operators",
         "table": "OperatorLicenses",
         "folder": "Operators",
-        "apply_url": "",                          # the website page, once it's live
+        "apply_url": "https://winchesterwi.com/operators-license/",
         "fee": 20.00,                             # a full year; see fee_proration
         # Prorated by month (Fee Schedule: "prorated to June 30"): $20 x the months from the
         # month applied in through June, / 12. December = 7 months = $11.67.
@@ -183,7 +183,7 @@ LICENSE_TYPES = {
         "contact_methods": ["Phone", "Email", "Text", "In person"],
         "handover_methods": ["Picked up", "Mailed"],
         # Where the ready-for-pickup email says to come (successor-editable)
-        "pickup_place": "the Town Clerk's office, 7228 County Hwy W, Winchester, WI 54557",
+        "pickup_place": "the Town Clerk's office at 7228 County Hwy W, Winchester, WI",
         # License numbers like 2026-17: the year it's issued, then a count in the order
         # licenses are issued, starting over on January 1. first_number = {year: next count}
         # for the year this system started in; later years start at 01 by themselves.
@@ -196,6 +196,7 @@ LICENSE_TYPES = {
         "renewal_key": ["name", "dob"],
         "email_field": "email",
         "greeting_field": "name",
+        "greet_first_name": True,                    # "Hello Pat," (Luke, Dec 18, 2026)
         "title_field": "name",
         # Email wording
         "year_label": "License period",
