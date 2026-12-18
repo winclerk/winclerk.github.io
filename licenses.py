@@ -133,6 +133,12 @@ STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number
                  "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
 # Only for licenses handed over in person or by mail ("handover" in license_types.py)
 HANDOVER_COLUMNS = ["contacted", "ready_email_sent", "handed_over"]
+# Paper applications typed in from the Clerk Hub (Luke, Dec 18, 2026: "i don't want to invent
+# signatures"): these answers are never filled in for the applicant.
+PAPER_SKIP_FIELDS = ("signed_name",)
+# The scan of a paper form, saved by the Clerk Hub in Requests beside its note
+PAPER_SCAN_RE = re.compile(r"^paper-([A-Z]{3}-" + ID_TAIL + r")-(\d{1,15})\.(pdf|jpg|png)$")
+PAPER_MAX_AGE_DAYS = 366     # a received date older than this is refused as a typo
 READY_QUEUED = "Queued"          # ready_email_sent while the email waits for this run
 
 
@@ -539,8 +545,11 @@ class Register:
 
 
 # ── Intake: checking an application ───────────────────────────────────
-def check_application(p):
-    """Returns (license key, cleaned answers, attachments [(key, label, ext, bytes)], problems)."""
+def check_application(p, paper=False):
+    """Returns (license key, cleaned answers, attachments [(key, label, ext, bytes)], problems).
+       paper=True is for a paper form the Clerk typed in from the Clerk Hub: there is no
+       certification box or typed signature (the applicant signed the paper form, and its
+       scan is the record), email and phone are optional, and no attachment is required."""
     problems = []
     key = s(p.get("license_type"))
     cfg = LICENSE_TYPES.get(key)
@@ -564,6 +573,14 @@ def check_application(p):
         v = raw.get(fkey)
         t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s(v))
         required, conditional = needed(required)
+        if paper and (fkey in PAPER_SKIP_FIELDS or kind == "check"):
+            if kind == "check":
+                out["certified"] = ""
+            else:
+                out[fkey] = ""
+            continue                                # never typed in for the applicant
+        if paper and kind in ("email", "phone"):
+            required = False
         if conditional and not required:
             out[fkey] = ""
             continue
@@ -611,6 +628,8 @@ def check_application(p):
     got = {s(a.get("field")): a for a in (p.get("attachments") or []) if isinstance(a, dict)}
     for akey, label, required in cfg["attachments"]:
         required, _ = needed(required)
+        if paper:
+            required = False
         a = got.get(akey)
         if not a or not s(a.get("data")):
             if required:
@@ -1032,6 +1051,11 @@ def intake(g, reg, alerts):
 #   contacted   method (one of contact_methods), date: how the holder was told it's ready
 #   ready-email send the ready-for-pickup email (sent later in the same run)
 #   handed-over method (one of handover_methods: Picked up, Mailed), date
+#   paper-application  a paper form the Clerk typed in: fields (the answers), received (the
+#               date the office got it) and scan (paper-<number>-<time>.pdf/.jpg/.png saved
+#               beside the note, optional). Adds a register row with source "Paper": no
+#               certification or signature is filled in, no form is printed with the answers,
+#               and no confirmation email goes out. The scan is saved as the application.
 def note_day(note, key):
     t = s(note.get(key)) or today().isoformat()
     try:
@@ -1165,10 +1189,69 @@ def file_request(g, item, note, result):
     return True
 
 
+def paper_application(g, reg, key, cfg, app_id, note, items):
+    """Add a paper application the Clerk typed in. Returns the result for the note."""
+    received, why = note_day(note, "received")
+    if why:
+        return "refused: received date: " + why
+    if (today() - received).days > PAPER_MAX_AGE_DAYS:
+        return "refused: received date is more than a year ago"
+    fields = note.get("fields") if isinstance(note.get("fields"), dict) else {}
+    _, vals, _, problems = check_application(
+        {"license_type": key, "application_id": app_id, "fields": fields}, paper=True)
+    if problems:
+        return "refused: " + "; ".join(problems)[:300]
+    rows = reg.rows.get(key, [])
+    for r in rows:              # the same note twice (a run stopped before filing it)
+        if (s(r.get("source")) == "Paper" and norm(r.get("name")) == norm(vals.get("name"))
+                and as_date(r.get("dob")) == as_date(vals.get("dob"))
+                and as_date(r.get("submitted")) == received):
+            return "not changed: already in the register as " + s(r.get("application_id"))
+    if any(s(r.get("application_id")) == app_id for r in rows):
+        app_id = vals["application_id"] = fresh_id(app_id, rows)
+    scan_name = s(note.get("scan"))
+    scan = None
+    if scan_name:
+        m = PAPER_SCAN_RE.match(scan_name)
+        if not m or m.group(1) != s(note.get("application_id")):
+            return "refused: scan file name doesn't match"
+        scan = next((i for i in items if i.get("name") == scan_name and "file" in i), None)
+        if scan is None:
+            return "refused: scan not found in Requests"
+        data = g.download(scan["id"])
+        ext = m.group(3)
+        if not data or len(data) > MAX_FILE_BYTES * 3:
+            return "refused: scan is empty or too big"
+        if not any(data[:16].startswith(mg) for mg in MAGIC[ext]):
+            return f"refused: scan isn't a real {ext.upper()}"
+    year = str(year_for_application(cfg, vals, received))
+    base = [APPS_FOLDER, cfg["folder"], year]
+    g.ensure_folder(APPS_FOLDER, cfg["folder"])
+    g.ensure_folder(*base)
+    link = ""
+    if scan is not None:
+        ctype = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}[ext]
+        it = g.upload(base + [f"{app_id} - Paper application.{ext}"], data, ctype, rename=True)
+        link = it.get("webUrl", "")
+    vals.update({
+        "submitted": received.isoformat(), "source": "Paper", "status": "Received",
+        "license_year": year, "payment_status": "Pending", "payment_type": "",
+        "fee": f"{fee_for(cfg, year, received):.2f}", "expires": expires_for(cfg, year).isoformat(),
+        "attachments": link, "application_pdf": link,
+        "clerk_notes": f"Paper application received {received.isoformat()}, entered in Clerk Hub {today().isoformat()}."
+                       + ("" if link else " No scan attached in the Hub."),
+    })
+    reg.add_row(key, cfg, vals)
+    if scan is not None:
+        g.move(scan["id"], APPS_FOLDER, REQUESTS, REQUESTS_DONE)
+    return f"done: added from a paper application as {app_id}"
+
+
 def process_requests(g, reg):
     prefixes = {cfg["prefix"]: key for key, cfg in LICENSE_TYPES.items() if cfg.get("enabled")}
     notes = []
-    for it in g.children(APPS_FOLDER, REQUESTS):
+    items = g.children(APPS_FOLDER, REQUESTS)
+    for it in items:
         m = REQUEST_NAME_RE.match(it.get("name", "")) if "file" in it else None
         if m:
             notes.append((int(m.group(2)), m.group(1), it))
@@ -1178,6 +1261,19 @@ def process_requests(g, reg):
             note = json.loads(g.download(it["id"]).decode("utf-8-sig"))
         except Exception:
             note = None
+        if key and isinstance(note, dict) and s(note.get("kind")) == "paper-application":
+            cfg = LICENSE_TYPES[key]
+            if s(note.get("application_id")) != app_id:
+                result = "refused: application number doesn't match the file name"
+            else:
+                try:
+                    result = paper_application(g, reg, key, cfg, app_id, note, items)
+                except Exception as e:
+                    print(f" - {app_id}: paper application failed ({type(e).__name__}); trying again next run")
+                    continue
+            print(f" - {app_id}: hub paper-application: {result.split(':')[0]}")
+            file_request(g, it, note, result)
+            continue
         if not key:
             req, why = None, "not a license this system handles"
         else:
