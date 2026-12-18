@@ -171,8 +171,18 @@ LICENSE_TYPES = {
         "next_year_if": {"application_kind": "Renewal", "active_license": "Yes"},
         "renewal_notice": None,                   # no reminder emails; set (month, day) to turn on
         "renewal_deadline_text": "June 30",
-        # Issued when payment_status is Paid and the Clerk has typed a date or initials here
-        "checks": [("background_check", "Background check")],
+        # Issued when payment_status is Paid and the Clerk has typed a date or initials here.
+        # The Social Security number is only recorded as received (a date), never stored (Luke).
+        "checks": [("ssn_received", "Social Security number received"),
+                   ("background_check", "Background check")],
+        # Handed over in person or by mail, not emailed (Luke, Dec 17, 2026): on issue the license
+        # PDF is saved for printing, the Licenses chat in Teams gets a "ready" post, and the Clerk
+        # Hub records how the holder was contacted and when it was picked up or mailed.
+        "handover": True,
+        "contact_methods": ["Phone", "Email", "Text", "In person"],
+        "handover_methods": ["Picked up", "Mailed"],
+        # Where the ready-for-pickup email says to come (successor-editable)
+        "pickup_place": "the Town Clerk's office, 7228 County Hwy W, Winchester, WI 54557",
         # License numbers like 2026-17: the year it's issued, then a count in the order
         # licenses are issued, starting over on January 1. first_number = {year: next count}
         # for the year this system started in; later years start at 01 by themselves.
@@ -191,8 +201,9 @@ LICENSE_TYPES = {
         "email_rows": [("Application", "application_kind"), ("Name", "name"), ("Business", "employment"), ("Business address", "premises_street")],
         "premises_city": "Winchester, WI 54557",      # second address line on the license
         "no_business": ("no_business", "employment", "Not specified"),   # flag, field it fills, wording (Luke)
-        "review_text": ("The Town Clerk will review your application and run a background check. "
-                        "Once your license is issued, you'll get an email with your license attached."),
+        "review_text": ("Once the office has received your Social Security number, the Clerk will review your "
+                        "application, run a background check, and contact you to let you know how to obtain "
+                        "your license."),
         "number_label": "License number",
         "issued_word": "issued",
         "issued_attached": "Your license is attached.",
