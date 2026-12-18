@@ -22,12 +22,17 @@ for every license that is turned on there:
      (for accommodations: clerk_validated and treasurer_validated) has a date or
      initials, it gives the next number, sets status Issued, reprints the form
      with the Town's section filled in, saves it, and emails it to the owner.
+     Licenses with "handover" set (operator's licenses) aren't emailed: the PDF is
+     saved for printing, Make posts "ready" to the Licenses chat in Teams, and the
+     Clerk records in the Clerk Hub how the holder was contacted, can send them a
+     ready-for-pickup email, and records when it was picked up or mailed.
   4. RENEWAL REMINDER: on and after the license's reminder date, emails each holder
      of an issued license that ends this year who hasn't applied for next year.
   5. CLERK EMAILS: one email when something new needs the Clerk, and one each
      weekday morning while anything still waits.
   0. CLERK HUB NOTES (first): the Clerk Hub's Licenses tab saves notes in
-     License Applications/Requests (mark paid, check done, resend); each is applied to the
+     License Applications/Requests (mark paid, check done, resend, contacted, ready
+     email, handed over); each is applied to the
      register and filed in Requests/Processed with its result.
 
 The register (License Register.xlsx in 2026 and Newer) is created on the first run,
@@ -80,6 +85,9 @@ ALERT_HOUR, ALERT_LATEST, ALERT_WEEKDAYS = 9, 12, (0, 1, 2, 3, 4)
 CLERK_EMAIL = "clerk@winchester.wi.gov"
 CLERK_PHONE = "715-686-2123"
 TOWN_ADDR   = "7228 CTH W, Winchester, WI 54557"
+# Make's webhook (same one the website forms use): "license_ready_notice" posts to the
+# Licenses chat in Teams when a handed-over license is ready
+MAKE_HOOK   = "https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr"
 
 MAX_FILE_BYTES  = 3_500_000          # each attachment, same as the dog form
 MAX_TOTAL_BYTES = 3_500_000          # all attachments together (Make's request size)
@@ -118,6 +126,9 @@ REQUEST_NAME_RE = re.compile(r"^request-([A-Z]{3}-\d{8}-[A-Z0-9]{4})-(\d{1,15})\
 STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number", "fee",
                  "issued_date", "expires", "attachments", "application_pdf", "issued_pdf",
                  "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
+# Only for licenses handed over in person or by mail ("handover" in license_types.py)
+HANDOVER_COLUMNS = ["contacted", "ready_email_sent", "handed_over"]
+READY_QUEUED = "Queued"          # ready_email_sent while the email waits for this run
 
 
 # ── Small helpers ─────────────────────────────────────────────────────
@@ -209,6 +220,8 @@ def columns_for(cfg):
     # license_year is set at intake for every license; it is listed here so it is kept in the
     # register even when the form doesn't ask for it (operator's licenses)
     names += ["license_year", "certified"] + [c for c, _ in cfg["checks"]] + [cfg["number_column"]] + STATE_COLUMNS
+    if cfg.get("handover"):
+        names += HANDOVER_COLUMNS
     out = []
     for n in names:
         if n not in out:
@@ -902,6 +915,17 @@ def issued_email(cfg, row, reissue=False):
     return wrap(cfg, cfg.get("issued_headline", "Your authorization is approved"), body)
 
 
+def ready_email(cfg, row):
+    body = (f"<p>{hello(cfg, row)} your {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} "
+            "is ready. You can pick it up at "
+            f"{escape(cfg.get('pickup_place', 'the Town Clerk’s office, ' + TOWN_ADDR))}.</p>")
+    body += detail_rows([(cfg.get("number_label", "License number"), row.get(cfg["number_column"])),
+                         ("Valid through", fmt_date(row.get("expires")))])
+    body += (f"<p>If you'd rather have it mailed, or have any questions, please call {escape(CLERK_PHONE)} "
+             "or reply to this email.</p>")
+    return wrap(cfg, "Your license is ready for pickup", body)
+
+
 def renewal_email(cfg, row, next_year):
     body = (f"<p>{hello(cfg, row)} your {escape(cfg['name'])} for "
             f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> ends on "
@@ -972,6 +996,10 @@ def intake(g, reg, alerts):
 #   mark-paid   payment_type (Cash, Check, QuickBooks), payment_date, check_number for a check
 #   check-done  check (a check column of that license), date, initials (optional)
 #   resend      email the issued license again (clears license_sent)
+#   For licenses with "handover" set, once issued:
+#   contacted   method (one of contact_methods), date: how the holder was told it's ready
+#   ready-email send the ready-for-pickup email (sent later in the same run)
+#   handed-over method (one of handover_methods: Picked up, Mailed), date
 def note_day(note, key):
     t = s(note.get(key)) or today().isoformat()
     try:
@@ -1013,6 +1041,23 @@ def check_request(note, app_id, cfg):
             return None, why
         return {"kind": kind, "check": col, "initials": initials, "day": d}, None
     if kind == "resend":
+        if cfg.get("handover"):
+            return None, "this license is handed over, not emailed"
+        return {"kind": kind}, None
+    if kind in ("contacted", "handed-over"):
+        if not cfg.get("handover"):
+            return None, "this license is emailed, not handed over"
+        allowed = cfg.get("contact_methods" if kind == "contacted" else "handover_methods", [])
+        method = s(note.get("method"))
+        if method not in allowed:
+            return None, "unknown method"
+        d, why = note_day(note, "date")
+        if why:
+            return None, why
+        return {"kind": kind, "method": method, "day": d}, None
+    if kind == "ready-email":
+        if not cfg.get("handover"):
+            return None, "this license is emailed, not handed over"
         return {"kind": kind}, None
     return None, "unknown request kind"
 
@@ -1042,6 +1087,30 @@ def apply_request(row, req, cfg):
         return ({req["check"]: value,
                  "clerk_notes": (notes + f" {label} recorded in Clerk Hub {stamp}.").strip()},
                 f"done: {label.lower()} recorded")
+    if req["kind"] in ("contacted", "ready-email", "handed-over"):
+        if status != "Issued":
+            return None, "not changed: the license isn't issued yet"
+        done = s(row.get("handed_over"))
+        if done:
+            return None, f"not changed: already {done.split(' 20')[0].lower()}"
+        if req["kind"] == "handed-over":
+            value = f"{req['method']} {req['day'].isoformat()}"
+            return ({"handed_over": value,
+                     "clerk_notes": (notes + f" {req['method']} ({req['day'].isoformat()}), recorded in Clerk Hub {stamp}.").strip()},
+                    f"done: {req['method'].lower()} recorded")
+        if req["kind"] == "contacted":
+            entry = f"{req['method']} {req['day'].isoformat()}"
+            prev = s(row.get("contacted"))
+            if entry in prev.split("; "):
+                return None, "not changed: already recorded"
+            return ({"contacted": f"{prev}; {entry}" if prev else entry},
+                    f"done: {req['method'].lower()} contact recorded")
+        # ready-email
+        if not EMAIL_RE.match(s(row.get(cfg["email_field"]))):
+            return None, "refused: no email address on the application"
+        if s(row.get("ready_email_sent")) == READY_QUEUED:
+            return None, "not changed: the email is already on its way"
+        return {"ready_email_sent": READY_QUEUED}, "done: the ready-for-pickup email will be sent"
     # resend
     if status != "Issued" or not s(row.get("license_sent")):
         return None, "refused: the license hasn't been sent yet"
@@ -1154,6 +1223,52 @@ def next_number(cfg, rows, row=None):
     return first
 
 
+def post_ready_notice(cfg, row):
+    """Ask Make to post a "ready" message to the Licenses chat in Teams. Never stops the run;
+       the log shows only the application number."""
+    app_id = s(row.get("application_id"))
+    if DRY_RUN:
+        print(f"   [dry run] would post {app_id} to the Licenses chat")
+        return False
+    body = {"form_type": "license_ready_notice", "application_id": app_id, "license": cfg["name"],
+            "license_number": s(row.get(cfg["number_column"])), "name": s(row.get(cfg["title_field"])),
+            "phone": s(row.get("phone")).lstrip("'"), "email": s(row.get(cfg["email_field"])),
+            "expires": fmt_date(row.get("expires"))}
+    try:
+        r = requests.post(MAKE_HOOK, json=body, timeout=30)
+        ok = r.status_code < 400
+    except requests.RequestException:
+        ok = False
+    if not ok:
+        print(f" - {app_id}: couldn't post to the Licenses chat (the license itself is saved)")
+    return ok
+
+
+def pickup_emails(g, reg):
+    """Send each ready-for-pickup email the Clerk Hub asked for (ready_email_sent = Queued)."""
+    for key, rows in reg.rows.items():
+        cfg = LICENSE_TYPES[key]
+        if not cfg.get("handover"):
+            continue
+        for row in rows:
+            if s(row.get("ready_email_sent")) != READY_QUEUED:
+                continue
+            app_id = s(row.get("application_id"))
+            to = s(row.get(cfg["email_field"]))
+            if not EMAIL_RE.match(to) or s(row.get("handed_over")):
+                reg.write(key, cfg, row, {"ready_email_sent": ""})
+                continue
+            if g.send_mail(to, f"Ready for pickup: {cfg['name']} {s(row.get(cfg['number_column']))}",
+                           ready_email(cfg, row)):
+                stamp = now_stamp()
+                prev = s(row.get("contacted"))
+                entry = f"Email {stamp[:10]}"
+                reg.write(key, cfg, row, {"ready_email_sent": stamp,
+                                          "contacted": prev if entry in prev.split("; ") else
+                                          (f"{prev}; {entry}" if prev else entry)})
+                print(f" > {app_id}: ready-for-pickup email sent")
+
+
 def issue(g, reg, alerts):
     for key, rows in reg.rows.items():
         cfg = LICENSE_TYPES[key]
@@ -1197,6 +1312,15 @@ def issue(g, reg, alerts):
                     pdf, doc = fill_form(cfg, row, issued=True), "Approved"
                 year = s(row.get("license_year"))
                 it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+                if cfg.get("handover"):
+                    # Saved for printing; the Clerk contacts the holder and hands it over
+                    if reg.write(key, cfg, row, {"license_sent": "Saved for pickup " + now_stamp(),
+                                                 "issued_pdf": it.get("webUrl", "")}):
+                        print(f" > {app_id}: license saved for pickup")
+                        if not post_ready_notice(cfg, row):
+                            alerts.append(("License ready to hand over", app_id,
+                                           "Print it from the register, contact the holder, and record it in the Clerk Hub."))
+                    continue
                 to = s(row.get(cfg["email_field"]))
                 sent = True
                 if EMAIL_RE.match(to):
@@ -1238,7 +1362,14 @@ def waiting_items(reg):
     for key, rows in reg.rows.items():
         cfg = LICENSE_TYPES[key]
         for row in rows:
-            if s(row.get("status")) in ("Issued", "Void", "Denied", "Withdrawn"):
+            status = s(row.get("status"))
+            if status == "Issued" and cfg.get("handover") and not s(row.get("handed_over")):
+                contacted = s(row.get("contacted"))
+                out.append((cfg["name"], s(row.get("application_id")),
+                            f"Waiting for pickup (contacted: {contacted})" if contacted
+                            else "Ready to hand over: contact the holder"))
+                continue
+            if status in ("Issued", "Void", "Denied", "Withdrawn"):
                 continue
             need = []
             if s(row.get("payment_status")).lower() != "paid":
@@ -1285,7 +1416,8 @@ def main():
     alerts = []
     steps = (("hub notes", lambda: process_requests(g, reg)),
              ("intake", lambda: intake(g, reg, alerts)), ("confirmations", lambda: confirmations(g, reg)),
-             ("issue", lambda: issue(g, reg, alerts)), ("renewals", lambda: renewals(g, reg)),
+             ("issue", lambda: issue(g, reg, alerts)), ("pickup emails", lambda: pickup_emails(g, reg)),
+             ("renewals", lambda: renewals(g, reg)),
              ("clerk emails", lambda: clerk_emails(g, reg, alerts)))
     failed = False
     for name, fn in steps:
