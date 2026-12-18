@@ -34,6 +34,10 @@ INK = "#1F2A2A"
 CARD_X = W - CARD_H                                # left edge of the column (cards are 153 wide here)
 CARDS = [(CARD_X, H - CARD_W), (CARD_X, 0.0)]      # (x, y) bottom-left of each slot
 EMP_RIGHT = CARD_X - MARGIN                        # same white space as the left margin
+# where the bottom of the Clerk's handwriting sits in the signature picture, measured from
+# its top (0.60 = 60% of the way down); this row is put on the signature line, and the
+# loops below it hang over the line (Luke, Dec 18, 2026)
+SIG_BASELINE = 0.60
 SAFE = 18.0                                        # card art stays this far from any paper edge,
                                                    # since most printers leave the outer 1/4" blank
 
@@ -209,7 +213,7 @@ def employer_copy(c, v):
     bs, lead = 13.0, 17.0
     lines = _wrap(c, body, "Garamond", bs, width - 60)
     foot_h = 24.0
-    y -= 25                                          # Luke: wording sits 5pt lower
+    y -= 35                                          # Luke: wording sits lower (5pt Dec 17, 10pt more Dec 18)
     _ornament(c, (L + R) / 2, y, 70)
     y -= 24
     c.setFillColor(colors.HexColor(INK)); c.setFont("Garamond", bs)
@@ -233,16 +237,20 @@ def employer_copy(c, v):
     c.setFont("Electrolize", 10)
     c.drawCentredString(dx0 + line_w / 2, base - 13, "DATE ISSUED")
     c.line(sx0, base, sx1, base)
-    if v.get("signature_png"):
-        img = ImageReader(io.BytesIO(v["signature_png"]))
-        iw, ih = img.getSize()
-        hh = 34.0
-        ww = min(line_w, hh * iw / ih)
-        c.drawImage(img, (sx0 + sx1 - ww) / 2, base + 2, width=ww, height=ww * ih / iw, mask="auto")
     c.setFillColor(colors.HexColor(DARK))
     c.drawCentredString((sx0 + sx1) / 2, base - 13, "TOWN CLERK")
     c.setFillColor(colors.HexColor(GOLD))
     c.drawCentredString((sx0 + sx1) / 2, base - 26, "Town of Winchester")
+    if v.get("signature_png"):
+        # Luke (Dec 18): bigger, with most of the writing just above the line and the big
+        # loop crossing the line and part of "TOWN CLERK". Drawn last so the ink sits on top.
+        img = ImageReader(io.BytesIO(v["signature_png"]))
+        iw, ih = img.getSize()
+        hh = 67.5                                # Luke (Dec 18): 25% bigger again (54 -> 67.5)
+        ww = min(line_w + 20, hh * iw / ih)
+        hd = ww * ih / iw
+        c.drawImage(img, (sx0 + sx1 - ww) / 2, base + 1 - (1 - SIG_BASELINE) * hd,
+                    width=ww, height=hd, mask="auto")
 
     # footer band
     c.setFillColor(colors.HexColor(TEAL))
@@ -271,7 +279,8 @@ def _card_front(c, v):
     lw, lh = logo.getSize()
     h2 = 28.0
     c.drawImage(logo, x0, hy + 6, width=h2 * lw / lh, height=h2, mask="auto")
-    tcx = (x0 + h2 * lw / lh + CARD_W) / 2          # centered between the logo and the card's right edge
+    tcx = (x0 + h2 * lw / lh + x1) / 2              # Luke (Dec 18): a little left, centered between the
+                                                    # logo and the right safe line, not the card's edge
     c.setFillColor(colors.white); c.setFont("Electrolize", 13)
     c.drawCentredString(tcx, hy + 22, "OPERATOR'S LICENSE")
     c.setFillColor(colors.HexColor(GOLD)); c.setFont("Electrolize", 10)
@@ -346,7 +355,14 @@ def _strip_note(c):
     c.saveState()
     c.translate(CARD_X + CARD_H, CARD_W); c.rotate(90)
     cx = sw / 2
-    y = sh - 34
+    # Luke (Dec 18): "tear here" with arrows pointing at the perforated edge (the card tops)
+    c.setFillColor(colors.HexColor(TEAL)); c.setFont("Electrolize", 10)
+    ty = sh - 16
+    c.drawCentredString(cx, ty, "TEAR HERE")
+    tw = c.stringWidth("TEAR HERE", "Electrolize", 10)
+    for ax in (cx - tw / 2 - 12, cx + tw / 2 + 12):
+        _arrow_up(c, ax, ty - 2, sh - 4)
+    y = sh - 44
     c.setFillColor(colors.HexColor(TEAL)); c.setFont("Electrolize", 11)
     c.drawCentredString(cx, y, "EMPLOYEE COPIES")
     y -= 22
@@ -354,6 +370,50 @@ def _strip_note(c):
     for line in ("Keep one card", "in your wallet.", "The other is a spare."):
         c.drawCentredString(cx, y, line)
         y -= 15
+    c.restoreState()
+
+
+def _arrow_up(c, x, y0, y1):
+    """A thin arrow from y0 up to y1 at x, in the current (rotated) coordinates."""
+    from reportlab.lib import colors
+    c.setStrokeColor(colors.HexColor(TEAL)); c.setFillColor(colors.HexColor(TEAL)); c.setLineWidth(1.2)
+    c.line(x, y0, x, y1 - 5)
+    p = c.beginPath(); p.moveTo(x, y1); p.lineTo(x - 3.5, y1 - 6); p.lineTo(x + 3.5, y1 - 6); p.close()
+    c.drawPath(p, fill=1, stroke=0)
+
+
+def _scissors(c, x, y):
+    """A small pair of scissors centered on a cut line at (x, y) in the strip's (rotated)
+       coordinates, blades pointing up the line toward the employer copy. The caller clips
+       it to the strip, so only the half on the middle block shows (Luke, Dec 18)."""
+    from reportlab.lib import colors
+    c.saveState()
+    c.translate(x, y); c.rotate(180); c.translate(-x, -y)       # blades toward the full license
+    c.setFillColor(colors.white); c.rect(x - 6, y - 11, 12, 22, fill=1, stroke=0)
+    c.setStrokeColor(colors.HexColor(DARK)); c.setFillColor(colors.HexColor(DARK)); c.setLineWidth(1.1)
+    for k in (-1, 1):
+        c.circle(x + k * 3.1, y + 6.6, 2.5, stroke=1, fill=0)          # finger rings
+        p = c.beginPath()                                                # blade: ring to tip, crossing at the pivot
+        p.moveTo(x + k * 2.2, y + 4.2)
+        p.lineTo(x + k * 0.4, y + 4.4)
+        p.curveTo(x - k * 0.6, y - 1, x - k * 1.8, y - 5, x - k * 1.4, y - 10)
+        p.curveTo(x - k * 0.6, y - 6, x + k * 1.6, y - 1, x + k * 2.2, y + 4.2)
+        p.close()
+        c.drawPath(p, fill=1, stroke=0)
+    c.setFillColor(colors.white); c.circle(x, y + 0.6, 0.7, stroke=0, fill=1)   # pivot
+    c.restoreState()
+
+
+def _cut_marks(c):
+    """Luke (Dec 18): half scissors on the two cuts across the card column, on the middle
+       block only, in the blank space under its note, pointing toward the employer copy."""
+    sw, sh = H - 2 * CARD_W, CARD_H
+    c.saveState()
+    c.translate(CARD_X + CARD_H, CARD_W); c.rotate(90)
+    clip = c.beginPath(); clip.rect(0, 0, sw, sh)              # nothing on the cards themselves
+    c.clipPath(clip, stroke=0, fill=0)
+    for sx in (0.0, sw):
+        _scissors(c, sx, 32)                                    # the blank space under the note
     c.restoreState()
 
 
@@ -394,6 +454,7 @@ def operator_sheet(v):
         _place(c, x, y, _card_front, v, 90)
     _strip_note(c)
     _cut_lines(c)
+    _cut_marks(c)
     c.showPage()
     # backs: double-sided, flip on short edge, so each back sits at the mirrored spot
     for x, y in CARDS:
