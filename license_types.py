@@ -161,7 +161,8 @@ LICENSE_TYPES = {
                         "address": "7228 County Hwy W, Winchester, WI 54557"},
         # Social Security numbers aren't collected online; applicants call it in (Luke, Dec 17, 2026)
         "confirm_note": ("One more step: we don't collect Social Security numbers online. Please call the "
-                         "Clerk's office at 715-686-2123 to give yours."),
+                         "Clerk's office at 715-686-2123 to provide yours so the Clerk can run the "
+                         "background check."),
         # Licenses end June 30. license_year is the year it ends (2027 = July 1, 2026 to
         # June 30, 2027). Applications from July 1 on are for the next license year, so a
         # June application is for the license ending that June 30 (one month, $1.67; Luke).
