@@ -857,14 +857,18 @@ def button(href, label):
 
 
 def hello(cfg, row):
+    """The greeting, as its own paragraph (Luke, Dec 18). With "greet_first_name" in the
+       license's settings it uses only the first word of the name ("Hello Pat,")."""
     name = s(row.get(cfg["greeting_field"]))
-    return f"Hello {escape(name)}," if name else "Hello,"
+    if name and cfg.get("greet_first_name"):
+        name = name.split()[0]
+    return f"<p>Hello {escape(name)},</p>" if name else "<p>Hello,</p>"
 
 
 def confirmation_email(cfg, row):
     paid = s(row.get("payment_status")).lower() == "paid"
     fee = s(row.get("fee")) or cfg["fee"]
-    body = (f"<p>{hello(cfg, row)} we received your application for a {escape(period_label(cfg, row.get('license_year')))} "
+    body = (f"{hello(cfg, row)}<p>We received your application for a {escape(period_label(cfg, row.get('license_year')))} "
             f"{escape(cfg['name'])} for <strong>{escape(s(row.get(cfg['title_field'])))}</strong>. "
             "A copy of the form you filled in is attached.</p>")
     body += detail_rows([("Application number", row.get("application_id")),
@@ -898,7 +902,7 @@ def confirmation_email(cfg, row):
 
 
 def issued_email(cfg, row, reissue=False):
-    body = (f"<p>{hello(cfg, row)} your {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} for "
+    body = (f"{hello(cfg, row)}<p>Your {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} for "
             f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> has been "
             f"{escape(cfg.get('issued_word', 'approved'))}. "
             f"{escape(cfg.get('issued_attached', 'Your copy of the approved form is attached.'))}</p>")
@@ -916,9 +920,10 @@ def issued_email(cfg, row, reissue=False):
 
 
 def ready_email(cfg, row):
-    body = (f"<p>{hello(cfg, row)} your {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} "
-            "is ready. You can pick it up at "
-            f"{escape(cfg.get('pickup_place', 'the Town Clerk’s office, ' + TOWN_ADDR))}.</p>")
+    # Luke (Dec 18): "The 2026-27 Operator's License for <full name, bold> is ready."
+    body = (f"{hello(cfg, row)}<p>The {escape(period_label(cfg, row.get('license_year')))} {escape(cfg['name'])} for "
+            f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> is ready. You can pick it up at "
+            f"{escape(cfg.get('pickup_place', 'the Town Clerk’s office at ' + TOWN_ADDR))}.</p>")
     body += detail_rows([(cfg.get("number_label", "License number"), row.get(cfg["number_column"])),
                          ("Valid through", fmt_date(row.get("expires")))])
     body += (f"<p>If you'd rather have it mailed, or have any questions, please call {escape(CLERK_PHONE)} "
@@ -927,7 +932,7 @@ def ready_email(cfg, row):
 
 
 def renewal_email(cfg, row, next_year):
-    body = (f"<p>{hello(cfg, row)} your {escape(cfg['name'])} for "
+    body = (f"{hello(cfg, row)}<p>Your {escape(cfg['name'])} for "
             f"<strong>{escape(s(row.get(cfg['title_field'])))}</strong> ends on "
             f"{escape(fmt_date(row.get('expires')))}. Please renew it for {next_year} before "
             f"{escape(cfg['renewal_deadline_text'])}. The renewal fee is {money(cfg['fee'])}.</p>")
