@@ -174,7 +174,9 @@ LICENSE_TYPES = {
         "term": {"kind": "june30", "next_year_from": (7, 1)},
         # Renewals from people who already hold a license for the current year are for the
         # next license year, at the full fee (Luke, Dec 17, 2026)
-        "next_year_if": {"application_kind": "Renewal", "active_license": "Yes"},
+        # A renewal is someone who holds an active license now, so it's for the next license year;
+        # a lapsed license is a new application (Luke, Dec 19, 2026)
+        "next_year_if": {"application_kind": "Renewal"},
         "renewal_notice": None,                   # no reminder emails; set (month, day) to turn on
         "renewal_deadline_text": "June 30",
         # Issued when payment_status is Paid and the Clerk has typed a date or initials here.
@@ -220,9 +222,10 @@ LICENSE_TYPES = {
         # required can be True, False, or (field, value): required only when that answer is chosen
         "fields": [
             ("application_kind", "New application or renewal", "choice", True, ("New", "Renewal")),
-            ("active_license", "Active license for the current license year", "choice",
-             ("application_kind", "Renewal"), ("Yes", "No")),
-            # renewals with an active license give its number (Luke, Dec 19, 2026); optional on the form
+            # No longer asked (renewal now means an active license); kept for older register rows,
+            # and the Clerk Hub's paper entry still sends Yes for a renewal
+            ("active_license", "Active license for the current license year", "choice", False, ("Yes", "No")),
+            # renewals give their current license number (Luke, Dec 19, 2026); optional on the form
             ("current_license_number", "Current license number", "text", False, 20),
             ("name",        "Full name",                    "text",  True,  120),
             ("residence",   "Home address (residing at)",   "text",  True,  200),
