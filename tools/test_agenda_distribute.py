@@ -103,5 +103,106 @@ check(len(PdfReader(io.BytesIO(out)).pages) == 6, "even pages need no padding")
 check(len(out) < len(pdf(2)) * 4, "copies share page content (small file)")
 check(A.print_name("Agenda_RTBM_20261214.pdf", 12) == "Print set - Agenda_RTBM_20261214 (12 copies).pdf", "print set name")
 
+# ── Word drafts ───────────────────────────────────────────────────────
+check(A.draft_final("Agenda_RTBM_20261214_DRAFT.docx") == "Agenda_RTBM_20261214", "draft name -> final")
+check(A.draft_final("agenda_stbm_20261202_draft.docx") == "agenda_stbm_20261202", "lower case draft")
+check(A.draft_final("Agenda_RTBM_20261214.docx") == "Agenda_RTBM_20261214", "already renamed is fine")
+check(A.draft_final("Template_Agenda_RTBM_20261007.docx") is None and A.draft_final("Agenda_RTBM_20261214_DRAFT.pdf") is None
+      and A.draft_final("Minutes_RTBM_20261214_NOTES.docx") is None, "non-drafts refused")
+L = "https://townofwinchester54557.sharepoint.com/:w:/r/_layouts/15/Doc.aspx?sourcedoc=%7BAB%7D&file=Agenda_RTBM_20261214_DRAFT.docx&action=default"
+check(A.draft_link_ok(L) and A.name_from_link(L) == "Agenda_RTBM_20261214_DRAFT.docx", "Word address-bar link")
+P = "https://townofwinchester54557.sharepoint.com/Shared%20Documents/All%20Town%20Board%20Files/Next%20Meeting/Internal%20Only/Agenda_RTBM_20261214_DRAFT.docx"
+check(A.name_from_link(P) == "Agenda_RTBM_20261214_DRAFT.docx", "path link")
+check(A.name_from_link("https://townofwinchester54557.sharepoint.com/:w:/s/TownBoard/EabcDEF?e=xyz") == "", "sharing link has no name")
+check(not A.draft_link_ok("https://evil.example.com/x.docx") and not A.draft_link_ok("http://townofwinchester54557.sharepoint.com/x")
+      and not A.draft_link_ok("https://townofwinchester54557.sharepoint.com.evil.com/x"), "only Town https links")
+ok, why = A.check_note("agenda-send-1765555555555.json", {"kind": "send", "draft_link": L})
+check(why is None and ok["draft_link"] == L and ok["item_id"] == "", "note with a link")
+check(A.check_note("agenda-send-1765555555555.json", {"kind": "send", "draft_link": "https://evil.example.com/a"})[1]
+      == "the link isn't a Town SharePoint link", "bad link refused")
+check(A.check_note("agenda-send-1765555555555.json", {"kind": "send", "draft_id": "../x"})[1] == "missing Word draft", "bad draft id")
+
+
+class FakeGraph:
+    board_drive = "BOARD"
+
+    def __init__(self, name="Agenda_RTBM_20261214_DRAFT.docx", folder=A.DRAFT_FOLDER, pdf=b"%PDF-1.4 x", clash=False, mail_ok=True):
+        self.draft = {"id": "DRAFT0000001", "name": name, "file": {}, "cTag": "c1", "webUrl": "https://x/d",
+                      "parentReference": {"path": "/drives/BOARD/root:/" + folder, "driveId": "BOARD"}}
+        self.pdf, self.clash, self.mail_ok = pdf, clash, mail_ok
+        self.renamed, self.saved, self.mails, self.puts = [], [], [], []
+
+    def find_draft(self, draft_id, link):
+        return self.draft if draft_id == "DRAFT0000001" or link else None
+
+    def board_item(self, path, by_path=False):
+        if self.clash and path.endswith("Agenda_RTBM_20261214.docx"):
+            return {"id": "OTHER000001", "name": "Agenda_RTBM_20261214.docx"}
+        return None
+
+    def as_pdf(self, item_id):
+        return self.pdf
+
+    def rename_board(self, item_id, new):
+        self.renamed.append(new); return True
+
+    def save_to_next_meeting(self, name, data):
+        self.saved.append(name); return {"id": "PDF00000001", "name": name, "cTag": "p1", "webUrl": "https://x/p"}
+
+    def send_mail(self, to, cc, subject, html, filename, data):
+        self.mails.append((tuple(to), tuple(cc), subject, filename)); return self.mail_ok
+
+    def put(self, parts, data, ctype):
+        self.puts.append(parts); return {"webUrl": "https://x/print"}
+
+
+S = A.parse_settings("To: a@b.gov\nTo: c@d.org\nCC: e@f.com\nCopies to print: 2\n")
+from reportlab.pdfgen import canvas  # noqa: E402
+buf = io.BytesIO(); cv = canvas.Canvas(buf); cv.drawString(72, 720, "Agenda"); cv.showPage(); cv.save()
+REAL = buf.getvalue()
+
+
+def note(kind, **kw):
+    n = {"kind": kind, "item_id": "", "draft_id": "DRAFT0000001", "draft_link": "", "subject": "", "message": "", "resend": False}
+    n.update(kw); return n
+
+
+g = FakeGraph(pdf=REAL); log = {}
+r = A.do_note(g, S, log, note("send"))
+check(r["result"] == "done: published and sent", "draft send: " + r["result"])
+check(g.renamed == ["Agenda_RTBM_20261214.docx"] and g.saved == ["Agenda_RTBM_20261214.pdf"], "renamed and saved in Next Meeting")
+check(g.mails and g.mails[0][0] == ("a@b.gov", "c@d.org") and g.mails[0][1] == ("e@f.com",)
+      and g.mails[0][3] == "Agenda_RTBM_20261214.pdf" and g.mails[0][2] == "Winchester Agenda - 12/14/26", "emailed the PDF to the settings people")
+check(r.get("print_url") and r.get("copies") == 2, "print set made")
+check(log["sends"][-1]["draft_id"] == "DRAFT0000001" and log["sends"][-1]["draft_version"] == "c1", "log keeps the draft version")
+g2 = FakeGraph(pdf=REAL)
+r2 = A.do_note(g2, S, log, note("send"))
+check(r2["result"].startswith("refused: this version of the draft was already sent") and not g2.renamed and not g2.mails, "same draft twice refused")
+r2b = A.do_note(FakeGraph(pdf=REAL), S, log, note("send", resend=True))
+check(r2b["result"] == "done: published and sent", "resend allowed")
+g3 = FakeGraph(pdf=REAL)
+r3 = A.do_note(g3, S, {}, note("test"))
+check(r3["result"] == "done: test sent to the Clerk" and not g3.renamed and not g3.saved
+      and g3.mails[0][0] == (A.SEND_FROM,) and g3.mails[0][2].startswith("[TEST] "), "draft test: only the Clerk, nothing renamed")
+g4 = FakeGraph(folder="All Town Board Files/Next Meeting", pdf=REAL)
+check(A.do_note(g4, S, {}, note("send"))["result"] == "refused: the Word draft must be in Next Meeting > Internal Only" and not g4.mails, "outside Internal Only refused")
+g5 = FakeGraph(name="Minutes_RTBM_20261214_NOTES.docx", pdf=REAL)
+check(A.do_note(g5, S, {}, note("send"))["result"].startswith("refused: the Word file's name"), "wrong name refused")
+g6 = FakeGraph(clash=True, pdf=REAL)
+r6 = A.do_note(g6, S, {}, note("send"))
+check(r6["result"].startswith("refused: Internal Only already has") and not g6.renamed and not g6.saved, "name clash refused before any change")
+g7 = FakeGraph(pdf=b"<html>")
+r7 = A.do_note(g7, S, {}, note("send"))
+check(r7["result"].startswith("failed: Microsoft couldn't turn") and not g7.renamed, "conversion failure changes nothing")
+bad_s = A.parse_settings("")
+g8 = FakeGraph(pdf=REAL)
+check(A.do_note(g8, bad_s, {}, note("send"))["result"].startswith("refused: fix Agenda email settings") and not g8.renamed, "bad settings: nothing renamed")
+g9 = FakeGraph(name="Agenda_RTBM_20261214.docx", pdf=REAL)
+r9 = A.do_note(g9, S, {}, note("send"))
+check(r9["result"] == "done: published and sent" and not g9.renamed and g9.saved, "already-renamed draft publishes without a rename")
+g10 = FakeGraph(pdf=REAL, mail_ok=False)
+r10 = A.do_note(g10, S, {}, note("send"))
+check(r10["result"].startswith("failed: the PDF is saved in Next Meeting"), "mail failure after publishing says so")
+
 print("All agenda_distribute checks passed." if not fails else f"{fails} check(s) failed.")
 sys.exit(1 if fails else 0)
