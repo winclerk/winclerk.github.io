@@ -198,6 +198,7 @@ const DOC_TYPES = {
   'permit':        ['Permit', 'notice'],
   'affidavit':     ['Affidavit', 'notice'],
   'handbook':      ['Handbook', 'ref'],
+  'handout':       ['Handout', 'ref'],
   'guide':         ['Guide', 'ref'],
   'pocket-guide':  ['Pocket Guide', 'ref'],
   'proposal':      ['Proposal', 'ref'],
@@ -225,10 +226,23 @@ function docTagsHtml(filename) {
   return typeTagHtml(filename) + (isDraft(filename) ? '<span class="file-tag tag-draft">Draft</span>' : '');
 }
 
+// Types whose chip stands in for the type word at the front of the title.
+// A "Handout_2026-Improvements_20261202.pdf" comes from sync as
+// "Handout 2026 Improvements"; with the Handout chip showing, the title
+// reads "2026 Improvements". data.json keeps the full label, so search
+// still finds "handout" and the homepage list (no chips) still says it.
+const CHIP_REPLACES_TITLE_WORD = ['Handout'];
+
 // File title for display. The Draft tag already says it, so a draft's
 // title drops "(Draft)" or a standalone "DRAFT" word.
 function docLabel(doc) {
   let label = doc.label || doc.filename || '';
+  const type = getDocType(doc.filename);
+  if (type && CHIP_REPLACES_TITLE_WORD.includes(type.label)) {
+    const word = type.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rest = label.replace(new RegExp('^' + word + '[\\s:_-]+', 'i'), '').trim();
+    if (rest) label = rest;
+  }
   if (isDraft(doc.filename)) {
     const cleaned = label.replace(/\s*\(draft\)/ig, '').replace(/(^|[\s_-])draft(?=$|[\s_-])/ig, '$1')
       .replace(/\s{2,}/g, ' ').replace(/\s+-\s*$/, '').trim();
