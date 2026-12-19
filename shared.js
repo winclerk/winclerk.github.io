@@ -201,6 +201,7 @@ const DOC_TYPES = {
   'handout':       ['Handout', 'ref'],
   'guide':         ['Guide', 'ref'],
   'pocket-guide':  ['Pocket Guide', 'ref'],
+  'presentation':  ['Presentation', 'ref'],
   'proposal':      ['Proposal', 'ref'],
   'map':           ['Map', 'ref']
 };
@@ -231,7 +232,7 @@ function docTagsHtml(filename) {
 // "Handout 2026 Improvements"; with the Handout chip showing, the title
 // reads "2026 Improvements". data.json keeps the full label, so search
 // still finds "handout" and the homepage list (no chips) still says it.
-const CHIP_REPLACES_TITLE_WORD = ['Handout'];
+const CHIP_REPLACES_TITLE_WORD = ['Handout', 'Presentation'];
 
 // File title for display. The Draft tag already says it, so a draft's
 // title drops "(Draft)" or a standalone "DRAFT" word.
