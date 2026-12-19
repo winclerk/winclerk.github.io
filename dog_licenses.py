@@ -94,7 +94,8 @@ LOW_STOCK_WARNING = 5          # email the Clerk when this many tags are left
 REQUESTS_FOLDER   = "Dog License Requests"   # in FOLDER; the Clerk Hub's mark-paid notes
 PROCESSED_FOLDER  = "Processed"              # inside REQUESTS_FOLDER
 PAY_METHODS = {"QuickBooks": "Online (QuickBooks)", "Cash": "Cash", "Check": "Check"}
-NEW_COLUMNS = ["tag_delivery", "tag_given"]  # added at the far right of the register if missing
+NEW_COLUMNS = ["tag_delivery", "tag_given",   # added at the far right of the register if missing
+               "certified", "signed_name"]   # website version 2 (Dec 2026): the owner's checked statement and signature
 DELIVERY_CHOICES = ("Mail", "Pick up", "Counter")
 HANDED_OVER = {"Mailed": "Mailed", "Picked up": "Picked up", "Counter": "Handed over at the counter"}
 SIGNATURE_FILE = "Clerk signature.png"       # in CERT_FOLDER (private SharePoint, never the repo)
@@ -111,8 +112,10 @@ ALERT_WEEKDAYS  = (0, 1, 2, 3, 4)            # Monday to Friday (0 = Monday)
 ALERT_STATE     = "clerk-alerts.json"        # in REQUESTS_FOLDER: what was already emailed, and when
 HUB_URL         = "https://claude.ai/artifact/WkGzEtzk7daFTES3Q3DQ9y"   # Clerk Hub (opens only for its owner)
 NO_TAG_AFTER_MIN, NO_CONFIRM_AFTER_MIN = 10, 15   # same as the Clerk Hub's problem rules
-# Payment reminder to the applicant: sent once, this many days after the Clerk marks
-# "Payment not received" in the Clerk Hub, only if the application is still unpaid.
+# Payment reminder to the applicant: sent once, only when the Clerk presses "Send reminder email"
+# in the Clerk Hub (it goes on the next run), and only if the application is still unpaid.
+# UNPAID_ALERT_DAYS after an online application with no payment, the Clerk gets an email about it
+# (Luke, Dec 19, 2026), with buttons that open the Clerk Hub's Send reminder email / Mark paid & issue.
 # QUICK ISSUE (Clerk Hub, at the counter): the tag is handed over right away with only the basic
 # details; the certificate waits until "Finish application" adds the rest and the rabies scan.
 FEES = {"fixed": 5, "intact": 10, "late": 5}   # same as data-fee-* on the website form and FEES in the hub
@@ -128,7 +131,8 @@ FINISH_FIELDS = {   # column: longest allowed (same limits as the website form)
 FINISH_REQUIRED = ["owner_first", "owner_last", "phone", "address1", "city", "state", "zip", "pet_name",
                    "breed", "color", "sex", "veterinarian", "rabies_expiration", "vaccine_mfr"]
 
-PAYMENT_REMINDER_DAYS = 3
+PAYMENT_REMINDER_DAYS = 0        # days between the Clerk's Send reminder email and the email (0 = right away)
+UNPAID_ALERT_DAYS = 3            # days with no payment before the Clerk is emailed about an online application
 # Teams: a counter license from the Clerk Hub's Quick issue is posted to the Licenses chat
 # through Make (the same webhook the website and permit_notify.py use; Make picks the chat).
 MAKE_HOOK = "https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr"
@@ -1159,7 +1163,12 @@ def confirmation_email(r):
         ("Payment", "Received" if not pending else "Not yet reviewed"),
         ("Getting your tag", delivery_text(r)),
     ])
-    if pending and pay:
+    chose = s(r.get("payment_type")).split(" (")[0]          # "How will you pay?" on the website form (Dec 19, 2026)
+    if pending and chose in ("Mail", "Drop off"):
+        body += (f"<p>You chose to {'mail' if chose == 'Mail' else 'drop off'} the {escape(money(r.get('total_due')))} in fees, "
+                 f"cash or a check payable to the Town of Winchester, {'to' if chose == 'Mail' else 'at'} the Town Clerk's office, "
+                 f"{escape(TOWN_ADDR)}. Please include your application number.</p>")
+    elif pending and pay:
         body += "<p>If you haven't paid yet, you can pay online now:</p>" + button(pay, f"Pay {money(r.get('total_due'))} with QuickBooks")
     body += ("<p>Once payment is received and your rabies certificate is verified, the Town Clerk will issue the tag. "
              "You'll receive your license certificate confirmation via email.</p>"
@@ -1518,8 +1527,15 @@ def clerk_items(rows, stock, now):
                     extra = f"; payment not received since {since.isoformat()}, reminder emails the owner {due.isoformat()}"
             else:
                 extra = ""
-            items.append((f"wait:{app}", "Waiting on you",
-                          f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue{extra}"))
+            days = (now.date() - sub.date()).days if sub else 0
+            if (not since and days >= UNPAID_ALERT_DAYS and s(r.get("source")) == "Online"
+                    and s(r.get("payment_status")).lower() == "pending"):
+                items.append((f"unpaid:{app}", UNPAID_SECTION,
+                              f"{who(r)}: no payment {days} days after applying ({money(r.get('total_due'))} due). "
+                              "Send a reminder email, or Mark paid & issue if it has been paid"))
+            else:
+                items.append((f"wait:{app}", "Waiting on you",
+                              f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue{extra}"))
         elif status == "received" and paid:
             items.append((f"problem:paid:{app}", "Problems", f"{who(r)}: marked Paid but not issued yet"))
         if s(r.get("source")) == QUICK_SOURCE and status == "issued":
@@ -1591,8 +1607,11 @@ def save_alert_state(token, state):
     return r.ok
 
 
+UNPAID_SECTION = "Not paid after 3 days"
+
+
 def alert_email(items, new_keys, reminder):
-    order = ["Problems", "Waiting on you", "Finish the application", "Hand over the tag", "Waiting for pickup"]
+    order = ["Problems", UNPAID_SECTION, "Waiting on you", "Finish the application", "Hand over the tag", "Waiting for pickup"]
     n_new = sum(1 for k, _, _ in items if k in new_keys)
     if reminder:
         intro = f"<p>Good morning. {len(items)} dog license item{'s' if len(items) != 1 else ''} still need{'s' if len(items) == 1 else ''} you.</p>"
@@ -1603,7 +1622,16 @@ def alert_email(items, new_keys, reminder):
         rows = [(k, txt) for k, sc, txt in items if sc == sec]
         if not rows:
             continue
-        lis = "".join(f'<li style="margin:0 0 8px 0;">{"<b>New:</b> " if k in new_keys else ""}{escape(txt)}</li>' for k, txt in rows)
+        def actions(k):
+            # Both open the Clerk Hub, where the application has these two buttons (an email button
+            # can't send anything by itself without signing in)
+            if not k.startswith("unpaid:"):
+                return ""
+            link = ('<a href="{u}" style="display:inline-block;margin:6px 8px 0 0;padding:8px 14px;border-radius:8px;'
+                    'background:{bg};color:{fg};border:2px solid #193C3C;text-decoration:none;font-weight:bold;">{t}</a>')
+            return ("<br>" + link.format(u=escape(HUB_URL), bg="#7F7245", fg="#ffffff", t="Send reminder email")
+                    + link.format(u=escape(HUB_URL), bg="#ffffff", fg="#193C3C", t="Mark as paid"))
+        lis = "".join(f'<li style="margin:0 0 8px 0;">{"<b>New:</b> " if k in new_keys else ""}{escape(txt)}{actions(k)}</li>' for k, txt in rows)
         parts.append(f'<h2 style="margin:20px 0 8px 0;color:#00505A;font-size:16px;">{escape(sec)} ({len(rows)})</h2>'
                      f'<ul style="margin:0;padding-left:20px;">{lis}</ul>')
     parts.append(button(HUB_URL, "Open the Clerk Hub (Licenses)"))

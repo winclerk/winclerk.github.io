@@ -81,6 +81,9 @@ LICENSE_TYPES = {
             ("agent_phone",       "Phone number of resident agent",       "phone",  True,  30),
             ("certify",           "Certification",                        "check",  True,  None),
             ("signed_name",       "Signature of owner (typed name)",      "text",   True,  120),
+            ("signature_method",  "How the owner signed",                 "choice", False, ["Typed", "Drawn"]),
+            # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
+            ("pay_plan",          "How the owner will pay",               "choice", False, ["Online", "Mail", "Drop off"]),
             ("notes",             "Notes for the Clerk",                  "text",   False, 500),
         ],
         "attachments": [
@@ -88,6 +91,8 @@ LICENSE_TYPES = {
             ("seller_permit_copy", "Copy of Wisconsin Seller Permit", True),
             ("trh_permit_copy",    "Copy of Vilas County Tourist Rooming House Permit or application", True),
             ("trh_license_copy",   "Copy of Vilas County Tourist Rooming House License or application", True),
+            # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
+            ("signature",          "Signature", False),
         ],
         # The form of record: the Town's own PDF with the answers printed on it.
         "form_pdf": {
@@ -169,7 +174,9 @@ LICENSE_TYPES = {
         "term": {"kind": "june30", "next_year_from": (7, 1)},
         # Renewals from people who already hold a license for the current year are for the
         # next license year, at the full fee (Luke, Dec 17, 2026)
-        "next_year_if": {"application_kind": "Renewal", "active_license": "Yes"},
+        # A renewal is someone who holds an active license now, so it's for the next license year;
+        # a lapsed license is a new application (Luke, Dec 19, 2026)
+        "next_year_if": {"application_kind": "Renewal"},
         "renewal_notice": None,                   # no reminder emails; set (month, day) to turn on
         "renewal_deadline_text": "June 30",
         # Issued when payment_status is Paid and the Clerk has typed a date or initials here.
@@ -215,12 +222,15 @@ LICENSE_TYPES = {
         # required can be True, False, or (field, value): required only when that answer is chosen
         "fields": [
             ("application_kind", "New application or renewal", "choice", True, ("New", "Renewal")),
-            ("active_license", "Active license for the current license year", "choice",
-             ("application_kind", "Renewal"), ("Yes", "No")),
+            # No longer asked (renewal now means an active license); kept for older register rows,
+            # and the Clerk Hub's paper entry still sends Yes for a renewal
+            ("active_license", "Active license for the current license year", "choice", False, ("Yes", "No")),
+            # renewals give their current license number (Luke, Dec 19, 2026); optional on the form
+            ("current_license_number", "Current license number", "text", False, 20),
             ("name",        "Full name",                    "text",  True,  120),
             ("residence",   "Home address (residing at)",   "text",  True,  200),
             ("dob",         "Date of birth",                "date",  True,  18),   # 18 = youngest age
-            # Someone who doesn't work at one business ticks this box; the two business
+            # Someone who doesn't work at one business checks this box; the two business
             # answers are then skipped and "no_business_value" goes in the register and license.
             ("no_business", "I don't work with a specific business", "flag", False, None),
             ("employment",  "Business where you'll serve",  "text",  ("no_business", ""),  120),
@@ -229,11 +239,16 @@ LICENSE_TYPES = {
             ("phone",       "Phone number",                 "phone", True,  30),
             ("certify",     "Certification",                "check", True,  None),
             ("signed_name", "Signature (typed name)",       "text",  True,  120),
+            ("signature_method", "How the applicant signed", "choice", False, ["Typed", "Drawn"]),
+            # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
+            ("pay_plan",    "How the applicant will pay",   "choice", False, ["Online", "Mail", "Drop off"]),
             ("notes",       "Notes for the Clerk",          "text",  False, 500),
         ],
         "attachments": [
             # key, label, required: proof of training is required for new applications, optional for renewals
             ("training_proof", "Proof of training", ("application_kind", "New")),
+            # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
+            ("signature", "Signature", False),
         ],
         # The application of record: the Town's form (top copy) with the answers on it
         "form_pdf": {
