@@ -81,6 +81,9 @@ LICENSE_TYPES = {
             ("agent_phone",       "Phone number of resident agent",       "phone",  True,  30),
             ("certify",           "Certification",                        "check",  True,  None),
             ("signed_name",       "Signature of owner (typed name)",      "text",   True,  120),
+            ("signature_method",  "How the owner signed",                 "choice", False, ["Typed", "Drawn"]),
+            # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
+            ("pay_plan",          "How the owner will pay",               "choice", False, ["Online", "Mail", "Drop off"]),
             ("notes",             "Notes for the Clerk",                  "text",   False, 500),
         ],
         "attachments": [
@@ -88,6 +91,8 @@ LICENSE_TYPES = {
             ("seller_permit_copy", "Copy of Wisconsin Seller Permit", True),
             ("trh_permit_copy",    "Copy of Vilas County Tourist Rooming House Permit or application", True),
             ("trh_license_copy",   "Copy of Vilas County Tourist Rooming House License or application", True),
+            # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
+            ("signature",          "Signature", False),
         ],
         # The form of record: the Town's own PDF with the answers printed on it.
         "form_pdf": {
@@ -217,10 +222,12 @@ LICENSE_TYPES = {
             ("application_kind", "New application or renewal", "choice", True, ("New", "Renewal")),
             ("active_license", "Active license for the current license year", "choice",
              ("application_kind", "Renewal"), ("Yes", "No")),
+            # renewals with an active license give its number (Luke, Dec 19, 2026); optional on the form
+            ("current_license_number", "Current license number", "text", False, 20),
             ("name",        "Full name",                    "text",  True,  120),
             ("residence",   "Home address (residing at)",   "text",  True,  200),
             ("dob",         "Date of birth",                "date",  True,  18),   # 18 = youngest age
-            # Someone who doesn't work at one business ticks this box; the two business
+            # Someone who doesn't work at one business checks this box; the two business
             # answers are then skipped and "no_business_value" goes in the register and license.
             ("no_business", "I don't work with a specific business", "flag", False, None),
             ("employment",  "Business where you'll serve",  "text",  ("no_business", ""),  120),
@@ -229,11 +236,16 @@ LICENSE_TYPES = {
             ("phone",       "Phone number",                 "phone", True,  30),
             ("certify",     "Certification",                "check", True,  None),
             ("signed_name", "Signature (typed name)",       "text",  True,  120),
+            ("signature_method", "How the applicant signed", "choice", False, ["Typed", "Drawn"]),
+            # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
+            ("pay_plan",    "How the applicant will pay",   "choice", False, ["Online", "Mail", "Drop off"]),
             ("notes",       "Notes for the Clerk",          "text",  False, 500),
         ],
         "attachments": [
             # key, label, required: proof of training is required for new applications, optional for renewals
             ("training_proof", "Proof of training", ("application_kind", "New")),
+            # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
+            ("signature", "Signature", False),
         ],
         # The application of record: the Town's form (top copy) with the answers on it
         "form_pdf": {

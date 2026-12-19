@@ -137,7 +137,8 @@ HANDOVER_COLUMNS = ["contacted", "ready_email_sent", "handed_over"]
 # signatures"): these answers are never filled in for the applicant.
 PAPER_SKIP_FIELDS = ("signed_name",)
 # The scan of a paper form, saved by the Clerk Hub in Requests beside its note
-PAPER_SCAN_RE = re.compile(r"^paper-([A-Z]{3}-" + ID_TAIL + r")-(\d{1,15})\.(pdf|jpg|png)$")
+# paper-<number>-<time>.pdf for the form itself, paper-<number>-<time>-<attachment key>.pdf for the others
+PAPER_SCAN_RE = re.compile(r"^paper-([A-Z]{3}-" + ID_TAIL + r")-(\d{1,15})(?:-([a-z_]{1,30}))?\.(pdf|jpg|png)$")
 PAPER_MAX_AGE_DAYS = 366     # a received date older than this is refused as a typo
 READY_QUEUED = "Queued"          # ready_email_sent while the email waits for this run
 
@@ -590,7 +591,7 @@ def check_application(p, paper=False):
                 problems.append(label)
             out["certified"] = "Yes" if ok else ""
             continue
-        if kind == "flag":                          # an optional tick box, kept as Yes or blank
+        if kind == "flag":                          # an optional checkbox, kept as Yes or blank
             out[fkey] = "Yes" if (v is True or t.lower() in ("true", "yes", "on", "1")) else ""
             continue
         if not t:
@@ -654,11 +655,40 @@ def check_application(p, paper=False):
         files.append((akey, label, ext, data))
     if total > MAX_TOTAL_BYTES * 1.05:
         problems.append("attachments too big together")
+    # A finger-drawn signature (website version 2) comes as the "signature" attachment, a PNG
+    if not paper and out.get("signature_method") == "Drawn":
+        sig = next((f for f in files if f[0] == "signature"), None)
+        if not sig or sig[2] != "png":
+            problems.append("drawn signature picture")
     return key, out, files, problems
 
 
 # ── PDFs ──────────────────────────────────────────────────────────────
 SIGNATURE = {"png": None, "name": ""}
+APPLICANT_SIGNATURES = {}      # application number -> the drawn signature (PNG bytes) seen this run
+
+
+def signature_file_name(app_id):
+    return f"{app_id} - Signature.png"     # saved beside the application, as each attachment is
+
+
+def applicant_signature(g, cfg, row):
+    """The applicant's finger-drawn signature for a row (website version 2), or None.
+       Typed signatures print as "/s/ name", as before."""
+    if s(row.get("signature_method")) != "Drawn":
+        return None
+    app_id = s(row.get("application_id"))
+    if app_id in APPLICANT_SIGNATURES:
+        return APPLICANT_SIGNATURES[app_id]
+    png = None
+    try:
+        r = g.get(g.path(APPS_FOLDER, cfg["folder"], s(row.get("license_year")), signature_file_name(app_id)) + "/content")
+        if r.ok and r.content[:8] == b"\x89PNG\r\n\x1a\n":
+            png = r.content
+    except requests.RequestException:
+        pass
+    APPLICANT_SIGNATURES[app_id] = png
+    return png
 
 
 def load_signature(g):
@@ -723,9 +753,24 @@ def fill_form(cfg, row, issued=False):
         vals["_clerk"] = s(row.get(checks[0][0])) if checks else ""
         vals["_treasurer"] = s(row.get(checks[1][0])) if len(checks) > 1 else ""
         vals["_number"] = s(row.get(cfg["number_column"]))
+    drawn = row.get("_signature_png")
     for field, pos in spec["text"].items():
         x, y = pos[0], pos[1]
         max_w = pos[2] if len(pos) > 2 else (92 if field in ("_clerk", "_treasurer", "_number") else 295)
+        if field == "_signature" and drawn:
+            # The applicant's finger-drawn signature, standing on the signature line, with a note beside it
+            from reportlab.lib.utils import ImageReader
+            try:
+                img = ImageReader(io.BytesIO(drawn))
+                iw, ih = img.getSize()
+                h = 26.0
+                w = min(max_w * 0.45, h * iw / max(ih, 1))
+                h = w * ih / max(iw, 1)
+                c.drawImage(img, x, H - y + 1, width=w, height=h, mask="auto")
+                put(x + w + 6, y, f"(signed online, {s(row.get('application_id'))})", size=7, max_w=max(40, max_w - w - 6))
+                continue
+            except Exception:
+                pass                              # an unreadable picture falls back to the typed line
         put(x, y, vals.get(field, ""), max_w=max_w)
     c.setStrokeColor(colors.HexColor("#0B2E6B"))
     c.setLineWidth(1)
@@ -889,6 +934,19 @@ def hello(cfg, row):
     return f"<p>Hello {escape(name)},</p>" if name else "<p>Hello,</p>"
 
 
+PAY_PLANS = {"Mail": "Mail (cash or check)", "Drop off": "Drop off (cash or check)"}
+
+
+def expected_payment(cfg, plan, fee):
+    """payment_type for a new online application: Mail or Drop off as they chose, otherwise
+       Online (QuickBooks) when the fixed pay link fits this fee, otherwise blank."""
+    if s(plan) in PAY_PLANS:
+        return PAY_PLANS[s(plan)]
+    link_fits = cfg.get("pay_link") and not (
+        cfg.get("pay_link_full_fee_only") and abs(float(fee) - float(cfg["fee"])) > 0.005)
+    return "Online (QuickBooks)" if link_fits else ""
+
+
 def confirmation_email(cfg, row):
     paid = s(row.get("payment_status")).lower() == "paid"
     fee = s(row.get("fee")) or cfg["fee"]
@@ -907,10 +965,18 @@ def confirmation_email(cfg, row):
                 link = None
         except (TypeError, ValueError):
             link = None
+    chose = s(row.get("payment_type")).split(" (")[0]          # Mail or Drop off, if that's what they picked
+    if not paid and chose in PAY_PLANS:
+        where = cfg.get("pay_offline") or {"payee": "the Town of Winchester", "address": "7228 County Hwy W, Winchester, WI 54557"}
+        body += (f"<p>You chose to {'mail' if chose == 'Mail' else 'drop off'} the {escape(money(fee))} fee, cash or a check. "
+                 f"Make checks payable to {escape(where['payee'])} and {'mail them' if chose == 'Mail' else 'bring them'} "
+                 f"to {escape(where['address'])}.</p>")
+        link = offline = None
+    else:
+        offline = cfg.get("pay_offline")                    # check or cash: who to pay and where
     if not paid and link:
         body += "<p>If you haven't paid yet, you can pay the fee online now:</p>" + button(
             link, f"Pay the {money(fee)} fee with QuickBooks")
-    offline = cfg.get("pay_offline")                        # check or cash: who to pay and where
     if not paid and offline:
         lead = (f"You can also pay by {offline['methods']}." if link
                 else f"Please pay the {money(fee)} fee by {offline['methods']}.")
@@ -1016,19 +1082,22 @@ def intake(g, reg, alerts):
         links = []
         for akey, label, ext, data in atts:
             ctype = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}.get(ext, "application/octet-stream")
-            it = g.upload(base + [f"{app_id} - {safe_filename(label)}.{ext}"], data, ctype, rename=True)
+            name = signature_file_name(app_id) if akey == "signature" else f"{app_id} - {safe_filename(label)}.{ext}"
+            it = g.upload(base + [name], data, ctype, rename=akey != "signature")
             links.append(it.get("webUrl", ""))
+            if akey == "signature":
+                APPLICANT_SIGNATURES[app_id] = data
         vals.update({
             "submitted": s(p.get("submitted"))[:16] or now_stamp(),
             "source": "Online", "status": "Received", "license_year": year,
             "payment_status": "Pending",
-            # a prorated fee can't use the fixed link, so it's check or cash (filled in when marked paid)
-            "payment_type": "Online (QuickBooks)" if cfg.get("pay_link") and not (
-                cfg.get("pay_link_full_fee_only") and abs(fee_for(cfg, year, applied) - float(cfg["fee"])) > 0.005) else "",
+            # how the applicant said they'll pay (website form, Dec 19, 2026); until it's marked paid this is
+            # what to expect. A prorated fee can't use the fixed link, so it's check or cash.
+            "payment_type": expected_payment(cfg, vals.get("pay_plan"), fee_for(cfg, year, applied)),
             "fee": f"{fee_for(cfg, year, applied):.2f}", "expires": expires_for(cfg, year).isoformat(),
             "attachments": " ".join(links),
         })
-        pdf = fill_form(cfg, vals)
+        pdf = fill_form(cfg, dict(vals, _signature_png=APPLICANT_SIGNATURES.get(app_id)))
         it = g.upload(base + [f"{app_id} - Application.pdf"], pdf, "application/pdf", rename=True)
         vals["application_pdf"] = it.get("webUrl", "")
         reg.add_row(key, cfg, vals)
@@ -1045,15 +1114,16 @@ def intake(g, reg, alerts):
 # Requests/Processed with its result ("done: ..." / "not changed: ..." / "refused: ...")
 # so the hub can show what happened. Kinds:
 #   mark-paid   payment_type (Cash, Check, QuickBooks), payment_date, check_number for a check
-#   check-done  check (a check column of that license), date, initials (optional)
+#   check-done  check (a check column of that license), date, initials (required)
 #   resend      email the issued license again (clears license_sent)
 #   For licenses with "handover" set, once issued:
 #   contacted   method (one of contact_methods), date: how the holder was told it's ready
 #   ready-email send the ready-for-pickup email (sent later in the same run)
 #   handed-over method (one of handover_methods: Picked up, Mailed), date
 #   paper-application  a paper form the Clerk typed in: fields (the answers), received (the
-#               date the office got it) and scan (paper-<number>-<time>.pdf/.jpg/.png saved
-#               beside the note, optional). Adds a register row with source "Paper": no
+#               date the office got it), scan (paper-<number>-<time>.pdf/.jpg/.png saved beside
+#               the note, required) and files ({attachment key: paper-<number>-<time>-<key>.pdf},
+#               required on the same terms as online: proof of training for new applications). Adds a register row with source "Paper": no
 #               certification or signature is filled in, no form is printed with the answers,
 #               and no confirmation email goes out. The scan is saved as the application.
 def note_day(note, key):
@@ -1090,7 +1160,9 @@ def check_request(note, app_id, cfg):
         if col not in [c for c, _ in cfg["checks"]]:
             return None, "unknown check"
         initials = s(note.get("initials")).upper()
-        if initials and not re.fullmatch(r"[A-Z]{1,4}", initials):
+        if not initials:                            # required (Luke, Dec 18, 2026)
+            return None, "initials are required"
+        if not re.fullmatch(r"[A-Z]{1,4}", initials):
             return None, "initials should be 1 to 4 letters"
         d, why = note_day(note, "date")
         if why:
@@ -1209,41 +1281,52 @@ def paper_application(g, reg, key, cfg, app_id, note, items):
             return "not changed: already in the register as " + s(r.get("application_id"))
     if any(s(r.get("application_id")) == app_id for r in rows):
         app_id = vals["application_id"] = fresh_id(app_id, rows)
-    scan_name = s(note.get("scan"))
-    scan = None
-    if scan_name:
-        m = PAPER_SCAN_RE.match(scan_name)
-        if not m or m.group(1) != s(note.get("application_id")):
-            return "refused: scan file name doesn't match"
-        scan = next((i for i in items if i.get("name") == scan_name and "file" in i), None)
-        if scan is None:
-            return "refused: scan not found in Requests"
-        data = g.download(scan["id"])
-        ext = m.group(3)
+    # The scan of the signed paper form is always required; each of the license's attachments
+    # is required on the same terms as online (proof of training: new applications only), and
+    # one the Clerk adds anyway is kept (Luke, Dec 18, 2026).
+    wanted = [("scan", "Paper application", True)] + [
+        (akey, label, (s(vals.get(req[0])) == req[1]) if isinstance(req, (tuple, list)) else bool(req))
+        for akey, label, req in cfg["attachments"]]
+    given = note.get("files") if isinstance(note.get("files"), dict) else {}
+    found = []
+    for akey, label, required in wanted:
+        name = s(note.get("scan")) if akey == "scan" else s(given.get(akey))
+        if not name:
+            if required:
+                return f"refused: {label.lower()} file is required"
+            continue
+        m = PAPER_SCAN_RE.match(name)
+        if not m or m.group(1) != s(note.get("application_id")) or (m.group(3) or "scan") != akey:
+            return f"refused: {label.lower()} file name doesn't match"
+        item = next((i for i in items if i.get("name") == name and "file" in i), None)
+        if item is None:
+            return f"refused: {label.lower()} file not found in Requests"
+        data = g.download(item["id"])
+        ext = m.group(4)
         if not data or len(data) > MAX_FILE_BYTES * 3:
-            return "refused: scan is empty or too big"
+            return f"refused: {label.lower()} file is empty or too big"
         if not any(data[:16].startswith(mg) for mg in MAGIC[ext]):
-            return f"refused: scan isn't a real {ext.upper()}"
+            return f"refused: {label.lower()} file isn't a real {ext.upper()}"
+        found.append((label, item, data, ext))
     year = str(year_for_application(cfg, vals, received))
     base = [APPS_FOLDER, cfg["folder"], year]
     g.ensure_folder(APPS_FOLDER, cfg["folder"])
     g.ensure_folder(*base)
-    link = ""
-    if scan is not None:
+    links = []
+    for label, item, data, ext in found:
         ctype = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}[ext]
-        it = g.upload(base + [f"{app_id} - Paper application.{ext}"], data, ctype, rename=True)
-        link = it.get("webUrl", "")
+        it = g.upload(base + [f"{app_id} - {safe_filename(label)}.{ext}"], data, ctype, rename=True)
+        links.append(it.get("webUrl", ""))
     vals.update({
         "submitted": received.isoformat(), "source": "Paper", "status": "Received",
         "license_year": year, "payment_status": "Pending", "payment_type": "",
         "fee": f"{fee_for(cfg, year, received):.2f}", "expires": expires_for(cfg, year).isoformat(),
-        "attachments": link, "application_pdf": link,
-        "clerk_notes": f"Paper application received {received.isoformat()}, entered in Clerk Hub {today().isoformat()}."
-                       + ("" if link else " No scan attached in the Hub."),
+        "attachments": " ".join(links[1:]), "application_pdf": links[0],
+        "clerk_notes": f"Paper application received {received.isoformat()}, entered in Clerk Hub {today().isoformat()}.",
     })
     reg.add_row(key, cfg, vals)
-    if scan is not None:
-        g.move(scan["id"], APPS_FOLDER, REQUESTS, REQUESTS_DONE)
+    for _, item, _, _ in found:
+        g.move(item["id"], APPS_FOLDER, REQUESTS, REQUESTS_DONE)
     return f"done: added from a paper application as {app_id}"
 
 
@@ -1306,7 +1389,7 @@ def confirmations(g, reg):
             if not EMAIL_RE.match(to):
                 continue
             app_id = s(row.get("application_id"))
-            pdf = fill_form(cfg, row)
+            pdf = fill_form(cfg, dict(row, _signature_png=applicant_signature(g, cfg, row)))
             if g.send_mail(to, f"Application received: {cfg['name']} {app_id}", confirmation_email(cfg, row),
                            [(f"{app_id} - Application.pdf", pdf)]):
                 reg.write(key, cfg, row, {"confirmation_sent": now_stamp()})
@@ -1437,7 +1520,7 @@ def issue(g, reg, alerts):
                 elif cfg.get("license_pdf"):
                     pdf, doc = fill_license(cfg, row), "License"
                 else:
-                    pdf, doc = fill_form(cfg, row, issued=True), "Approved"
+                    pdf, doc = fill_form(cfg, dict(row, _signature_png=applicant_signature(g, cfg, row)), issued=True), "Approved"
                 year = s(row.get("license_year"))
                 it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
                 if cfg.get("handover"):
