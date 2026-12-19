@@ -5,12 +5,18 @@ name: Agenda emails and print sets
 #    "Portal sync" scenario to start the dog license run (workflow = dog_licenses.yml);
 #    this workflow starts as soon as that run finishes. No Claude and no API credits.
 #  - Backup: every hour at :15 on weekdays during the work day, in case Make can't be reached.
-#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow
+#    (tick "Dry run" to check a note without sending or changing anything).
 # With no notes waiting it reads one folder and stops. Runs never overlap.
 # Nothing is committed and logs show note and file names and counts only (public repo).
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read and build everything, but send, save, rename and move nothing"
+        type: boolean
+        default: false
   workflow_run:
     workflows: ["Dog license emails and certificates"]
     types: [completed]
@@ -44,6 +50,7 @@ jobs:
           AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
         run: python agenda_distribute.py
 
       - name: Email the Clerk if this run failed

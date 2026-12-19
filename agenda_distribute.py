@@ -19,6 +19,18 @@ NOTE KINDS (kind is in the file name and the note):
          version of the agenda was already sent (unless the note says "resend": true).
   print  only makes the print set.
 
+FROM A WORD DRAFT (the note has draft_id, or draft_link, in place of item_id):
+  The draft is a Word file in "Next Meeting/Internal Only" named like
+  Agenda_RTBM_20261214_DRAFT.docx (or already without _DRAFT). Microsoft turns it into a PDF.
+  send   renames the Word file to Agenda_RTBM_20261214.docx (it stays in Internal Only), saves
+         Agenda_RTBM_20261214.pdf in Next Meeting (replacing an older PDF of that name), then
+         emails and prints that PDF as above. Refused if this same version of the draft was
+         already sent, or if Internal Only already holds a different Agenda_RTBM_20261214.docx.
+  test   emails the PDF only to the Clerk; renames and saves nothing.
+  print  makes the print set from the PDF; renames and saves nothing.
+  draft_link may be any SharePoint link to the file (Copy link, or the address bar in Word);
+  it is used only to find the file, and only a file in Internal Only is ever used.
+
 THE AGENDA must be a PDF whose name starts with "Agenda" (never a Template_ file) in the
 Town Board site's "All Town Board Files/Next Meeting" folder. A test or a print may use an
 agenda anywhere under "All Town Board Files" (handy when Next Meeting is empty).
@@ -65,6 +77,7 @@ SENT_LOG        = "sent-log.json"
 BOARD_DRIVE     = "b!qXvV2QMVGEeYS0NDz3PzmkYy5_iEuSRIsjjIDvzRaaLmKFkBHUqyQqOs_dyh1AVV"
 BOARD_ROOT      = "All Town Board Files"
 NEXT_MEETING    = "All Town Board Files/Next Meeting"
+DRAFT_FOLDER    = "All Town Board Files/Next Meeting/Internal Only"
 SEND_FROM       = "luke@winchester.wi.gov"         # Clerk mailbox; tests go only here
 DEFAULT_COPIES  = 12
 MAX_COPIES      = 50
@@ -81,6 +94,9 @@ NOTE_RE   = re.compile(r"^agenda-(test|send|print)-\d{10,15}\.json$")
 AGENDA_RE = re.compile(r"^agenda[ _-].*\.pdf$", re.IGNORECASE)
 EMAIL_RE  = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
 ITEM_RE   = re.compile(r"^[A-Za-z0-9!]{10,80}$")
+# Agenda_RTBM_20261214_DRAFT.docx -> Agenda_RTBM_20261214 (R/S/A... TBM, any meeting letters)
+DRAFT_RE  = re.compile(r"^(Agenda_[A-Za-z]{1,4}TBM_20\d{6})(_DRAFT)?\.docx$", re.IGNORECASE)
+MAX_LINK  = 2000
 
 
 # ── Pure helpers (tested in tools/test_agenda_distribute.py) ──────────
@@ -131,7 +147,15 @@ def check_note(name, note):
     if kind != m.group(1):
         return None, "kind does not match the file name"
     item = str(note.get("item_id") or "")
-    if not ITEM_RE.match(item):
+    draft = str(note.get("draft_id") or "")
+    link = str(note.get("draft_link") or "").strip()
+    if draft or link:
+        item = ""
+        if draft and not ITEM_RE.match(draft):
+            return None, "missing Word draft"
+        if not draft and not draft_link_ok(link):
+            return None, "the link isn't a Town SharePoint link"
+    elif not ITEM_RE.match(item):
         return None, "missing agenda file"
     subject = " ".join(str(note.get("subject") or "").split())
     message = str(note.get("message") or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -139,8 +163,37 @@ def check_note(name, note):
         return None, "subject is too long"
     if len(message) > MAX_MESSAGE:
         return None, "message is too long"
-    return {"kind": kind, "item_id": item, "subject": subject, "message": message.strip(),
-            "resend": note.get("resend") is True}, None
+    return {"kind": kind, "item_id": item, "draft_id": draft, "draft_link": link if not draft else "",
+            "subject": subject, "message": message.strip(), "resend": note.get("resend") is True}, None
+
+
+def draft_link_ok(link):
+    if not link or len(link) > MAX_LINK or re.search(r"[\s\"'<>]", link):
+        return False
+    u = urllib.parse.urlsplit(link)
+    return u.scheme == "https" and u.hostname == HOST
+
+
+def name_from_link(link):
+    """The file name a SharePoint link carries, if any: ?file=<name> (Word in the browser) or the
+    last part of a path link. Sharing links (/:w:/...) carry none."""
+    u = urllib.parse.urlsplit(link)
+    q = urllib.parse.parse_qs(u.query)
+    for key in ("file", "File"):
+        if q.get(key):
+            return q[key][0].strip()
+    last = urllib.parse.unquote(u.path.rsplit("/", 1)[-1])
+    return last if last.lower().endswith(".docx") else ""
+
+
+def draft_final(name):
+    """'Agenda_RTBM_20261214_DRAFT.docx' -> 'Agenda_RTBM_20261214' (None if not an agenda draft)."""
+    m = DRAFT_RE.match(name or "")
+    return m.group(1) if m else None
+
+
+def share_token(link):
+    return "u!" + base64.urlsafe_b64encode(link.encode("utf-8")).decode("ascii").rstrip("=")
 
 
 def meeting_date(filename):
@@ -227,6 +280,15 @@ def already_sent(log, item):
     ctag = item.get("cTag") or item.get("eTag") or ""
     for e in (log or {}).get("sends", []):
         if e.get("item_id") == item.get("id") and e.get("version") == ctag and e.get("kind") == "send":
+            return e
+    return None
+
+
+def draft_already_sent(log, draft):
+    ctag = draft.get("cTag") or ""
+    for e in (log or {}).get("sends", []):
+        if (e.get("kind") == "send" and e.get("draft_id") == draft.get("id")
+                and ctag and e.get("draft_version") == ctag):
             return e
     return None
 
@@ -331,6 +393,59 @@ class Graph:
         r.raise_for_status()
         return r.json()
 
+    def board_item(self, path_or_id, by_path=False):
+        sel = {"$select": "id,name,size,file,cTag,eTag,parentReference,webUrl"}
+        if by_path:
+            p = "/".join(urllib.parse.quote(x, safe="") for x in path_or_id.split("/"))
+            r = self.get(f"/drives/{self.board_drive}/root:/{p}", sel, raw=True)
+        else:
+            r = self.get(f"/drives/{self.board_drive}/items/{urllib.parse.quote(path_or_id, safe='!')}", sel, raw=True)
+        if r.status_code in (400, 404):
+            return None
+        r.raise_for_status()
+        return r.json()
+
+    def find_draft(self, draft_id, link):
+        """The Word draft, by id or by link. Only ever returns a file in the Board drive."""
+        if draft_id:
+            return self.board_item(draft_id)
+        r = self.get(f"/shares/{share_token(link)}/driveItem",
+                     {"$select": "id,name,parentReference"}, raw=True)
+        if r.ok:
+            got = r.json()
+            if (got.get("parentReference") or {}).get("driveId") == self.board_drive:
+                return self.board_item(got["id"])
+        name = name_from_link(link)
+        if name and "/" not in name:
+            return self.board_item(DRAFT_FOLDER + "/" + name, by_path=True)
+        return None
+
+    def as_pdf(self, item_id):
+        r = self.get(f"/drives/{self.board_drive}/items/{urllib.parse.quote(item_id, safe='!')}/content",
+                     {"format": "pdf"}, raw=True)
+        r.raise_for_status()
+        return r.content
+
+    def rename_board(self, item_id, new_name):
+        if DRY_RUN:
+            print("   [dry run] would rename the Word draft")
+            return True
+        r = requests.patch(f"{GRAPH}/drives/{self.board_drive}/items/{urllib.parse.quote(item_id, safe='!')}"
+                           "?@microsoft.graph.conflictBehavior=fail",
+                           headers=dict(self.h, **{"Content-Type": "application/json"}),
+                           json={"name": new_name}, timeout=60)
+        return r.ok
+
+    def save_to_next_meeting(self, name, data):
+        if DRY_RUN:
+            print(f"   [dry run] would save {name} in Next Meeting ({len(data)} bytes)")
+            return {"id": "DRYRUN", "name": name, "cTag": "dry", "webUrl": ""}
+        p = "/".join(urllib.parse.quote(x, safe="") for x in (NEXT_MEETING + "/" + name).split("/"))
+        r = requests.put(f"{GRAPH}/drives/{self.board_drive}/root:/{p}:/content",
+                         headers=dict(self.h, **{"Content-Type": "application/pdf"}), data=data, timeout=180)
+        r.raise_for_status()
+        return r.json()
+
     def agenda_bytes(self, item_id):
         r = self.get(f"/drives/{self.board_drive}/items/{urllib.parse.quote(item_id, safe='!')}/content", raw=True)
         r.raise_for_status()
@@ -356,9 +471,67 @@ class Graph:
 
 
 # ── One note ──────────────────────────────────────────────────────────
+def from_draft(g, settings, log, note):
+    """Word draft -> (item, name, pdf bytes, extra log fields, partial result) or (None, ..., result)."""
+    kind = note["kind"]
+    draft = g.find_draft(note["draft_id"], note["draft_link"])
+    if not draft or "file" not in draft:
+        return None, None, None, None, {"result": "refused: the Word draft wasn't found (moved, deleted, or not a Town Board file?)"}
+    dname = draft.get("name", "")
+    res = {"draft": dname, "draft_url": draft.get("webUrl", ""), "draft_id": draft["id"]}
+    final = draft_final(dname)
+    if not final:
+        res["result"] = "refused: the Word file's name must look like Agenda_RTBM_20261214_DRAFT.docx"
+        return None, None, None, None, res
+    if parent_path(draft) != DRAFT_FOLDER:
+        res["result"] = "refused: the Word draft must be in Next Meeting > Internal Only"
+        return None, None, None, None, res
+    if kind == "send":
+        if settings["problems"]:
+            res["result"] = "refused: fix Agenda email settings.txt first (" + "; ".join(sorted(set(settings["problems"]))) + ")"
+            return None, None, None, None, res
+        prev = draft_already_sent(log, draft)
+        if prev and not note["resend"]:
+            res["result"] = "refused: this version of the draft was already sent " + prev.get("sent_central", "")
+            res["already_sent"] = prev.get("sent_central", "")
+            return None, None, None, None, res
+        word_name = final + ".docx"
+        if dname != word_name:
+            clash = g.board_item(DRAFT_FOLDER + "/" + word_name, by_path=True)
+            if clash and clash.get("id") != draft["id"]:
+                res["result"] = f"refused: Internal Only already has {word_name}; rename or move that one first"
+                return None, None, None, None, res
+    data = g.as_pdf(draft["id"])
+    if not data.startswith(b"%PDF"):
+        res["result"] = "failed: Microsoft couldn't turn the Word draft into a PDF"
+        return None, None, None, None, res
+    pdf_name = final + ".pdf"
+    extra = {"draft_id": draft["id"], "draft_version": draft.get("cTag") or ""}
+    if kind != "send":
+        print(f"   {kind}: made {pdf_name} from the Word draft (not saved)")
+        return {"id": draft["id"], "name": pdf_name}, pdf_name, data, extra, res
+    if len(data) > MAX_ATTACH:
+        res["result"] = "refused: the agenda PDF is over 3 MB, too big to attach; nothing was renamed or saved"
+        return None, None, None, None, res
+    if dname != final + ".docx":
+        if not g.rename_board(draft["id"], final + ".docx"):
+            res["result"] = "failed: SharePoint didn't rename the Word draft; nothing was saved or sent"
+            return None, None, None, None, res
+        res["draft"] = final + ".docx"
+    saved = g.save_to_next_meeting(pdf_name, data)
+    res.update({"published": pdf_name, "file_url": saved.get("webUrl", ""), "item_id": saved.get("id", "")})
+    print(f"   send: {pdf_name} saved in Next Meeting" + (" (Word draft renamed)" if res["draft"] != dname else ""))
+    return saved, pdf_name, data, extra, res
+
+
 def do_note(g, settings, log, note):
     """Returns the result dict written into the Processed note."""
     kind = note["kind"]
+    if note.get("draft_id") or note.get("draft_link"):
+        item, name, data, extra, res = from_draft(g, settings, log, note)
+        if item is None:
+            return res
+        return finish(g, settings, log, note, item, name, data, res, extra)
     item = g.agenda(note["item_id"])
     if not item or "file" not in item:
         return {"result": "refused: the agenda file wasn't found (moved or deleted?)"}
@@ -385,7 +558,12 @@ def do_note(g, settings, log, note):
     if not data.startswith(b"%PDF"):
         res["result"] = "refused: the file isn't a PDF"
         return res
+    return finish(g, settings, log, note, item, name, data, res, {})
 
+
+def finish(g, settings, log, note, item, name, data, res, extra):
+    """Email (test / send) and print set (send / print) for an agenda PDF already in hand."""
+    kind = note["kind"]
     if kind in ("test", "send"):
         if len(data) > MAX_ATTACH:
             res["result"] = "refused: the agenda PDF is over 3 MB, too big to attach"
@@ -399,14 +577,17 @@ def do_note(g, settings, log, note):
         else:
             to, cc = settings["to"], settings["cc"]
         if not g.send_mail(to, cc, subject, html, name, data):
-            res["result"] = "failed: Microsoft didn't accept the email; nothing was sent"
+            res["result"] = ("failed: the PDF is saved in Next Meeting, but Microsoft didn't accept the email; "
+                             "nothing was sent. Use Send to the board on the PDF" if res.get("published")
+                             else "failed: Microsoft didn't accept the email; nothing was sent")
             return res
         stamp = central_now().strftime("%b %-d, %-I:%M %p")
         res.update({"sent_central": stamp, "to_count": len(to), "cc_count": len(cc), "subject": subject})
-        log.setdefault("sends", []).append({"kind": kind, "item_id": item["id"], "file": name,
-                                            "version": item.get("cTag") or item.get("eTag") or "",
-                                            "sent": utc_now(), "sent_central": stamp,
-                                            "to_count": len(to), "cc_count": len(cc)})
+        entry = {"kind": kind, "item_id": item["id"], "file": name,
+                 "version": item.get("cTag") or item.get("eTag") or "",
+                 "sent": utc_now(), "sent_central": stamp, "to_count": len(to), "cc_count": len(cc)}
+        entry.update(extra or {})
+        log.setdefault("sends", []).append(entry)
         print(f"   {kind}: emailed {name} to {len(to)} To / {len(cc)} CC")
 
     if kind in ("send", "print"):
@@ -420,6 +601,8 @@ def do_note(g, settings, log, note):
             print(f"   ! print set failed ({type(e).__name__})")
 
     res["result"] = {"test": "done: test sent to the Clerk", "send": "done: sent", "print": "done: print set ready"}[kind]
+    if kind == "send" and res.get("published"):
+        res["result"] = "done: published and sent"
     return res
 
 
