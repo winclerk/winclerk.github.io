@@ -1,0 +1,65 @@
+name: Build paper license applications
+
+# Rebuilds the printable dog, operator's and accommodations applications in
+# forms/paper/ (see paper_forms.py) and commits them only when they changed.
+#  - Runs when the script, the license settings or the fees change on main.
+#  - Runs on the 1st of each month at about 6 a.m. Central, so the year printed
+#    in each form's corner box moves on by itself (dog and accommodations in
+#    December, operator's in July).
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
+# No secrets and no Claude: it only draws PDFs from files in this repository.
+# The PDFs are public at https://records.winchesterwi.com/forms/paper/
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '5 12 1 * *'
+  push:
+    branches: [main]
+    paths:
+      - paper_forms.py
+      - license_types.py
+      - dog_licenses.py
+      - forms/operator/**
+      - .github/workflows/paper_forms.yml
+
+concurrency:
+  group: paper-forms
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install reportlab
+
+      - name: Build the PDFs
+        run: python paper_forms.py
+
+      - name: Commit and push if they changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add forms/paper
+          if git diff --cached --quiet; then
+            echo "Paper forms unchanged."
+            exit 0
+          fi
+          git commit -q -m "Rebuild paper license applications [$(date -u +'%Y-%m-%d')]"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && echo "Pushed paper forms." && exit 0
+            sleep 10
+          done
+          echo "Could not push the paper forms after 3 tries."
+          exit 1

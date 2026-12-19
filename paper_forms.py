@@ -1,0 +1,761 @@
+#!/usr/bin/env python3
+"""
+paper_forms.py: builds the Town's printable license applications.
+
+Makes three fillable PDFs in forms/paper/:
+  - Dog-License-Application.pdf
+  - Operator-License-Application.pdf
+  - Accommodations-Permit-Application.pdf
+
+They ask everything the online forms ask, in the paper design Luke picked on
+December 19, 2026 (Claude Doc "Paper application design choices"):
+logo and title with a centered year box, a "Before you send this form" checklist,
+a grid of cells with 10pt bold labels, "(required)" spelled out, Electrolize headings
+with a thin line above, choice cards where a choice has a description line and
+larger boxes for simple ones, guided boxes for dates, phones and ZIP codes, a fee
+table, signature with printed name and date, the things people fill in on the front
+(continuing on the back if needed), reference text and an office-use box on the back,
+teal and gold accents light enough to copy cleanly, a footer with a QR code to the
+online form, and boxes that can be typed into before printing.
+
+Fees come from the same settings the license scripts use (FEES in dog_licenses.py,
+LICENSE_TYPES in license_types.py), and the year printed in the corner box is worked
+out from today's date, so the forms stay current on their own. The GitHub Action
+.github/workflows/paper_forms.yml runs this when those files change and on the 1st
+of each month, and commits the PDFs only when they changed. No Claude, no API keys.
+
+Run it yourself:  pip install reportlab  then  python paper_forms.py
+Test another date: PAPER_FORMS_DATE=2027-07-01 python paper_forms.py --out /tmp/x
+"""
+
+import argparse
+import ast
+import os
+import sys
+from datetime import date
+
+from reportlab.graphics import renderPDF
+from reportlab.graphics.barcode import qr
+from reportlab.graphics.shapes import Drawing
+from reportlab.lib.colors import HexColor, white
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.utils import ImageReader, simpleSplit
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(ROOT, "forms", "operator")
+OUT_DIR = os.path.join(ROOT, "forms", "paper")
+sys.path.insert(0, ROOT)
+from license_types import LICENSE_TYPES  # noqa: E402  (plain settings, no other imports)
+
+REVISED = "December 2026"          # change when the questions or layout change
+OFFICE = "7228 County Hwy W, Winchester, WI 54557"
+PHONE = "715-686-2123"
+EMAIL = "clerk@winchester.wi.gov"
+PAYEE = "the Town of Winchester"
+
+TEAL, MID, GOLD = HexColor("#193C3C"), HexColor("#00505A"), HexColor("#7F7245")
+TAN, TANLINE = HexColor("#F5F2EC"), HexColor("#DDD4C2")
+LINE, RULE = HexColor("#7F8F8F"), HexColor("#B9C4C4")
+INK, SUB = HexColor("#1C1C1C"), HexColor("#4D5C5C")
+OFFBG = HexColor("#F3F3F1")
+
+PW, PH = letter
+M = 40                       # page margin
+W = PW - 2 * M
+FOOT = 64                    # room kept for the footer
+CELL_H = 33                  # height of one answer cell
+FS = 10                      # smallest text anywhere on the forms
+
+
+# ── settings read from the license scripts ───────────────────────────────────
+def dog_fees():
+    """FEES from dog_licenses.py, read without importing it (it needs network libraries)."""
+    src = open(os.path.join(ROOT, "dog_licenses.py"), encoding="utf-8").read()
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "FEES" for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise SystemExit("FEES not found in dog_licenses.py")
+
+
+def today():
+    d = os.environ.get("PAPER_FORMS_DATE")
+    return date.fromisoformat(d) if d else date.today()
+
+
+def dog_year(d):
+    """Dog licenses run January to December. In December the form is for next year
+       (the same rule the website uses for its year choice)."""
+    return d.year + 1 if d.month == 12 else d.year
+
+
+def acc_year(d):
+    m, day = LICENSE_TYPES["accommodations"]["term"]["next_year_from"]
+    return d.year + 1 if (d.month, d.day) >= (m, day) else d.year
+
+
+def op_years(d):
+    """Operator's license years run July 1 to June 30. Returns (start, end) of the current one."""
+    start = d.year if d.month >= 7 else d.year - 1
+    return start, start + 1
+
+
+def op_fee(full, month):
+    """Same as fee_for in licenses.py: the yearly fee x the months from the month applied in
+       through June, / 12, rounded to the cent."""
+    months = (6 - month) % 12 + 1
+    return round(full * months / 12 + 1e-9, 2)
+
+
+def money(x):
+    return f"${x:,.2f}"
+
+
+# ── drawing ──────────────────────────────────────────────────────────────────
+def register_fonts():
+    for name, f in (("Electrolize", "Electrolize-Regular"),):
+        if name in pdfmetrics.getRegisteredFontNames():
+            continue
+        for ext in (".ttf", ".bin"):
+            p = os.path.join(ASSETS, f + ext)
+            if os.path.exists(p):
+                pdfmetrics.registerFont(TTFont(name, p))
+                break
+        else:
+            raise SystemExit(f"font file {f} missing in forms/operator")
+
+
+class Form:
+    """A small layout helper: a cursor that moves down the page, with page breaks."""
+
+    def __init__(self, path, title, short, apply_url, year_label, year_text, total_pages=None):
+        self.c = canvas.Canvas(path, pagesize=letter, invariant=1)
+        self.c.setTitle(f"Town of Winchester {title}")
+        self.c.setAuthor("Town of Winchester")
+        self.c.setSubject(f"{title}, revised {REVISED}")
+        self.title, self.short, self.url = title, short, apply_url
+        self.year_label, self.year_text = year_label, year_text
+        self.total = total_pages
+        self.page = 1
+        self.n = 0
+        self.y = PH - M
+        self.on_back = False
+
+    # fields need unique names in a PDF
+    def fname(self, base):
+        self.n += 1
+        return f"{base}_{self.n}"
+
+    def text_field(self, base, x, y, w, h, tooltip, maxlen=0, comb=False, size=FS + 1, multiline=False):
+        flags = []
+        if comb:
+            flags.append("comb")
+        if multiline:
+            flags.append("multiline")
+        kw = dict(name=self.fname(base), tooltip=tooltip, x=x, y=y, width=w, height=h,
+                  borderWidth=0, fillColor=None, textColor=INK, fontName="Helvetica",
+                  fontSize=size, fieldFlags=" ".join(flags), forceBorder=False)
+        if maxlen:
+            kw["maxlen"] = maxlen
+        self.c.acroForm.textfield(**kw)
+
+    def checkbox(self, base, x, y, size, tooltip):
+        c = self.c
+        c.setStrokeColor(INK); c.setLineWidth(1.1); c.setFillColor(white)
+        c.roundRect(x, y, size, size, 1.5, stroke=1, fill=1)
+        c.acroForm.checkbox(name=self.fname(base), tooltip=tooltip, x=x + 1, y=y + 1, size=size - 2,
+                            buttonStyle="check", borderWidth=0, fillColor=white, textColor=INK,
+                            forceBorder=False)
+
+    def font(self, name, size, color=INK):
+        self.c.setFont(name, size); self.c.setFillColor(color)
+
+    # page handling
+    def footer(self):
+        c = self.c
+        top = M - 6 + 40
+        c.setStrokeColor(RULE); c.setLineWidth(0.6); c.line(M, top, PW - M, top)
+        code = qr.QrCodeWidget(self.url, barLevel="M")
+        b = code.getBounds(); s = 40
+        d = Drawing(s, s, transform=[s / (b[2] - b[0]), 0, 0, s / (b[3] - b[1]), 0, 0]); d.add(code)
+        renderPDF.draw(d, c, M, M - 6)
+        tx = M + s + 10
+        self.font("Helvetica-Bold", FS, TEAL)
+        c.drawString(tx, M + 20, "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/"))
+        self.font("Helvetica", FS, SUB)
+        pages = f"Page {self.page} of {self.total}" if self.total else f"Page {self.page}"
+        c.drawString(tx, M + 6, f"Town of Winchester · {self.title} · Revised {REVISED} · {pages}")
+
+    def new_page(self, continued_note=True):
+        if continued_note and self.y > M + 58:
+            self.font("Helvetica-Oblique", FS, SUB)
+            self.c.drawRightString(PW - M, M + 44, "Please continue on the back.")
+        self.footer()
+        self.c.showPage()
+        self.page += 1
+        self.on_back = True
+        self.y = PH - M
+        self.font("Electrolize", 12, TEAL)
+        self.c.drawString(M, self.y - 10, f"{self.title}, continued")
+        self.y -= 22
+
+    def need(self, h):
+        if self.y - h < FOOT + 14:
+            self.new_page()
+
+    def finish(self):
+        self.footer()
+        self.c.save()
+        return self.page
+
+    # pieces
+    def header(self):
+        c = self.c
+        top = self.y
+        logo = ImageReader(os.path.join(ASSETS, "winchester-logo.png"))
+        lw, lh = 76, 50
+        c.drawImage(logo, M, top - lh, lw, lh, mask="auto")
+        self.font("Helvetica-Bold", FS, GOLD)
+        c.drawString(M + lw + 12, top - 16, "TOWN OF WINCHESTER · VILAS COUNTY, WISCONSIN")
+        room = PW - M - 112 - 12 - (M + lw + 12)
+        size = 21
+        while size > 14 and pdfmetrics.stringWidth(self.title, "Electrolize", size) > room:
+            size -= 0.5
+        self.font("Electrolize", size, TEAL)
+        c.drawString(M + lw + 12, top - 40, self.title)
+        # year box, label centered at its top (Luke)
+        bw, bh = 112, 50
+        bx = PW - M - bw
+        c.setStrokeColor(LINE); c.setLineWidth(0.9); c.setFillColor(white)
+        c.rect(bx, top - bh, bw, bh, stroke=1, fill=1)
+        self.font("Helvetica-Bold", FS, SUB)
+        c.drawCentredString(bx + bw / 2, top - 13, self.year_label)
+        size = 18 if len(self.year_text) <= 4 else 15
+        self.font("Helvetica-Bold", size, TEAL)
+        c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
+        self.y = top - bh - 12
+
+    def before_box(self, items, extra=None):
+        c = self.c
+        lines = [simpleSplit(t, "Helvetica", FS, W - 44) for t in items]
+        foot = [f"Mail or bring it to the Town Clerk, {OFFICE}. Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
+        flines = [simpleSplit(t, "Helvetica", FS, W - 24) for t in foot]
+        h = 28 + sum(len(x) for x in lines) * 13 + 2 + sum(len(x) for x in flines) * 13 + 2
+        self.need(h)
+        top = self.y
+        c.setFillColor(TAN); c.setStrokeColor(TANLINE); c.setLineWidth(0.6)
+        c.roundRect(M, top - h, W, h, 6, stroke=1, fill=1)
+        self.font("Electrolize", 12.5, TEAL)
+        c.drawString(M + 12, top - 18, "Before you send this form")
+        y = top - 34
+        for i, ls in enumerate(lines):
+            self.checkbox("before", M + 12, y - 2, 11, items[i])
+            self.font("Helvetica", FS)
+            for j, ln in enumerate(ls):
+                c.drawString(M + 30, y - j * 13, ln)
+            y -= 13 * len(ls)
+        y -= 3
+        for ls in flines:
+            for ln in ls:
+                self.font("Helvetica", FS, SUB)
+                c.drawString(M + 12, y, ln); y -= 13
+        self.y = top - h - 10
+
+    def heading(self, num, text, keep=90, intro=None):
+        self.need(keep + (14 if intro else 0))
+        c = self.c
+        self.y -= 6
+        c.setStrokeColor(RULE); c.setLineWidth(0.7); c.line(M, self.y, PW - M, self.y)
+        self.y -= 17
+        self.font("Electrolize", 13.5, TEAL)
+        c.drawString(M, self.y, f"{num}. {text}")
+        self.y -= 8
+        if intro:
+            self.font("Helvetica", FS, SUB)
+            for ln in simpleSplit(intro, "Helvetica", FS, W):
+                self.y -= 12
+                c.drawString(M, self.y, ln)
+            self.y -= 4
+
+    def label(self, x, y, text, mark, w, hint=None):
+        """Bold label with (required) or (optional) after it, then any hint, in gray."""
+        c = self.c
+        self.font("Helvetica-Bold", FS)
+        c.drawString(x, y, text)
+        tw = pdfmetrics.stringWidth(text, "Helvetica-Bold", FS)
+        for t in ([f" ({mark})"] if mark else []) + ([f"  {hint}"] if hint else []):
+            if tw + pdfmetrics.stringWidth(t, "Helvetica", FS) <= w:
+                self.font("Helvetica", FS, SUB)
+                c.drawString(x + tw, y, t)
+                tw += pdfmetrics.stringWidth(t, "Helvetica", FS)
+
+    def row(self, cells, h=CELL_H):
+        """cells: dicts with label, w (share of the width), and kind: text (default),
+           comb (spec like [2,'/',2,'/',4]), choices (list of option labels), blank, or check."""
+        self.need(h)
+        c = self.c
+        top = self.y
+        total = sum(x.get("w", 1) for x in cells)
+        x = M
+        for cell in cells:
+            cw = W * cell.get("w", 1) / total
+            c.setStrokeColor(LINE); c.setLineWidth(0.8); c.setFillColor(white)
+            c.rect(x, top - h, cw, h, stroke=1, fill=1)
+            kind = cell.get("kind", "text")
+            mark = cell.get("mark", "required")
+            if kind == "note":
+                self.font("Helvetica", FS, SUB)
+                c.drawString(x + 5, top - 12, cell["label"])
+            elif kind != "check":
+                self.label(x + 5, top - 12, cell["label"], mark, cw - 10, cell.get("hint"))
+            tip = cell["label"]
+            if kind == "text":
+                self.text_field(cell.get("name", "field"), x + 3, top - h + 2, cw - 6, h - 17, tip,
+                                maxlen=cell.get("maxlen", 0))
+            elif kind == "comb":
+                self.comb(x + 5, top - h + 3, cell["spec"], cell.get("name", "num"), tip)
+            elif kind == "choices":
+                ox = x + 6
+                for opt in cell["options"]:
+                    self.checkbox(cell.get("name", "choice"), ox, top - h + 4, 12, f"{tip}: {opt}")
+                    self.font("Helvetica", FS + 0.5)
+                    c.drawString(ox + 17, top - h + 6, opt)
+                    ox += 17 + pdfmetrics.stringWidth(opt, "Helvetica", FS + 0.5) + 18
+            elif kind == "check":
+                self.checkbox(cell.get("name", "check"), x + 6, top - h / 2 - 6, 12, tip)
+                self.font("Helvetica-Bold", FS)
+                ls = simpleSplit(cell["label"], "Helvetica-Bold", FS, cw - 32)
+                ty = top - h / 2 + (len(ls) - 1) * 6 - 3
+                for ln in ls:
+                    c.drawString(x + 24, ty, ln); ty -= 12
+                if mark:
+                    pass
+            x += cw
+        self.y = top - h
+
+    def comb(self, x, y, spec, base, tip):
+        """Guided boxes: numbers are box counts, strings are separators drawn between them."""
+        c = self.c
+        bw, bh = 13.5, 14
+        for part in spec:
+            if isinstance(part, str):
+                self.font("Helvetica", 12, SUB)
+                c.drawCentredString(x + 5, y + 4, part)
+                x += 10
+                continue
+            c.setStrokeColor(LINE); c.setLineWidth(0.8); c.setFillColor(white)
+            for i in range(part):
+                c.roundRect(x + i * bw, y, bw - 2, bh, 1.5, stroke=1, fill=1)
+            self.text_field(base, x, y, part * bw - 2, bh, tip, maxlen=part, comb=True, size=11)
+            x += part * bw
+
+    def cards(self, question, options, mark="required", name="choice"):
+        """Choice cards side by side, each with a box, a bold choice and one line under it."""
+        c = self.c
+        n = len(options)
+        gap = 8
+        cw = (W - gap * (n - 1)) / n
+        wrapped = [simpleSplit(d, "Helvetica", FS, cw - 34) for _, d in options]
+        h = 22 + 12 * max(len(w) for w in wrapped) + 8
+        self.need(h + 18)
+        self.label(M, self.y - 12, question, mark, W)
+        top = self.y - 18
+        for i, (title, _) in enumerate(options):
+            x = M + i * (cw + gap)
+            c.setStrokeColor(LINE); c.setLineWidth(0.9); c.setFillColor(white)
+            c.roundRect(x, top - h, cw, h, 6, stroke=1, fill=1)
+            self.checkbox(name, x + 9, top - 20, 13, f"{question}: {title}")
+            self.font("Helvetica-Bold", FS + 0.5)
+            c.drawString(x + 30, top - 17, title)
+            self.font("Helvetica", FS, SUB)
+            yy = top - 30
+            for ln in wrapped[i]:
+                c.drawString(x + 30, yy, ln); yy -= 12
+        self.y = top - h - 8
+
+    def simple_choice(self, question, options, mark="required", name="choice", hint=None):
+        c = self.c
+        self.need(36)
+        self.label(M, self.y - 12, question, mark, W)
+        if hint:
+            self.font("Helvetica", FS, SUB)
+            c.drawString(M, self.y - 25, hint)
+            self.y -= 13
+        ox, oy = M, self.y - 33
+        for opt in options:
+            self.checkbox(name, ox, oy - 2, 13, f"{question}: {opt}")
+            self.font("Helvetica", FS + 0.5)
+            c.drawString(ox + 19, oy + 1, opt)
+            ox += 19 + pdfmetrics.stringWidth(opt, "Helvetica", FS + 0.5) + 26
+        self.y = oy - 10
+
+    def para(self, text, font="Helvetica", size=FS, color=INK, gap=4, indent=0, lead=13):
+        c = self.c
+        for ln in simpleSplit(text, font, size, W - indent):
+            self.need(lead)
+            self.font(font, size, color)
+            self.y -= lead
+            c.drawString(M + indent, self.y, ln)
+        self.y -= gap
+
+    def fee_table(self, rows, total_label="Total enclosed", note=None):
+        """rows: (description, amount text). Each row has a box to check."""
+        c = self.c
+        rh = 16
+        h = rh * (len(rows) + 2)
+        self.need(h + 30)
+        top = self.y
+        cols = [W - 150, 80, 70]
+        heads = ["Fee", "Amount", "Check"]
+        c.setLineWidth(0.8); c.setStrokeColor(LINE)
+        c.setFillColor(HexColor("#EEF2F2"))
+        c.rect(M, top - rh, W, rh, stroke=1, fill=1)
+        x = M
+        self.font("Helvetica-Bold", FS, SUB)
+        for i, hd in enumerate(heads):
+            if i == 0:
+                c.drawString(x + 5, top - 12, hd)
+            else:
+                c.drawRightString(x + cols[i] - 6, top - 12, hd)
+            x += cols[i]
+        y = top - rh
+        for desc, amt in rows:
+            c.setFillColor(white); c.rect(M, y - rh, W, rh, stroke=1, fill=1)
+            self.font("Helvetica", FS)
+            c.drawString(M + 5, y - 12, desc)
+            c.drawRightString(M + cols[0] + cols[1] - 6, y - 12, amt)
+            self.checkbox("fee", M + W - 22, y - 14, 12, desc)
+            y -= rh
+        c.setFillColor(white); c.rect(M, y - rh, W, rh, stroke=1, fill=1)
+        self.font("Helvetica-Bold", FS)
+        c.drawString(M + 5, y - 12, total_label)
+        c.drawString(M + cols[0] + 6, y - 12, "$")
+        self.text_field("total", M + cols[0] + 14, y - rh + 2, cols[1] + cols[2] - 20, rh - 4, total_label)
+        for xx in (M + cols[0], M + cols[0] + cols[1]):
+            c.line(xx, top, xx, y if xx == M + cols[0] + cols[1] else y - rh)
+        self.y = y - rh - 6
+        if note:
+            self.para(note, color=SUB)
+
+    def month_grid(self, items, cols=3):
+        """Months and their fees in a grid, each with a box to check, then the total."""
+        c = self.c
+        rh = 18
+        rows = (len(items) + cols - 1) // cols
+        self.need(rh * (rows + 1) + 8)
+        top = self.y
+        cw = W / cols
+        c.setLineWidth(0.8); c.setStrokeColor(LINE)
+        for i, (m, amt) in enumerate(items):
+            col, r = i // rows, i % rows
+            x, y = M + col * cw, top - (r + 1) * rh
+            c.setFillColor(white); c.rect(x, y, cw, rh, stroke=1, fill=1)
+            self.checkbox("month", x + 6, y + 3, 12, f"Applying in {m}")
+            self.font("Helvetica", FS)
+            c.drawString(x + 24, y + 5, m)
+            c.drawRightString(x + cw - 8, y + 5, amt)
+        y = top - (rows + 1) * rh
+        c.setFillColor(white); c.rect(M, y, W, rh, stroke=1, fill=1)
+        self.font("Helvetica-Bold", FS)
+        c.drawString(M + 6, y + 5, "Total enclosed  $")
+        self.text_field("total", M + 96, y + 2, 120, rh - 4, "Total enclosed")
+        self.y = y - 6
+
+    def notes_box(self, label="Anything the Clerk should know", h=36):
+        self.row([{"label": label, "mark": "optional", "name": "notes"}], h=h)
+
+    def payment(self, hint=None):
+        self.simple_choice("How will you pay?", ["Pay online", "Mail cash or check", "Drop off cash or check"],
+                           name="pay", hint=hint)
+
+    def signature(self, statement):
+        self.need(128)
+        self.para(statement, gap=6)
+        self.row([{"label": "Signature", "kind": "blank", "w": 2.1},
+                  {"label": "Date", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1, "name": "date"}], h=40)
+        c = self.c
+        # the X and line to sign on
+        self.font("Helvetica-Bold", 13, INK)
+        c.drawString(M + 6, self.y + 8, "X")
+        c.setStrokeColor(INK); c.setLineWidth(0.8)
+        c.line(M + 20, self.y + 7, M + W * 2.1 / 3.1 - 10, self.y + 7)
+        self.row([{"label": "Printed name", "name": "printed_name"}])
+        self.y -= 4
+        self.para("Information you submit becomes a public record and may be released on request under "
+                  "Wisconsin's public records law (Wis. Stat. §§ 19.31 to 19.39).", color=SUB, gap=2)
+
+    def office_box(self):
+        h = 44
+        self.need(h + 10)
+        c = self.c
+        self.y -= 8
+        top = self.y
+        c.setFillColor(OFFBG); c.setStrokeColor(LINE); c.setLineWidth(1)
+        c.setDash(4, 3)
+        c.roundRect(M, top - h, W, h, 6, stroke=1, fill=1)
+        c.setDash()
+        self.font("Helvetica-Bold", FS, TEAL)
+        c.drawString(M + 12, top - 16, "Office use only, please don't write here")
+        self.font("Helvetica", FS)
+        c.drawString(M + 12, top - 34, "Entered in Hub")
+        c.setStrokeColor(INK); c.setLineWidth(0.7)
+        c.line(M + 88, top - 35, M + 260, top - 35)
+        c.drawString(M + 290, top - 34, "Initials")
+        c.line(M + 330, top - 35, M + 420, top - 35)
+        self.y = top - h
+
+    def back_page(self, new=False):
+        """Move to the back for reference text, unless the questions already did."""
+        if new or not self.on_back:
+            self.new_page(continued_note=True)
+        else:
+            self.y -= 8
+
+
+# ── the three forms ──────────────────────────────────────────────────────────
+OPT = "optional"
+
+
+def build_dog(path, d, total=None):
+    fees = dog_fees()
+    year = dog_year(d)
+    f = Form(path, "Dog License Application", "dog", "https://winchesterwi.com/dog-license-calculator",
+             "License year", str(year), total)
+    f.header()
+    f.before_box(["A copy of your dog's current rabies vaccination certificate is attached.",
+                  "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
+                  "The form is signed and dated. Use one application per dog."])
+    f.heading(1, "Owner", keep=4 * CELL_H)
+    f.row([{"label": "First name", "name": "owner_first"}, {"label": "Last name", "name": "owner_last"}])
+    f.row([{"label": "Mailing address", "w": 1.6, "name": "address"},
+           {"label": "Address line 2", "mark": OPT, "w": 1, "name": "address2"}])
+    f.row([{"label": "City", "w": 1.3, "name": "city"}, {"label": "State", "w": 0.75, "name": "state", "maxlen": 2},
+           {"label": "ZIP", "kind": "comb", "spec": [5], "w": 0.8, "name": "zip"},
+           {"label": "Phone", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.4, "name": "phone"}])
+    f.row([{"label": "Email", "name": "email", "hint": "Your license certificate is emailed here."}])
+    f.heading(2, "Dog", keep=3 * CELL_H)
+    f.row([{"label": "Dog's name", "name": "dog_name"},
+           {"label": "Breed", "name": "breed", "hint": 'Not sure? Write "Mixed".'}])
+    f.row([{"label": "Color", "name": "color"}, {"label": "Microchip number", "mark": OPT, "name": "microchip"}])
+    f.row([{"label": "Sex", "kind": "choices", "options": ["Male", "Female"], "name": "sex"},
+           {"label": "Spayed or neutered?", "kind": "choices", "options": ["Yes", "No"], "name": "fixed"}])
+    f.heading(3, "Rabies vaccination", keep=3 * CELL_H,
+              intro="Copy these from your dog's rabies certificate. The vaccination must be current.")
+    f.row([{"label": "Veterinarian or clinic", "w": 1.75, "name": "vet"},
+           {"label": "Vaccination expires", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.25, "name": "rabies_exp"}])
+    f.row([{"label": "Vaccine manufacturer", "name": "manufacturer"},
+           {"label": "Serial or lot number", "mark": OPT, "name": "serial"}])
+    f.row([{"label": "A copy of the rabies certificate is attached. A license can't be issued without it.",
+            "kind": "check", "name": "rabies_copy"}], h=26)
+    f.heading(4, "License and tag", keep=150)
+    f.cards("Are you replacing a lost tag?", [
+        ("No", "This is a new application or renewal for a dog."),
+        ("Yes", "You were already granted a license for a dog the current year and need a replacement tag.")],
+        name="lost_tag")
+    f.cards("How would you like to get your tag?", [
+        ("Mail it to me", "We mail the tag to your mailing address, free."),
+        ("I'll pick it up", f"Pick up your tag at the Town Clerk's office, {OFFICE.split(',')[0]}.")],
+        name="tag_delivery")
+    f.heading(5, "Fee and payment", keep=150)
+    f.fee_table([
+        ("Spayed or neutered dog", money(fees["fixed"])),
+        ("Dog not spayed or neutered", money(fees["intact"])),
+        ("Late fee: received after March 31, or after the dog turns 5 months old", "add " + money(fees["late"])),
+    ])
+    f.payment(hint=f"Make checks payable to {PAYEE}.")
+    f.notes_box()
+    f.heading(6, "Signature", keep=130)
+    f.signature("I certify that the information on this application is true and correct, and that this dog "
+                "is vaccinated against rabies.")
+    f.office_box()
+    return f.finish()
+
+
+def build_operator(path, d, total=None):
+    cfg = LICENSE_TYPES["operator"]
+    full = float(cfg["fee"])
+    s, e = op_years(d)
+    now = f"{s}-{str(e)[2:]}"
+    f = Form(path, "Operator's License Application", "operator", cfg["apply_url"], "License year", now, total)
+    f.header()
+    f.before_box(["New applications: a copy of your Responsible Beverage Server Training certificate is attached.",
+                  "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
+                  "The form is signed and dated."])
+    f.heading(1, "Application type", keep=160)
+    f.cards("Is this a new application or a renewal?", [
+        ("New application", "Your first operator's license from the Town of Winchester. You'll attach your "
+                            "training certificate."),
+        ("Renewal", "You've had a Town of Winchester operator's license before. Your training certificate "
+                    "is optional.")], name="kind")
+    f.cards(f"Renewals: do you have an active license for the {now} license year?", [
+        ("Yes", f"Your new license covers the next license year, July 1 to June 30, at the full {money(full)} fee."),
+        ("No", "Your license starts now and ends June 30, with the fee prorated by month.")],
+        mark=None, name="active")
+    f.row([{"label": f"Renewals with an active license: your {now} license number", "mark": None, "w": 2,
+            "name": "current_number"}])
+    f.heading(2, "Applicant", keep=3 * CELL_H)
+    f.row([{"label": "Full name", "w": 1.75, "name": "name"},
+           {"label": "Date of birth", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.25, "name": "dob"}])
+    f.row([{"label": "Residing at", "name": "residence", "hint": "Street address, city, state and ZIP"}])
+    f.row([{"label": "Phone", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "phone"},
+           {"label": "Email", "w": 1.75, "name": "email"}])
+    f.row([{"label": "Social Security number", "kind": "comb", "spec": [3, "-", 2, "-", 4], "w": 1.25, "name": "ssn"},
+           {"label": "Used only for the background check.", "kind": "note", "w": 1.75}])
+    f.heading(3, "Where you'll serve", keep=2 * CELL_H)
+    f.row([{"label": "Business where you'll serve", "name": "employment"},
+           {"label": "Business street address", "name": "premises_street"}])
+    f.row([{"label": "I don't work with a specific business. Check this if you don't serve at a particular bar, "
+                     "restaurant or store. Your license will say \u201cNot specified\u201d.", "kind": "check",
+            "name": "no_business"}], h=30)
+    f.heading(4, "Proof of training", keep=40)
+    f.row([{"label": "A copy of my Responsible Beverage Server Training certificate is attached "
+                     "(required for new applications, optional for renewals).", "kind": "check", "name": "training"}], h=30)
+    f.heading(5, "Fee and payment", keep=190,
+              intro=f"The {money(full)} yearly fee is prorated by month to June 30. Check the month you apply in. "
+                    f"Renewing with an active license? Check July: your new license is for the next year at the full fee.")
+    months = ["July", "August", "September", "October", "November", "December",
+              "January", "February", "March", "April", "May", "June"]
+    order = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
+    f.month_grid([(m, money(op_fee(full, n))) for m, n in zip(months, order)])
+    f.payment(hint=f"Paying online works for the full {money(full)} fee only. Make checks payable to {PAYEE}.")
+    f.notes_box("Notes for the Clerk")
+    f.heading(6, "Certification and signature", keep=130)
+    f.signature("I certify that I am a person over 18 years of age and that I have successfully completed a "
+                "Responsible Beverage Server Training Course.")
+    f.back_page()
+    f.heading(7, "Good to know", keep=60)
+    for t in ["Operator's licenses run July 1 to June 30 and are issued under Wis. Stat. § 125.17.",
+              "Once the office has your application and payment, the Clerk runs a background check and contacts "
+              "you when your license is ready to pick up or is mailed."]:
+        f.para(t, gap=2)
+    f.office_box()
+    return f.finish()
+
+
+ACC_DEFS = [
+    ("Application for an Accommodation Tax Authorization",
+     "Every person or organization furnishing rooms or lodging or owning or operating a hotel or a motel or "
+     "short-term rental in the Town of Winchester shall file an application for an Accommodations Tax "
+     "Authorization for each place of business. Every application for an Accommodations Tax Authorization "
+     "shall be made upon this form prescribed and provided by the Town."),
+    ("1. Wisconsin Seller's Permit",
+     "A seller's permit is required for every individual, partnership, corporation, or other organization with "
+     "a Wisconsin sales location making retail sales, including leases, licenses, or rentals, of taxable "
+     "products in Wisconsin, unless all sales are exempt from sales or use tax. Additional information can be "
+     "found at https://www.revenue.wi.gov/Pages/FAQS/pcs-seller.aspx"),
+    ("2. Vilas County Tourist Rooming House Permit",
+     "The operation of a Tourist Rooming House (TRH) in most of Vilas County requires an annual permit from the "
+     "Zoning & Planning Department. Tourist rooming houses, often called short term rentals, generally consist "
+     "of single-family dwellings, cabins, or apartments which are rented for a term of less than 30 days and "
+     "are often listed online with such services as AirBNB, VRBO, or Vacasa. Additional information can be "
+     "found at https://www.vilascountywi.gov/departments/administration___officials/zoning_and_planning/"
+     "tourist_rooming_.php"),
+    ("3. Vilas County Tourist Rooming House License from the Health Department",
+     "The Department of Public Health requirements for safe operation can be found at "
+     "https://www.vilascountywi.gov/departments/services/public_health_department/environmentalhealthapps.php"),
+    ("4. Marketplace",
+     "A person that provides a platform through which a lodging operator, or the authorized agent of the "
+     "lodging operator, offers a short-term rental or vacation rental to an occupant. Examples of such services "
+     "are AirBNB, VRBO, or Vacasa. It is the owner's responsibility to pay any taxes due in event of "
+     "marketplace inaccuracy and advised to review Wisconsin State Statute 66.0615(2) regarding tax payment "
+     "obligations."),
+    ("5. Resident agent",
+     "A resident agent is required for all tourist rooming houses. The owner may be the resident agent if they "
+     "meet all requirements of this section. (a) The resident agent must be an adult person residing within "
+     "Vilas County or within a forty (40) mile radius of the subject tourist rooming house or a corporate entity "
+     "with physical offices located within Vilas County or within a forty (40) mile radius of the subject "
+     "tourist rooming house. (b) The resident agent must be authorized by the owner to act as the agent for the "
+     "owner for the following purposes: (i) Receipt of service of notice of violation of the provisions of this "
+     "Ordinance; (ii) Service of process pursuant to this Ordinance; and (iii) Granting permission for Vilas "
+     "County or its agents to enter the property permitted under this Article for the purpose of inspection and "
+     "enforcement of all Ordinances for which the Department is responsible."),
+]
+
+
+def build_accommodations(path, d, total=None):
+    cfg = LICENSE_TYPES["accommodations"]
+    fee = float(cfg["fee"])
+    f = Form(path, "Accommodations Tax Authorization", "accommodations", cfg["apply_url"],
+             "Permit year", str(acc_year(d)), total)
+    f.header()
+    f.before_box(["Copies of your Wisconsin Seller Permit, Vilas County Tourist Rooming House Permit and "
+                  "Tourist Rooming House License (or their applications) are attached.",
+                  "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
+                  "The form is signed and dated. Use one application for each place of business."],
+                 extra="Definitions for the numbered items are on the back.")
+    f.heading(1, "Permit", keep=90)
+    f.cards("Is this a new permit or a renewal?", [
+        ("New", "This property hasn't had a Town of Winchester accommodations permit before."),
+        ("Renewal", "This property had a Town of Winchester accommodations permit last year.")], name="kind")
+    f.heading(2, "Property and owner", keep=4 * CELL_H)
+    f.row([{"label": "Name of property to be rented", "name": "property_name"},
+           {"label": "Physical address of rental property", "name": "property_address"}])
+    f.row([{"label": "Name of owner", "name": "owner_name"},
+           {"label": "Mailing address of owner", "name": "owner_mailing"}])
+    f.row([{"label": "Phone number of owner", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "owner_phone"},
+           {"label": "Email address of owner", "w": 1.75, "name": "owner_email"}])
+    f.row([{"label": "Legal organization", "kind": "choices", "name": "legal_org",
+            "options": ["Sole proprietorship", "Partnership", "Corporation", "LLC"]}])
+    f.heading(3, "Permits and licenses", keep=4 * CELL_H, intro="Attach a copy of each permit or license, or of its application.")
+    for lab, nm, ref in [("Wisconsin Seller Permit number", "seller_permit", "1"),
+                         ("Vilas County Tourist Rooming House Permit number, from Planning and Zoning", "trh_permit", "2"),
+                         ("Vilas County Tourist Rooming House License number, from the Health Department", "trh_license", "3")]:
+        f.row([{"label": lab, "mark": None, "w": 2.6, "name": nm, "hint": f"(see {ref} on the back)"},
+               {"label": "Copy attached", "kind": "check", "w": 0.8, "name": nm + "_copy"}])
+    f.row([{"label": "Do you use a marketplace? (see 4)", "kind": "choices", "options": ["Yes", "No", "Sometimes"],
+            "w": 1.3, "name": "marketplace"},
+           {"label": "If so, which companies", "mark": None, "w": 1.7, "name": "marketplaces"}])
+    f.heading(4, "Resident agent", keep=3 * CELL_H, intro="See 5 on the back for who can be the resident agent.")
+    f.row([{"label": "The owner is the resident agent. You can leave the agent's details blank.", "kind": "check",
+            "name": "owner_is_agent"}], h=26)
+    f.row([{"label": "Name of agent", "name": "agent_name"}, {"label": "Address of agent", "name": "agent_address"}])
+    f.row([{"label": "Phone number of agent", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "agent_phone"},
+           {"label": "Email address of agent", "mark": OPT, "w": 1.75, "name": "agent_email"}])
+    f.heading(5, "Fee and payment", keep=110)
+    f.fee_table([(f"Accommodations Tax Authorization, {acc_year(d)} (each place of business)", money(fee))])
+    f.payment(hint=f"Make checks payable to {PAYEE}.")
+    f.notes_box("Notes for the Clerk")
+    f.heading(6, "Certification and signature", keep=130)
+    f.signature("I hereby certify that the answers to the above questions are true and correct to the best of my "
+                "knowledge and have read the information included in the instructions and will comply as required.")
+    f.office_box()
+    f.back_page(new=True)
+    f.heading(7, "Definitions", keep=60)
+    for t, body in ACC_DEFS:
+        f.para(t, font="Helvetica-Bold", gap=0)
+        f.para(body, gap=5)
+    f.heading(8, "Instructions", keep=60)
+    for t in [f"The cost for this Accommodations Tax Authorization is {money(fee)} and should be returned with the form.",
+              "The purpose of this Accommodations Tax Authorization is to prepare the Town and the Owner for the "
+              "collection and reporting of the Accommodations Tax.",
+              "Please complete this form and mail to the address listed on the form.",
+              "The Clerk and Treasurer will review the form for completeness, assign an authorization number and "
+              "return a copy of the form to the owner.",
+              "Additional information and forms can be found on the town website."]:
+        f.para(t, gap=2)
+    return f.finish()
+
+
+FORMS = [("Dog-License-Application.pdf", build_dog),
+         ("Operator-License-Application.pdf", build_operator),
+         ("Accommodations-Permit-Application.pdf", build_accommodations)]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", default=OUT_DIR, help="folder for the PDFs (default forms/paper)")
+    a = ap.parse_args()
+    register_fonts()
+    os.makedirs(a.out, exist_ok=True)
+    d = today()
+    for name, build in FORMS:
+        path = os.path.join(a.out, name)
+        pages = build(path, d)            # first pass counts the pages
+        build(path, d, total=pages)       # second pass prints "Page 1 of 2"
+        print(f"{name}: {pages} pages")
+
+
+if __name__ == "__main__":
+    main()
