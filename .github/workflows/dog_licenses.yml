@@ -18,6 +18,11 @@ name: Dog license emails and certificates
 
 on:
   workflow_dispatch:
+    inputs:
+      reprint:
+        description: "Optional: an application number (DOG-20261210-N7Y6) whose certificate is rebuilt and saved again, with no email"
+        required: false
+        default: ""
   workflow_run:
     workflows: ["Sync SharePoint to data.json"]
     types: [requested]
@@ -50,4 +55,5 @@ jobs:
           AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          REPRINT:             ${{ inputs.reprint }}
         run: python dog_licenses.py
