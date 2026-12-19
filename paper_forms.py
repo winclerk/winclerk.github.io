@@ -183,10 +183,11 @@ class Form:
         renderPDF.draw(d, c, M, M - 6)
         tx = M + s + 10
         self.font("Helvetica-Bold", FS, TEAL)
-        c.drawString(tx, M + 20, "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/"))
+        mid = (tx + PW - M) / 2          # text centered in the space beside the code
+        c.drawCentredString(mid, M + 18, "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/"))
         self.font("Helvetica", FS, SUB)
         pages = f"Page {self.page} of {self.total}" if self.total else f"Page {self.page}"
-        c.drawString(tx, M + 6, f"Town of Winchester · {self.title} · Revised {REVISED} · {pages}")
+        c.drawCentredString(mid, M + 4, f"Town of Winchester · {self.title} · Revised {REVISED} · {pages}")
 
     def new_page(self, continued_note=True):
         if continued_note and self.y > M + 58:
@@ -240,7 +241,7 @@ class Form:
     def before_box(self, items, extra=None):
         c = self.c
         lines = [simpleSplit(t, "Helvetica", FS, W - 44) for t in items]
-        foot = [f"Mail or bring it to the Town Clerk, {OFFICE}. Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
+        foot = [f"Mail or bring it to the Town Clerk, {OFFICE}.", f"Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
         flines = [simpleSplit(t, "Helvetica", FS, W - 24) for t in foot]
         h = 28 + sum(len(x) for x in lines) * 13 + 2 + sum(len(x) for x in flines) * 13 + 2
         self.need(h)
@@ -585,9 +586,9 @@ def build_operator(path, d, total=None):
                   "The form is signed and dated."])
     f.heading(1, "Application type", keep=160)
     f.cards("Is this a new application or a renewal?", [
-        ("New application", "Your first operator's license from the Town of Winchester. You'll attach your "
-                            "training certificate."),
-        ("Renewal", "You've had a Town of Winchester operator's license before. Your training certificate "
+        ("New application", "You don't have an active Town of Winchester operator's license. You'll attach "
+                            "your training certificate."),
+        ("Renewal", "You have an active Town of Winchester operator's license. Your training certificate "
                     "is optional.")], name="kind")
     f.cards(f"Renewals: do you have an active license for the {now} license year?", [
         ("Yes", f"Your new license covers the next license year, July 1 to June 30, at the full {money(full)} fee."),
