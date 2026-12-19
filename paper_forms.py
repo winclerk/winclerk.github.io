@@ -584,18 +584,14 @@ def build_operator(path, d, total=None):
     f.before_box(["New applications: a copy of your Responsible Beverage Server Training certificate is attached.",
                   "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
                   "The form is signed and dated."])
-    f.heading(1, "Application type", keep=160)
+    f.heading(1, "Application type", keep=110)
     f.cards("Is this a new application or a renewal?", [
         ("New application", "You don't have an active Town of Winchester operator's license. You'll attach "
                             "your training certificate."),
-        ("Renewal", "You have an active Town of Winchester operator's license. Your training certificate "
-                    "is optional.")], name="kind")
-    f.cards(f"Renewals: do you have an active license for the {now} license year?", [
-        ("Yes", f"Your new license covers the next license year, July 1 to June 30, at the full {money(full)} fee."),
-        ("No", "Your license starts now and ends June 30, with the fee prorated by month.")],
-        mark=None, name="active")
-    f.row([{"label": f"Renewals with an active license: your {now} license number", "mark": None, "w": 2,
-            "name": "current_number"}])
+        ("Renewal", f"You have an active Town of Winchester operator's license. Your new license covers the "
+                    f"next license year at the full {money(full)} fee. Your training certificate is optional.")],
+        name="kind")
+    f.row([{"label": f"Renewals: your {now} license number", "mark": None, "w": 2, "name": "current_number"}])
     f.heading(2, "Applicant", keep=3 * CELL_H)
     f.row([{"label": "Full name", "w": 1.75, "name": "name"},
            {"label": "Date of birth", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.25, "name": "dob"}])
@@ -615,7 +611,7 @@ def build_operator(path, d, total=None):
                      "(required for new applications, optional for renewals).", "kind": "check", "name": "training"}], h=30)
     f.heading(5, "Fee and payment", keep=190,
               intro=f"The {money(full)} yearly fee is prorated by month to June 30. Check the month you apply in. "
-                    f"Renewing with an active license? Check July: your new license is for the next year at the full fee.")
+                    f"Renewing? Check July: your new license is for the next year at the full fee.")
     months = ["July", "August", "September", "October", "November", "December",
               "January", "February", "March", "April", "May", "June"]
     order = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
