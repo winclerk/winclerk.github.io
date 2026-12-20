@@ -1,11 +1,11 @@
 {
   "meetings": [
     {
-      "id": "regular-2027-01-11",
-      "title": "Regular Town Board Meeting - January 11, 2027",
-      "type": "regular",
+      "id": "special-2026-12-23",
+      "title": "Special Town Board Meeting - December 23, 2026",
+      "type": "special",
       "status": "upcoming",
-      "date": "2027-01-11",
+      "date": "2026-12-23",
       "time": "6:00 PM",
       "location": "Winchester Town Hall",
       "documents": []
