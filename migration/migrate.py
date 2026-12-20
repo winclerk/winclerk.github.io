@@ -59,7 +59,14 @@ class Graph:
             sid = r.json()["id"]
             r = self.get(f"{GRAPH}/sites/{sid}/drives")
             r.raise_for_status()
-            match = [d for d in r.json()["value"] if d["name"] == library]
+            drives = r.json()["value"]
+            match = [d for d in drives if d["name"] == library]
+            if not match:
+                # A library's display name can differ from its URL name
+                # (e.g. "Documents" is ".../Shared Documents"), as in sync.py.
+                want = quote(library.strip()).lower()
+                match = [d for d in drives
+                         if d.get("webUrl", "").rstrip("/").lower().endswith("/" + want)]
             if not match:
                 raise RuntimeError(f"library '{library}' not found on {site}")
             self.drives[key] = match[0]["id"]
