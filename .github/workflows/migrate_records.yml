@@ -10,13 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       batch:
-        description: "Which batch to copy (final = the rest of the website files, Dec 2026)"
+        description: "Which batch to copy (final = the rest of the website records, forms = website forms, Dec 2026)"
         type: choice
         options:
+          - "forms"
           - "final"
           - "2025"
           - "2024"
-        default: "final"
+        default: "forms"
         required: true
       dry_run:
         description: "Dry run: list the plan, copy nothing"
