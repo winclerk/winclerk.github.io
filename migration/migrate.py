@@ -135,6 +135,24 @@ def looks_right(name, resp):
     return True if sigs is None else any(head.startswith(sg) for sg in sigs)
 
 
+DOWNLOAD_LIMIT = 90  # seconds per website file, start to finish
+
+
+def download(url):
+    """Fetch a website file, giving up after DOWNLOAD_LIMIT seconds even if
+    the server keeps the connection open and sends data slowly."""
+    start = time.time()
+    r = requests.get(url, headers=UA, timeout=(10, 30), stream=True)
+    chunks = []
+    for chunk in r.iter_content(64 * 1024):
+        chunks.append(chunk)
+        if time.time() - start > DOWNLOAD_LIMIT:
+            r.close()
+            raise TimeoutError(f"website download took over {DOWNLOAD_LIMIT}s")
+    r._content = b"".join(chunks)
+    return r
+
+
 def main():
     batch = os.environ.get("BATCH", "2025")
     dry = os.environ.get("DRY_RUN", "true").lower() != "false"
@@ -142,13 +160,16 @@ def main():
     g = Graph()
     rows, problems = [], 0
 
-    for e in manifest["files"]:
+    total = len(manifest["files"])
+    print(f"Batch {batch}: {total} files, {'dry run' if dry else 'copy'}", flush=True)
+    for n, e in enumerate(manifest["files"], 1):
+        print(f"[{n}/{total}] {e['source'].rsplit('/', 1)[-1]}", flush=True)
         dest = f"{e['folder']}/{e['name']}" if e["folder"] else e["name"]
         where = f"{e['site']} › {e['library']} › {dest}"
         status = ""
         try:
             drive_id = g.drive(e["site"], e["library"])
-            src = requests.get(e["source"], headers=UA, timeout=60)
+            src = download(e["source"])
             if src.status_code != 200 or not src.content:
                 status = f"SOURCE MISSING ({src.status_code})"
                 problems += 1
@@ -170,7 +191,7 @@ def main():
             status = f"ERROR: {str(ex)[:160]}"
             problems += 1
         rows.append((e["source"].rsplit("/", 1)[-1], where, status, e.get("note", "")))
-        print(f"{status:32} {where}")
+        print(f"    {status:32} {where}", flush=True)
 
     mode = "DRY RUN (nothing changed)" if dry else "COPY"
     out = [f"## Migration batch {batch}: {mode}", "",
