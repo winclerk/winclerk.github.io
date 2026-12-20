@@ -30,6 +30,7 @@ concurrency:
 jobs:
   migrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
 
@@ -50,6 +51,7 @@ jobs:
           AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          PYTHONUNBUFFERED: "1"
           BATCH:   ${{ inputs.batch }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: python migration/migrate.py
