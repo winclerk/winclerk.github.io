@@ -6,7 +6,7 @@
       "type": "special",
       "status": "upcoming",
       "date": "2026-12-23",
-      "time": "6:00 PM",
+      "time": "10:00 AM",
       "location": "Winchester Town Hall",
       "documents": []
     },
@@ -275,6 +275,13 @@
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB-_xPkzqSsQp-92e7tC4IPAZU5YSdLlImD-Nhebf20VyI",
           "date": "2026-12-02",
           "posted": "2026-12-09"
+        },
+        {
+          "label": "Rescheduled Budget Meetings Notice",
+          "filename": "Notice_Rescheduled-Budget-Meetings_20261202.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCEK2ZrEVDzRIGlU_eH743KAfJzAFKAaqO0hRu_sy3dBTI",
+          "date": "2026-12-02",
+          "posted": "2026-12-20"
         },
         {
           "label": "Resolution Town Meeting Combine Clerk Treasurer",
@@ -3106,6 +3113,21 @@
           "posted": "2026-09-25",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAhffSZuUvmTI9ldaQ-4n5NAabQlb7YeeqxxogdDOejA0g"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202512.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAazukfwpKaTbSqRSG_7c8gAZSqs7M0W8ZDgUDHf13Wc6w",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgA3gitM4kuKT5YiGFWJEaZ8AYAzqvQV7ZomvBWXsNKjjzI"
+        }
       ]
     },
     {
@@ -3198,6 +3220,49 @@
           "posted": "2026-12-13",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDVYH6SsyvkQqv9s32la2_fAZ_KndNhCe1KWaFVO0hAnl0"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202511.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDXVE9AaiVoSZgG-zKiEeb9AXRVtDDEkH3WzrpGplEtDKk",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202511.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA4QeW9GXJhQJQJ2Aomp-lHAbXeB66RX4gQEUZNWQv8rnE",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "November Disbursements",
+              "filename": "Report_Disbursements_202511.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBVbW8L2m_oSbPlsHipE75XAZMZS_oH6GVz5R7DuCVwdXk",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Treasurer's Report",
+              "filename": "Report_Treasurer_202511.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBmjFfeRyhXTbLycmpAht_hASneGfMSdjjn6-uJrohukSk",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202511.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAOw0EQsbHkTK2HefmtuyqdAZZ5jGxzWb4xVT7tzDRGyqM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAtVzI8nj3vT4zrS_iY0QgzAaQIl2kyopA-OTEYKrPI6ns"
+        }
       ]
     },
     {
@@ -3281,6 +3346,63 @@
           "posted": "2026-12-02",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB7CnQvomQTR62mntAhrrPYAV9QWGoQ8MwSudAsZQrIRxc"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Balance Sheet Report",
+              "filename": "Report_Balance-Sheet_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCpVJb4bRwASIpePJtUp_SuAZVtE07gl-W6EIr9fB2m0UY",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA6WOp3HpqNQr4rIhJaN66SAUeelXTsWR1GYb7V8VtUP5Y",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAsmcqbkNDGTqV7GOzdznhLATGW6fmZRFzj4zgulDfm204",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "October Disbursements",
+              "filename": "Report_Disbursements_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDAMovpiHd2TKNc1Q9z-7u6AXxBZ9pLvA_gfVG2BhLSDKM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Treasurer's Report",
+              "filename": "Report_Treasurer_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAcmSsYyS9wSL2K6rlAHyUlAcE3Ki7V1QbNfX4b_e0wT88",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202510.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCiI1leNQ1PQrl_CqPc4PkKASQ5wxAiPo3SnJoW55Ceb7s",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD 2026 Budget Explanation Report",
+              "filename": "Report_NEMSD-2026-Budget-Explanation_20251110.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCSU7KPBF2uR66PhNiLt4HUAXT-dXmm7Wpa4vabIJGPlQg",
+              "date": "2025-11-10",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCXGqhPliuWSqEqIvE53dflAVFL1VaLNlZmtYckbPxvsoU"
+        }
       ]
     },
     {
@@ -3305,6 +3427,14 @@
           "date": "2025-10-30",
           "posted": "2026-12-02",
           "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB_ZyxsB1ORQ51LbgOjYGbHARodSy18nSc60UkmsQuLRT8"
+        },
+        {
+          "label": "Budget 2026 Proposed Detail",
+          "filename": "Budget_2026-Proposed-Detail_20251030.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCdJd3KcwbbSIrqMDUqgbA7AcX0YHXN1glaCiNH_AFVGOI",
+          "date": "2025-10-30",
+          "posted": "2026-12-20",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB_ZyxsB1ORQ51LbgOjYGbHARodSy18nSc60UkmsQuLRT8"
         }
       ]
@@ -3382,6 +3512,42 @@
           "posted": "2026-12-02",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCAv1DYf4OLSYaTzvPPZKcOASqvAEh8X21dLlz0kCrQc3s"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202509.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCxVr_vdVVHQL6iuUqvt3nbAcwwJyrHAG8JK71IcbqRsJo",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202509.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAY_59PHsrkS6ZJMtpnjIm7AeAfmoLEvifFtXAo0V0kcNo",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Treasurer's Report",
+              "filename": "Report_Treasurer_202509.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBLPRDVdPi-TqyxD-fBjhwBAfVG34mS2MbGzN60gFL5uVI",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202509.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCru56hHaFhRqLe-Wq0HRgAAQqWKqSxy-eFHTN1PjwMdP0",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAk3Spf7R-JRZtCHrGkexfQAS7aKRUpLARVjO28vRwtq7Q"
+        }
       ]
     },
     {
@@ -3458,6 +3624,42 @@
           "draft": true,
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBL-SnxqN64RakqjNFfRoGkAU72lMyTPyNJ5caRwP3_X8A"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "August Disbursements",
+              "filename": "Report_Disbursements_202508.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA0_SZcEQMERZ-eyeRzNPomAQ0OyCKAQLkNDhTC-CtQYGM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202508.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDu3xehJkwLSb7J92WBwE2pATbsOyPxNzRhHTx7mHn2tn0",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202508.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBtB7B8LFvmRp02D5eM-xzLAauMrR8Qvj_7DuLxr4-jL9Y",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202508.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDLAKbXBXn8QbBfLmkpzTOfAT7zTGQ2Pl2eQjtBhN94RPM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDy31uwNhFMS7Gj0zgJg69YAVCftL-pxz3EKIrzGDxjEvA"
+        }
       ]
     },
     {
@@ -3482,6 +3684,74 @@
           "date": "2025-08-11",
           "posted": "2026-12-13",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmt2Gvn2JsQY3U6FtZaMjSAfzDGA0vfpkN5CYUzVIJx7g"
+        }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202507.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQD_PlfgsoJtQJMM2pprZS-tAX07umwBlxFPDyydeF5b2JA",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "July Disbursements",
+              "filename": "Report_Disbursements_202507.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA7vMSltNa4SrYjPj3LfM6ZAcntFph98fFbGLxsJY-I74U",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202507.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAr9iqqAdPPSo36aoqUMw28AbubvFNorN_lOd2hVa4wkz8",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Treasurer's Report",
+              "filename": "Report_Treasurer_202507.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCEzV5vRzT3TpeIL1cCtaPVAZ8tUujsYvn5BdskzUgDoMA",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202507.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQB5b70Gk2kMQrsXVZ1viBhJATwR3PxwSkNCe8P2F5L762w",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgD7x0Sasw4zRq45VxSE1myVARruIrXlbf82c4oPIfevh1E"
+        }
+      ]
+    },
+    {
+      "id": "board-of-review-2025-07-30",
+      "title": "Board of Review - July 30, 2025",
+      "type": "special",
+      "status": "complete",
+      "date": "2025-07-30",
+      "documents": [
+        {
+          "label": "Board of Review Two Hour Meeting Notice",
+          "filename": "Notice_Board-of-Review-Two-Hour-Meeting_20250730.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCaa_2iksOuRrsxr2JIX8WVAberK14-NyyRWBNFziSoE8M",
+          "date": "2025-07-30",
+          "posted": "2026-12-20",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAyHSc4ZlfPQrGR1Y-zgd5-AWVrgr_nYa4VbYJb0h8XDXw"
+        },
+        {
+          "label": "Open Book and Board of Review Notice",
+          "filename": "Notice_Open-Book-and-Board-of-Review_20250730.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC5Lx8-pIMOTYxQjyH_Tt1sAUBYMShBqgv5G82960UcfFE",
+          "date": "2025-07-30",
+          "posted": "2026-12-20",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAyHSc4ZlfPQrGR1Y-zgd5-AWVrgr_nYa4VbYJb0h8XDXw"
         }
       ]
     },
@@ -3532,6 +3802,49 @@
           "date": "2025-07-14",
           "posted": "2026-12-02",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAhYXzCCCt0Qat9MJSYxqGSAY4Z3CmRRdpYeGDXOYQK-Sw"
+        }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Balance Sheet Report",
+              "filename": "Report_Balance-Sheet_202506.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC1D3n2mnvOTYZ8VJZoTlh7AUQox8nLep2cxmFXl_adBmM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202506.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDs3qDzMOXUR6kI8SF-ahwtAS4f-p9FfLqH2wUXMHHiuls",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "June Disbursements",
+              "filename": "Report_Disbursements_202506.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAJyX8H-kMKR5QjSY62yjLrAVUhWzlF4iS7-Mgtf_PD8-I",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202506.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCNoKlv6iTASJKFQYBKefNfAexVJED-w9EZpfOamkLkp-E",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "YTD Budget vs Actual Report",
+              "filename": "Report_YTD-Budget-vs-Actual_202506.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBD-0KgfpnbQ5wUSWL9zGbZAdKqVgrHoCPQiPMKSQ8tZF0",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgBqvqVlWLJiRJHp5Z3X3PXAASnmqo72ihqrz1S-kjJmxb8"
         }
       ]
     },
@@ -3608,6 +3921,42 @@
           "posted": "2026-12-02",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAN7iiK77yqQL-rkMs5POxsAeW1wbayQcjNPTNR7M5WJBM"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "Balance Sheet Report",
+              "filename": "Report_Balance-Sheet_202505.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDzzkuGOqRAQa8b4tdczC4MAUYPmr1DjfvgOhmbthZ2j-w",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202505.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDr_k9VPzx5TK5YANnIZtCsAYqAepB5l7AdC0u1sWYWQUw",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "May Disbursements",
+              "filename": "Report_Disbursements_202505.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCmlEP4nMHKRoVLJtT7n7jaAYjTcmm3RJ1ZOz1ll8KuI9U",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202505.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBUnGW03_SHTZuWoupUI5laAe2uTG0CewzNo9P0xF5Vseg",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAygub39UQJSIIaU_wJOiH5Ae2U7r6NbVuaYje5HiAomzw"
+        }
       ]
     },
     {
@@ -3658,6 +4007,49 @@
           "posted": "2026-12-02",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCKNy2ig1jMTqLV1u4KNSY3ARI0RClEjSQ2HkZA349CQpg"
         }
+      ],
+      "subfolders": [
+        {
+          "name": "Financial",
+          "documents": [
+            {
+              "label": "April Disbursements",
+              "filename": "Report_Disbursements_202504.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDTrGRMi63RRKWjQj77VzhRASqLzJs3GqB2QbrQjiNA__g",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Balance Sheet Report",
+              "filename": "Report_Balance-Sheet_202504.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBqRV--c7GXR6sFcG3wMpDxAbbRT8lUCaLI7gU7IXGlheM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Expense Revenue Summary Report",
+              "filename": "Report_Expense-Revenue-Summary_202504.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA70WAJW_STQJdIA_KOGuuLAcrAiz3Jih3UN48UrTXBRPg",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202503.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCxE90YUETlSp0QVG-SxYRvAT92kkh1jEED5R3zyhpB35g",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "NEMSD Report",
+              "filename": "Report_NEMSD_202504.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAUQ3UHmq9pT5kkMXGuvvGRAeW0AheOPlOrC1S1PWyeWE4",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            }
+          ],
+          "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgCJW3dUmXYLSpXwBg85pT-TATS1whotHGD_HPJXyLIC5v8"
+        }
       ]
     },
     {
@@ -3682,6 +4074,22 @@
           "date": "2025-05-05",
           "posted": "2026-12-02",
           "draft": true,
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmJt0aLwVzS7nTgCKOoeVGAY_UMjg0YCRV-88LD94un7Y"
+        },
+        {
+          "label": "2024 Annual Financial Report Report",
+          "filename": "Report_2024-Annual-Financial-Report_20250505.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC1bX9kemx1RJQFK_7ztfsKAbe_Jza3OqmYGzkw6U6DOmU",
+          "date": "2025-05-05",
+          "posted": "2026-12-20",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmJt0aLwVzS7nTgCKOoeVGAY_UMjg0YCRV-88LD94un7Y"
+        },
+        {
+          "label": "Annual Town Meeting Notice",
+          "filename": "Notice_Annual-Town-Meeting_20250505.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDRv0gGBdeJTpWa-4zMVtGQAXOHYEMgNQ3jxdlDc_VTJLw",
+          "date": "2025-05-05",
+          "posted": "2026-12-20",
           "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgAmJt0aLwVzS7nTgCKOoeVGAY_UMjg0YCRV-88LD94un7Y"
         }
       ]
@@ -4897,6 +5305,15 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
             },
             {
+              "label": "Plan Forest Stewardship Plan 64 S04 2025",
+              "filename": "Plan_Forest-Stewardship-Plan-64-S04-2025_20250226.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQD8I4K0lP34QZ0dEMqKIaxzAVJCarACRK_hx0j9Nm4zYuE",
+              "date": "2025-02-26",
+              "posted": "2026-12-20",
+              "folder": "Resources",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDu5OYQ3JdzQpIYopW0V_QXAaGWB-Z76-TspupgbEXD1H4"
+            },
+            {
               "label": "Planning Commission Agenda",
               "filename": "Agenda_PC_20250224.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAXtQuMeY2iRL6LiSNZb5ryAbm5awmEwlLjGOdlnSCdJws",
@@ -5045,6 +5462,15 @@
         {
           "name": "Winchester Town Lakes Committee (WTLC)",
           "documents": [
+            {
+              "label": "Report TAISP Annual Report 2022",
+              "filename": "Report_TAISP-Annual-Report-2022.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAU3F9cALnvSqs_3ijGKnWkAcTimiLtW9LDBOtken6s2BA",
+              "date": "2026-12-20",
+              "posted": "2026-12-20",
+              "folder": "Resources",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgC__2FBrny_RLzcy-fhCqLKASGFfD7G1mKPD3zSg7bWF-I"
+            },
             {
               "label": "TAISP Annual Report 2026 Report",
               "filename": "Report_TAISP-Annual-Report-2026_20261120.pdf",
@@ -5239,6 +5665,15 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgBzNnrE6al3TYn0KLAUz-YkAWSJFG-a-vimvdlLB3sJLmE"
             },
             {
+              "label": "Roster WTLC Committee Members",
+              "filename": "Roster_WTLC-Committee-Members_20251210.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBZ9SwAsAHNSpIZ7okzRxD1AdwROMmDRXpPM7a7bRaQAQM",
+              "date": "2025-12-10",
+              "posted": "2026-12-20",
+              "folder": "Resources",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgC__2FBrny_RLzcy-fhCqLKASGFfD7G1mKPD3zSg7bWF-I"
+            },
+            {
               "label": "WTLC Agenda",
               "filename": "Agenda_WTLC_20250924.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBpdJI1p0RjT6Z34WHdA91UAcJIFyO6jVETO6sCWKLsFGs",
@@ -5278,6 +5713,15 @@
               "posted": "2026-12-12",
               "folder": "Presentations",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
+              "label": "Roster WTLC Committee Members",
+              "filename": "Roster_WTLC-Committee-Members_20250827.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCrWR8IgizTTKI4EwL6AmJTAR23xiiKwjUtCChGTwL38b8",
+              "date": "2025-08-27",
+              "posted": "2026-12-20",
+              "folder": "Resources",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgC__2FBrny_RLzcy-fhCqLKASGFfD7G1mKPD3zSg7bWF-I"
             },
             {
               "label": "WTLC Agenda",
@@ -5387,6 +5831,15 @@
               "posted": "2026-12-12",
               "folder": "Presentations",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
+              "label": "Roster WTLC Committee Members",
+              "filename": "Roster_WTLC-Committee-Members_20250317.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDQWAWFMuTnQpQYr-RDXio8AWJ5B-QxGgFHBzs7EUwGmGA",
+              "date": "2025-03-17",
+              "posted": "2026-12-20",
+              "folder": "Resources",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgC__2FBrny_RLzcy-fhCqLKASGFfD7G1mKPD3zSg7bWF-I"
             },
             {
               "label": "WTLC Agenda",
@@ -5728,6 +6181,13 @@
             },
             {
               "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20261120.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBhPXWo7dcZQ5EcbUZY61aeAQDBlNly0hVZl3i83YlHL-M",
+              "date": "2026-11-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Fire Rescue Agenda",
               "filename": "Agenda_Fire-Rescue_20261110.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQB14xPEgR9aQJMgcP_vO0zLAWA2fUKtsiTapIypf56zMl4",
               "date": "2026-11-10",
@@ -5844,6 +6304,27 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBZMVHm9aKJQaSe4J-ZOp6FASEXQFtP0idb6eD3ZAVEr7w",
               "date": "2025-05-13",
               "posted": "2026-12-02"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20240813.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAIJDUmRgvpR7fF3QPfwQuIAbNwcMXJ4mEjABCwVgPdHmE",
+              "date": "2024-08-13",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20240709.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQBVOLq7pAyeTqsDPom-7RMqAeE7PY2TgwmMHgsfK7KLpe8",
+              "date": "2024-07-09",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Fire Rescue Agenda",
+              "filename": "Agenda_Fire-Rescue_20240611.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQANBDMa4fnRSrJxDnmyzGBwAaF4hhsahVaD3hL3pSofAGE",
+              "date": "2024-06-11",
+              "posted": "2026-12-20"
             }
           ]
         },
@@ -5900,6 +6381,30 @@
         {
           "name": "Ordinances",
           "documents": [
+            {
+              "label": "2018-01 Building 2018 Ordinance (Superseded)",
+              "filename": "SUPERSEDED-Ordinance_2018-01_Building_2018.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBm5FEbOECgRqlPRcjav6OYAdjrVGoO5BwyE5269Fdwzks",
+              "date": "2026-12-20",
+              "posted": "2026-12-20",
+              "folder": "Superseded"
+            },
+            {
+              "label": "2023-07 Accommodations Tax 2023 Ordinance",
+              "filename": "Ordinance_2023-07_Accommodations-Tax_2023.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDO85NkW6a-QqngXft-9iljAWHL7mXbfjDYL0Opf60Ktwc",
+              "date": "2026-12-20",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Ordinance DRAFT Artificial Wake 2024",
+              "filename": "Ordinance_DRAFT_Artificial-Wake_2024.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBLtaMh1DX2QomosFaBHhzKAQFub89O6dsq0ai-WtzCgZ0",
+              "date": "2026-12-20",
+              "posted": "2026-12-20",
+              "folder": "Drafts",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
+            },
             {
               "label": "2026-10 Town Roads Ordinance",
               "filename": "Ordinance_2026-10_Town-Roads_20261214.pdf",
@@ -6098,6 +6603,24 @@
               "posted": "2026-08-23"
             },
             {
+              "label": "Ordinance DRAFT All-Terrain Vehicle Utility Terrain Vehicle",
+              "filename": "Ordinance_DRAFT_ATV-UTV_20250922.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQB7W_Pi2ebDSrO3OLJjAb2lAR4w2mz2q_Cc3S7qTBHnvDk",
+              "date": "2025-09-22",
+              "posted": "2026-12-20",
+              "folder": "Drafts",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
+            },
+            {
+              "label": "Ordinance DRAFT All-Terrain Vehicle Utility Terrain Vehicle",
+              "filename": "Ordinance_DRAFT_ATV-UTV_20250825.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBSYtAbwgVzSYRQHHfz_QfAATti9ZRKf2RuCuCDN5A_ZO4",
+              "date": "2025-08-25",
+              "posted": "2026-12-20",
+              "folder": "Drafts",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
+            },
+            {
               "label": "2025-01 Board of Review Alternates Ordinance",
               "filename": "Ordinance_2025-01_BOR-Alternates_20250602.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBcqhPB2r90TaQ4zSl203olAShxhi91YwWwu1k4_lUHFWM",
@@ -6124,6 +6647,14 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQCmj6GZtfRiSLsc-nm3RKn7AT93jgOvCPKsTMSw39WNeyY",
               "date": "2024-09-04",
               "posted": "2026-11-19",
+              "folder": "Superseded"
+            },
+            {
+              "label": "2024-05 Accommodations Tax Ordinance (Superseded)",
+              "filename": "SUPERSEDED-Ordinance_2024-05_Accommodations-Tax_20240701.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQC2B1B5iBGzT59Ry7gmgUKmAdakwu8qgJzgGGxCJnnXjMg",
+              "date": "2024-07-01",
+              "posted": "2026-12-20",
               "folder": "Superseded"
             },
             {
@@ -6314,6 +6845,48 @@
               "posted": "2026-08-16",
               "folder": "Superseded",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgCeP9XGzQBSTpmwvFQehH2fAT3wKFLzzKrGafhvTcb9Rqk"
+            },
+            {
+              "label": "2025-05 Electors Endorse Exceeding Levy Limit Resolution",
+              "filename": "Resolution_2025-05_Electors-Endorse-Exceeding-Levy-Limit_20251117.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAyJm4PmqtgRbz4Hx37BeUyAVdFoGWeTKoM4xQtEe6v8Zo",
+              "date": "2025-11-17",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "2025-06 Electors Adopt Total Town Tax Levy Resolution",
+              "filename": "Resolution_2025-06_Electors-Adopt-Total-Town-Tax-Levy_20251117.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBnOHc1o-7ARLSXYPevewB-AVgan1RGCItP3H9WmU2etPk",
+              "date": "2025-11-17",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "2025-04 Veterans Day Resolution",
+              "filename": "Resolution_2025-04_Veterans-Day_20251110.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQD2sqi2NlqnQZWzS9yqos1JAV93P7sZVokzRPm6GbT7ehA",
+              "date": "2025-11-10",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "2025-03 Exceed Levy Limits Resolution",
+              "filename": "Resolution_2025-03_Exceed-Levy-Limits_20251030.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDVrj4sfHBISLPndWRHQSUhAV8uEGr8lGqJJ1kglRHTw_g",
+              "date": "2025-10-30",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "2024-02 Exceed Levy Limit Resolution",
+              "filename": "Resolution_2024-02_Exceed-Levy-Limit_20241113.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAMebtYeOAsRJ2BXcyVFu-HAYHRQNDDSgRTpDJHu4Aa7Sc",
+              "date": "2024-11-13",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "2025-01 Norvado BEAD Grant Support Resolution",
+              "filename": "Resolution_2025-01_Norvado-BEAD-Grant-Support_20241010.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQADYM8P9OJoQJtXaU40rkQEAb4GYFbRiXhqMAMZWyo9Gm4",
+              "date": "2024-10-10",
+              "posted": "2026-12-20"
             }
           ]
         },
@@ -6356,6 +6929,13 @@
               "posted": "2026-10-24"
             },
             {
+              "label": "TextMyGov Launch Notice",
+              "filename": "Notice_TextMyGov-Launch_20261015.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDqZTudJWZpT7TECULN8AIvAYFWu3VmuB-SWBXEYjuO0fE",
+              "date": "2026-10-15",
+              "posted": "2026-12-20"
+            },
+            {
               "label": "Quorum Notice",
               "filename": "Notice_Quorum_20260909.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQASsM7ELKqoTadZM5H7McWZAcHklJb0mhxwRo9Ogybe0G4",
@@ -6363,11 +6943,116 @@
               "posted": "2026-09-04"
             },
             {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20260822.docx",
+              "url": "https://townofwinchester54557.sharepoint.com/:w:/s/Governance/IQB84YXR4xi9R4IHDUJS-dGWAZQINKWKetffi5nwfo7iRDs",
+              "date": "2026-08-22",
+              "posted": "2026-12-20"
+            },
+            {
               "label": "Public Records Access Notice",
               "filename": "Notice_Public-Records-Access_20260512.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDgbVfh0dEYR4EwJ8Ps6Lm-Aem4HK_r31D48KmKVC4eKP0",
               "date": "2026-05-12",
               "posted": "2026-08-16"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20260319.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQCAohlRCNFnSZKx90ZsLDH_Ac2dONbPTgTLnxeNPBFc82o",
+              "date": "2026-03-19",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20251111.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQC3Ia9aeyPiRL3GgH9aNlc9AYaWT3dVwLUYYGkYS--NGRo",
+              "date": "2025-11-11",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20250827.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQC_8cjZCsCCS4yCTttFQZsEAePNd5xxv99tgMSkCYnMlAI",
+              "date": "2025-08-27",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20250821.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQA2IlY4jbZpSr1tdy5y08eeAdgTQ4YHTgPpcgNF52cgCak",
+              "date": "2025-08-21",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20250729.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBaKb5PF-KUT5MAMngoQf2-AVyZZZO6-0puugBjEsDJSEg",
+              "date": "2025-07-29",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20250623.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAlReH4QUDNT4-Yxcl3rHVuAXQSlLC-y56YQkiWHZEvkw4",
+              "date": "2025-06-23",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Notice",
+              "filename": "Notice_Quorum_20250422.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQC0SH8lea7nSJNmDBxXOzk9Abfy1vPxhkddJKKu716bfUU",
+              "date": "2025-04-22",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum WTA Unit Meeting Notice",
+              "filename": "Notice_Quorum_WTA-Unit-Meeting_20250410.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAUmSXUUTrpTLq4BhDMgowGAfMgdLmUWr-Zz4YwPQFKzaE",
+              "date": "2025-04-10",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum VC Board Meeting Notice",
+              "filename": "Notice_Quorum_VC-Board-Meeting_20250128.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBpWXisJBCiQ5f_0fa7ODqeAWUsKwH_4yD6VX2PRAmvdzw",
+              "date": "2025-01-28",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Engage Winchester Notice",
+              "filename": "Notice_Engage-Winchester_20241207.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQB0m0AfUmMXSKYcgJY5q9jwAQa_lF29OZTGA1FsoK9N0rI",
+              "date": "2024-12-07",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum NEMSD Meeting Notice",
+              "filename": "Notice_Quorum_NEMSD-Meeting_20240829.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQANOqr5pAxGQ55SA_ONOUXWAfiueBNMy6swYzaxotMvkXY",
+              "date": "2024-08-29",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum EMS Workshop Notice",
+              "filename": "Notice_Quorum_EMS-Workshop_20240802.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQDMDdr207fsT6i4L58ti3V6AWtNeThW-8wnJ8jgvygQERE",
+              "date": "2024-08-02",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum Pickleball Notice",
+              "filename": "Notice_Quorum_Pickleball_20240613.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQCZPFpQtMkUTboVwdxsatxPAex2Nxogn42XUNjJtFmdVhs",
+              "date": "2024-06-13",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Quorum EMS District Notice",
+              "filename": "Notice_Quorum_EMS-District_20240530.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAORYxh-LXcSLXoJhRpblj6AUSLBJ5SL5WLz_9zlIJhJI8",
+              "date": "2024-05-30",
+              "posted": "2026-12-20"
             }
           ]
         },
@@ -6534,6 +7219,13 @@
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgAJCN-pZ2JuQqHlRzXXnzegAacQqPGTjRDj4jDcWnrJ7LA"
             },
             {
+              "label": "Partisan Primary and General Election Notice",
+              "filename": "Notice_Partisan-Primary-and-General-Election_20260811.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQCo0DNDjGk_RJZ2hbLiHdq5ATEMeJNsbPVX-qvCZAck5Vc",
+              "date": "2026-08-11",
+              "posted": "2026-12-20"
+            },
+            {
               "label": "Type B Ballot Sample Notice",
               "filename": "Notice_Type-B_Ballot-Sample_20260811.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQD15_-ASFVWTrDE4iQ_QCtsATRpj9OKfEST4L0PHMiTwS8",
@@ -6559,6 +7251,62 @@
               "posted": "2026-07-21",
               "folder": "Partisan-Primary_20260811",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Elections/IgByVcxDkuHcRLZ5PUktP2QYAZtbBhZYqhjh0I-qhJVmwmw"
+            },
+            {
+              "label": "Spring Election and Sample Ballots Notice",
+              "filename": "Notice_Spring-Election-and-Sample-Ballots_20260407.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQBXInZ8XPjaQ41wQ8xWBcsYAVtiqGG6-4J9rLJZ72VR5V8",
+              "date": "2026-04-07",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Public Test Voting Equipment Postponed Notice",
+              "filename": "Notice_Public-Test-Voting-Equipment-Postponed_20260404.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQAHU7fKLHRtR7fpDNVLgsTrAXrW3733t-Czlnx7n5UFEeI",
+              "date": "2026-04-04",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Public Test Voting Equipment Notice",
+              "filename": "Notice_Public-Test-Voting-Equipment_20260402.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQAYT1bymqE5QpjJH4ijtuk9AXjcz-7333by36s06xsuJWg",
+              "date": "2026-04-02",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Spring Election Type E Notice",
+              "filename": "Notice_Spring-Election-Type-E_20250401.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQB3J8gtAD8gSpqZGt4YN4FvAZlmEVj6qWg4N-1BPo3Xx68",
+              "date": "2025-04-01",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Public Test Voting Equipment Notice",
+              "filename": "Notice_Public-Test-Voting-Equipment_20250329.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQBP3Ffh0B6LQ5JLEmxInrVJAe_T25ibrOy4pqJ4GmBrgpU",
+              "date": "2025-03-29",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Candidate Forum Notice",
+              "filename": "Notice_Candidate-Forum_20250313.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQA5NL18knKSSZoyQ4b-POxoAdwPr_O0bfT8dt5x00M5SpA",
+              "date": "2025-03-13",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Public Test Voting Equipment Notice",
+              "filename": "Notice_Public-Test-Voting-Equipment_20241101.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQC8GyhmHTrUQ6zfd6yWjB0vAcwP5J_SE-sMeufffuP2hiY",
+              "date": "2024-11-01",
+              "posted": "2026-12-20"
+            },
+            {
+              "label": "Spring Election Type E Notice",
+              "filename": "Notice_Spring-Election-Type-E_20240402.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Elections/IQDr8EMIjEVoRKIYllMpZxaTAWtfGaQk6jlJaCUD6WkV0G0",
+              "date": "2024-04-02",
+              "posted": "2026-12-20"
             }
           ]
         },
@@ -6776,6 +7524,14 @@
               "date": "2026-07-21",
               "posted": "2026-09-28",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgDl_nu2BoHFS4cFQNG11-kOAZdC--NNjLWHhMfO0FRvrVo"
+            },
+            {
+              "label": "Letter Xcel Boot Lake Transmission Line Easement Offer",
+              "filename": "Letter_Xcel-Boot-Lake-Transmission-Line-Easement-Offer_20250502.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQAo-FtnUOO0Ro8srDqK15vNAQ0Zd1n0_rIZOBH2eWoVWxg",
+              "date": "2025-05-02",
+              "posted": "2026-12-20",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgDl_nu2BoHFS4cFQNG11-kOAZdC--NNjLWHhMfO0FRvrVo"
             }
           ]
         },
@@ -6794,6 +7550,24 @@
         {
           "name": "Meeting Minutes Archive",
           "documents": [
+            {
+              "label": "Minutes Archive BBC 2021",
+              "filename": "Minutes-Archive_BBC_2021.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBFKFex-zZrRLsWjWgZqiNFAaNr3mQmEG_oleCERsvS80g",
+              "date": "2026-12-20",
+              "posted": "2026-12-20",
+              "folder": "Broadband Committee",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgC-PAD0vxTlTYtswHr03KHaAXbQ3w-DewgcUpggphJSDos"
+            },
+            {
+              "label": "Minutes Archive BBC 2022",
+              "filename": "Minutes-Archive_BBC_2022.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBUjdxY_QlGQoIwsezCVPH9AQCLopKSXPspOYPrDRBEJjM",
+              "date": "2026-12-20",
+              "posted": "2026-12-20",
+              "folder": "Broadband Committee",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgC-PAD0vxTlTYtswHr03KHaAXbQ3w-DewgcUpggphJSDos"
+            },
             {
               "label": "Minutes Archive Planning Commission 2021",
               "filename": "Minutes-Archive_PC_2021.pdf",
@@ -6883,6 +7657,33 @@
               "posted": "2026-12-12",
               "folder": "Lakes Committee",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgAamMcj5WKeSIa1vzhIzEYFAV1qVVr1md7Nm2EIGbxYhc0"
+            },
+            {
+              "label": "BBC Agenda",
+              "filename": "Agenda_BBC_20250116.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQBh170LKc9nRKWNoW_Bqt4uATj8zJojZYFa8713OTqCs4Q",
+              "date": "2025-01-16",
+              "posted": "2026-12-20",
+              "folder": "Broadband Committee",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgC-PAD0vxTlTYtswHr03KHaAXbQ3w-DewgcUpggphJSDos"
+            },
+            {
+              "label": "Minutes BBC",
+              "filename": "Minutes_BBC_20231205.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQASgQ5kmvLuRoOrmt1F8l0tAT_4jsIC4QG-ktvG2r0b4jM",
+              "date": "2023-12-05",
+              "posted": "2026-12-20",
+              "folder": "Broadband Committee",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgC-PAD0vxTlTYtswHr03KHaAXbQ3w-DewgcUpggphJSDos"
+            },
+            {
+              "label": "Broadband Committee",
+              "filename": "Broadband-Committee_20230228.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQDGIdXn6JSTQYTKwiurVKXQAbxwMbi8UUGc3sy_L3yQvG4",
+              "date": "2023-02-28",
+              "posted": "2026-12-20",
+              "folder": "Broadband Committee",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/RecordsArchive/IgC-PAD0vxTlTYtswHr03KHaAXbQ3w-DewgcUpggphJSDos"
             },
             {
               "label": "Minutes WTLC",
