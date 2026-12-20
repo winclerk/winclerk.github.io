@@ -1,7 +1,10 @@
 """Builds migration/manifest_forms.json: the forms and applications on
-winchesterwi.com, copied into Records Archive > Documents > Forms (Dec 2026).
+winchesterwi.com, copied into Records Archive > Documents > Town Forms (Dec 2026).
 
-Forms is not one of the folders sync.py publishes, so these are stored in
+Not "Forms": every SharePoint library already has a hidden system folder by
+that name (it holds the library's views), and files can't be saved in it.
+
+Town Forms is not one of the folders sync.py publishes, so these are stored in
 SharePoint without appearing on the portal. The website's own links keep
 working until the site's files are removed. Names end with the month the file
 was posted on the website, since the forms themselves carry no dates."""
@@ -9,8 +12,8 @@ import json
 
 W = "https://winchesterwi.com/wp-content/uploads/"
 ARC, LIB = "/sites/RecordsArchive", "Shared Documents"
-FORMS = "Forms"
-CHECK = "Forms/Check - 2023 uploads, town not confirmed"
+FORMS = "Town Forms"
+CHECK = "Town Forms/Check - 2023 uploads, town not confirmed"
 
 entries = []
 
