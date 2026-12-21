@@ -94,7 +94,30 @@ LICENSE_TYPES = {
             # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
             ("signature",          "Signature", False),
         ],
-        # The form of record: the Town's own PDF with the answers printed on it.
+        # The application of record (Luke, Dec 20, 2026: "update them all"): the paper form from
+        # paper_forms.py with the answers printed in its boxes. licenses.fill_paper reads the box
+        # names from the PDF itself, so a rebuilt paper form needs no new positions here.
+        # To go back to the older form below, delete this "paper_pdf" entry.
+        "paper_pdf": {
+            "file": "forms/paper/Accommodations-Permit-Application.pdf",
+            # box name in the PDF -> register column
+            "text": {"property_name": "property_name", "property_address": "property_address",
+                     "owner_name": "owner_name", "owner_mailing": "owner_mailing", "owner_email": "owner_email",
+                     "seller_permit": "seller_permit", "trh_permit": "trh_permit", "trh_license": "trh_license",
+                     "marketplaces": "marketplaces", "agent_name": "agent_name", "agent_address": "agent_address",
+                     "agent_email": "agent_email", "notes": "notes", "printed_name": "signed_name", "total": "fee"},
+            # boxes split in parts (phone 715 / 555 / 0100, date MM / DD / YYYY)
+            "comb": {"owner_phone": ("owner_phone", "phone"), "agent_phone": ("agent_phone", "phone"),
+                     "date": ("submitted", "date")},
+            # check boxes: box name -> (column, {answer: words after the colon in the box's name})
+            "choice": {"kind": ("application_type", {"New": "New", "Renewal": "Renewal"}),
+                       "legal_org": ("legal_org", None), "marketplace": ("marketplace", None),
+                       "pay": ("pay_plan", {"Online": "Pay online", "Mail": "Mail cash or check",
+                                            "Drop off": "Drop off cash or check"})},
+            # boxes checked on every online application (the website requires all three copies)
+            "always": ["seller_permit_copy", "trh_permit_copy", "trh_license_copy", "fee"],
+        },
+        # The older form of record: the Town's 2025 PDF with the answers printed on it.
         "form_pdf": {
             "file": "forms/RoomTaxPermit_rev2-2025.pdf",
             "page": 0,
@@ -250,7 +273,24 @@ LICENSE_TYPES = {
             # A signature drawn with a finger on a phone or tablet (website version 2): printed on the form
             ("signature", "Signature", False),
         ],
-        # The application of record: the Town's form (top copy) with the answers on it
+        # The application of record (Luke, Dec 20, 2026: "update them all"): the paper form from
+        # paper_forms.py with the answers printed in its boxes. The Social Security number boxes stay
+        # blank: the Clerk writes it in when the applicant calls. To go back to the 2022 form below,
+        # delete this "paper_pdf" entry.
+        "paper_pdf": {
+            "file": "forms/paper/Operator-License-Application.pdf",
+            "text": {"current_number": "current_license_number", "name": "name", "residence": "residence",
+                     "email": "email", "employment": "employment", "premises_street": "premises_street",
+                     "notes": "notes", "printed_name": "signed_name", "total": "fee"},
+            "comb": {"dob": ("dob", "date"), "phone": ("phone", "phone"), "date": ("submitted", "date")},
+            "choice": {"kind": ("application_kind", {"New": "New application", "Renewal": "Renewal"}),
+                       "pay": ("pay_plan", {"Online": "Pay online", "Mail": "Mail cash or check",
+                                            "Drop off": "Drop off cash or check"})},
+            "flags": {"no_business": "no_business"},
+            # the month table: the month applied in, or July for a full-year fee (renewals)
+            "month": "month",
+        },
+        # The older application of record: the Town's 2022 form (top copy) with the answers on it
         "form_pdf": {
             "file": "forms/OperatorLicenseApplication_2022.pdf",
             "page": 0,
