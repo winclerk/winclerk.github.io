@@ -525,7 +525,7 @@ def build_dog(path, d, total=None):
     f = Form(path, "Dog License Application", "dog", "https://winchesterwi.com/dog-license-calculator",
              "License year", str(year), total)
     f.header()
-    f.before_box(["A copy of your dog's current rabies vaccination certificate is attached.",
+    f.before_box(["Part 3 is filled in from your dog's rabies certificate. Attaching a copy is optional.",
                   "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
                   "The form is signed and dated. Use one application per dog."])
     f.heading(1, "Owner", keep=4 * CELL_H)
@@ -548,7 +548,7 @@ def build_dog(path, d, total=None):
            {"label": "Vaccination expires", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.25, "name": "rabies_exp"}])
     f.row([{"label": "Vaccine manufacturer", "name": "manufacturer"},
            {"label": "Serial or lot number", "mark": OPT, "name": "serial"}])
-    f.row([{"label": "A copy of the rabies certificate is attached. A license can't be issued without it.",
+    f.row([{"label": "A copy of the rabies certificate is attached (optional).",
             "kind": "check", "name": "rabies_copy"}], h=26)
     f.heading(4, "License and tag", keep=150)
     f.cards("Are you replacing a lost tag?", [
@@ -568,8 +568,9 @@ def build_dog(path, d, total=None):
     f.payment(hint=f"Make checks payable to {PAYEE}.")
     f.notes_box()
     f.heading(6, "Signature", keep=130)
-    f.signature("I certify that the information on this application is true and correct, and that this dog "
-                "is vaccinated against rabies.")
+    # Luke, Dec 21, 2026: the rabies certificate copy is optional; the owner certifies the vaccination
+    f.signature("I certify under penalty of perjury that this dog is currently vaccinated against rabies, "
+                "and that the information on this application is true and correct.")
     f.office_box()
     return f.finish()
 
