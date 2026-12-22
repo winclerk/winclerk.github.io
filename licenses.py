@@ -703,9 +703,230 @@ def load_signature(g):
         pass
 
 
+def _digits(v):
+    return re.sub(r"\D", "", s(v).lstrip("'"))
+
+
+def _comb_parts(v, kind):
+    """A value split for the boxes of a comb field: a date as MM / DD / YYYY, a phone as 3 / 3 / 4."""
+    if kind == "date":
+        d = as_date(v)
+        return [f"{d.month:02d}", f"{d.day:02d}", f"{d.year}"] if d else []
+    n = _digits(v)
+    if len(n) == 11 and n.startswith("1"):
+        n = n[1:]
+    return [n[:3], n[3:6], n[6:]] if len(n) == 10 else []
+
+
+def _yes(v):
+    return s(v).strip().lower() in ("true", "yes", "1", "y", "x")
+
+
+def fill_paper(cfg, row, issued=False):
+    """The application of record on the Town's paper form (forms/paper/, made by paper_forms.py):
+       the answers printed in its boxes, the boxes then flattened so the copy can't be edited.
+       issued=True also writes the issue date and number on the office line."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import NameObject, ArrayObject
+    from reportlab.pdfgen import canvas
+    from reportlab.lib import colors
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    spec = cfg["paper_pdf"]
+    here = os.path.dirname(os.path.abspath(__file__))
+    reader = PdfReader(os.path.join(here, spec["file"]))
+    ink = colors.HexColor("#0B2E6B")
+
+    # every box in the PDF: name without its number -> list of (page, rect, words after the colon)
+    boxes = {}
+    for pi, page in enumerate(reader.pages):
+        for a in page.get("/Annots") or []:
+            a = a.get_object()
+            if a.get("/Subtype") != "/Widget":
+                continue
+            name = s(a.get("/T") or (a.get("/Parent") or {}).get("/T"))
+            tip = s(a.get("/TU") or (a.get("/Parent") or {}).get("/TU"))
+            base = re.sub(r"_\d+$", "", name)
+            rect = [float(x) for x in a["/Rect"]]
+            if int(a.get("/Ff") or 0) & (1 << 24):          # a comb: one box for each character
+                rect.append(int(a.get("/MaxLen") or 1))
+            boxes.setdefault(base, []).append((pi, rect, tip.split(": ", 1)[1] if ": " in tip else tip))
+
+    pages = {}            # page number -> list of drawing steps
+
+    def text(base, value, at=0):
+        value = s(value).lstrip("'")
+        if not value or base not in boxes or at >= len(boxes[base]):
+            return
+        pi, r, _ = boxes[base][at]
+        if len(r) == 5:                                     # comb: each character centered in its box
+            x0, y0, x1, y1, n = r
+            step = (x1 - x0 + 2) / n
+            for i, ch in enumerate(value[:n]):
+                pages.setdefault(pi, []).append(("char", x0 + i * step, y0, x0 + i * step + step - 2, y1, ch))
+            return
+        pages.setdefault(pi, []).append(("text",) + tuple(r) + (value,))
+
+    def check(base, at=0):
+        if base in boxes and at < len(boxes[base]):
+            pi, r, _ = boxes[base][at]
+            pages.setdefault(pi, []).append(("check",) + tuple(r[:4]))
+
+    vals = dict(row)
+    try:                                                    # the box already prints the $
+        vals["fee"] = f"{float(s(row.get('fee')).lstrip(chr(39))):,.2f}"
+    except ValueError:
+        pass
+    if spec.get("month"):                                   # the operator's month table
+        try:
+            full = abs(float(vals["fee"]) - float(cfg["fee"])) < 0.005
+        except (KeyError, ValueError):
+            full = False
+        when = as_date(row.get("submitted"))
+        month = "July" if full else (when.strftime("%B") if when else "")
+        for i, (_, _, tip) in enumerate(boxes.get(spec["month"], [])):
+            if month and tip == f"Applying in {month}":
+                check(spec["month"], i)
+    for base, col in spec.get("text", {}).items():
+        text(base, vals.get(col))
+    for base, (col, kind) in spec.get("comb", {}).items():
+        for i, part in enumerate(_comb_parts(row.get(col), kind)):
+            text(base, part, i)
+    for base, (col, words) in spec.get("choice", {}).items():
+        answer = s(row.get(col)).lstrip("'")
+        want = (words or {}).get(answer, answer)
+        for i, (_, _, tip) in enumerate(boxes.get(base, [])):
+            if want and tip == want:
+                check(base, i)
+    for base, col in spec.get("flags", {}).items():
+        if _yes(row.get(col)):
+            check(base)
+    for base in spec.get("always", []):
+        check(base)
+
+    # the signature: drawn picture or typed name, on the line beside the date boxes
+    signed = s(row.get("signed_name")).lstrip("'")
+    drawn = row.get("_signature_png")
+    if "date" in boxes:
+        pi, (dx0, dy0, *_), _ = boxes["date"][0]
+        pages.setdefault(pi, []).append(("sign", 64, dy0, dx0 - 30, drawn, signed))
+
+    # where the license year and the office line are, read from the page text
+    marks = {}
+    for pi, page in enumerate(reader.pages):
+        def visit(t, cm, tm, fd, fs, pi=pi):
+            t = t.strip()
+            if not t:
+                return
+            x, y = tm[4] * cm[0] + cm[4], tm[5] * cm[3] + cm[5]
+            if pi == 0 and y > 690 and x > 440 and re.fullmatch(r"\d{4}(-\d{2})?", t):
+                marks["year"] = (pi, y)
+            if t.startswith("Entered in Hub"):
+                marks["office"] = (pi, x, y)
+        page.extract_text(visitor_text=visit)
+
+    year = period_label(cfg, row.get("license_year")) if s(row.get("license_year")) else ""
+    app_id = s(row.get("application_id")).lstrip("'")
+    writer = PdfWriter()
+    for pi, page in enumerate(reader.pages):
+        W, H = float(page.mediabox.width), float(page.mediabox.height)
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=(W, H))
+        c.setFillColor(ink)
+        c.setStrokeColor(ink)
+        for step in pages.get(pi, []):
+            if step[0] == "char":
+                _, x0, y0, x1, y1, ch = step
+                c.setFont("Helvetica", 10)
+                c.drawCentredString((x0 + x1) / 2, y0 + 3.5, ch)
+            elif step[0] == "text":
+                _, x0, y0, x1, y1, value = step
+                size = 9.5
+                room = x1 - x0 - 6
+                while size > 6 and stringWidth(value, "Helvetica", size) > room:
+                    size -= 0.5
+                while stringWidth(value, "Helvetica", size) > room and len(value) > 3:
+                    value = value[:-2] + "…"
+                c.setFont("Helvetica", size)
+                c.drawString(x0 + 3, y0 + (y1 - y0 - size) / 2 + 1.5, value)
+            elif step[0] == "check":
+                _, x0, y0, x1, y1 = step
+                c.setLineWidth(1.4)
+                p = c.beginPath()
+                p.moveTo(x0 + 2, y0 + (y1 - y0) * 0.5)
+                p.lineTo(x0 + (x1 - x0) * 0.42, y0 + 2)
+                p.lineTo(x1 - 1.5, y1 - 1.5)
+                c.drawPath(p, stroke=1, fill=0)
+            elif step[0] == "sign":
+                _, x, y, x_end, png, name = step
+                room = max(60, x_end - x)
+                note = f"(signed online, {app_id})" if app_id else "(signed online)"
+                done = False
+                if png:
+                    from reportlab.lib.utils import ImageReader
+                    try:
+                        img = ImageReader(io.BytesIO(png))
+                        iw, ih = img.getSize()
+                        h = 17.0                  # stands on the line, below the box's label
+                        w = min(room * 0.5, h * iw / max(ih, 1))
+                        h = w * ih / max(iw, 1)
+                        c.drawImage(img, x, y + 6, width=w, height=h, mask="auto")
+                        c.setFont("Helvetica", 7)
+                        c.drawString(x + w + 6, y + 9, note)
+                        done = True
+                    except Exception:
+                        pass                      # an unreadable picture falls back to the typed line
+                if not done and name:
+                    t, size = f"/s/ {name}  {note}", 9.5
+                    while size > 6 and stringWidth(t, "Helvetica", size) > room:
+                        size -= 0.5
+                    c.setFont("Helvetica", size)
+                    c.drawString(x, y + 9, t)
+        if pi == 0:
+            if year and "year" in marks:      # the year box shows this application's year
+                yb = marks["year"][1]
+                c.setFillColor(colors.white)
+                c.rect(463, yb - 4, 106, 22, stroke=0, fill=1)
+                c.setFillColor(colors.HexColor("#193C3C"))
+                c.setFont("Helvetica-Bold", 18 if len(year) <= 4 else 15)
+                c.drawCentredString(516, yb, year)
+                c.setFillColor(ink)
+            c.setFont("Helvetica", 7.5)
+            top = "   ".join(x for x in [
+                f"Online application {app_id}" if app_id else "",
+                f"received {fmt_date(row.get('submitted'))}" if s(row.get("submitted")) else "",
+                f"email {s(row.get('email')).lstrip(chr(39))}" if s(row.get("email")) else ""] if x)
+            c.drawString(40, H - 24, top)
+        if issued and marks.get("office", (None,))[0] == pi:
+            _, ox, oy = marks["office"]
+            number = s(row.get(cfg["number_column"])).lstrip("'")
+            words = f"Issued {fmt_date(row.get('issued_date'))}" + (f", number {number}" if number else "")
+            size = 8.5
+            while size > 6 and stringWidth(words, "Helvetica", size) > 168:
+                size -= 0.5
+            c.setFont("Helvetica", size)
+            c.drawString(ox + 80, oy + 2, words)
+        c.save()
+        from pypdf import PdfReader as R2
+        page.merge_page(R2(io.BytesIO(buf.getvalue())).pages[0])
+        # flatten: drop the fill-in boxes so the record can't be typed over
+        annots = [a for a in (page.get("/Annots") or []) if a.get_object().get("/Subtype") != "/Widget"]
+        if annots:
+            page[NameObject("/Annots")] = ArrayObject(annots)
+        elif "/Annots" in page:
+            del page["/Annots"]
+        writer.add_page(page)
+    writer.add_metadata({"/Title": f"{cfg['name']} {app_id}", "/Author": "Town of Winchester"})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 def fill_form(cfg, row, issued=False):
     """The Town's form with the answers printed on it. issued=True also fills the
-       'For Town use only' lines."""
+       'For Town use only' lines. A license type with "paper_pdf" uses the paper form instead."""
+    if cfg.get("paper_pdf"):
+        return fill_paper(cfg, row, issued)
     from pypdf import PdfReader, PdfWriter
     from reportlab.pdfgen import canvas
     from reportlab.lib import colors
