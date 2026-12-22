@@ -39,7 +39,9 @@ The register (License Register.xlsx in 2026 and Newer) is created on the first r
 with one sheet and table per license. Missing columns are added at the far right.
 The Clerk works in the register directly: set payment_status to Paid (and
 payment_type, payment_date, check_number), and type a date or initials in the
-check columns. To re-send an issued copy: clear license_sent for that row.
+check columns. To re-send an issued copy: clear license_sent for that row. To make an issued
+copy again without emailing or posting anything (for example one that's no longer under Recently
+issued in the Clerk Hub): the Hub's "Find an issued license" > Make it again saves a remake note.
 
 PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public.
 This script never commits anything and only prints application numbers,
@@ -1565,6 +1567,24 @@ def process_requests(g, reg):
             note = json.loads(g.download(it["id"]).decode("utf-8-sig"))
         except Exception:
             note = None
+        if key and isinstance(note, dict) and s(note.get("kind")) == "remake":
+            cfg = LICENSE_TYPES[key]
+            row = next((r for r in reg.rows.get(key, []) if s(r.get("application_id")) == app_id), None)
+            if s(note.get("application_id")) != app_id:
+                result = "refused: application number doesn't match the file name"
+            elif row is None:
+                result = "refused: not in the register"
+            elif s(row.get("status")) in ("Void", "Denied", "Withdrawn"):
+                result = f"not changed: the application is {s(row.get('status'))}"
+            else:
+                try:
+                    result = remake(g, reg, key, cfg, row)
+                except Exception as e:
+                    print(f" - {app_id}: remake failed ({type(e).__name__}); trying again next run")
+                    continue
+            print(f" - {app_id}: hub remake: {result.split(':')[0]}")
+            file_request(g, it, note, result)
+            continue
         if key and isinstance(note, dict) and s(note.get("kind")) == "paper-application":
             cfg = LICENSE_TYPES[key]
             if s(note.get("application_id")) != app_id:
@@ -1701,6 +1721,34 @@ def pickup_emails(g, reg):
                 print(f" > {app_id}: ready-for-pickup email sent")
 
 
+def issued_document(g, cfg, row):
+    """(PDF bytes, "License" or "Approved") for an issued row, the same way issue() makes it."""
+    if cfg.get("license_sheet"):
+        return license_sheet(cfg, row), "License"
+    if cfg.get("license_pdf"):
+        return fill_license(cfg, row), "License"
+    return fill_form(cfg, dict(row, _signature_png=applicant_signature(g, cfg, row)), issued=True), "Approved"
+
+
+def remake(g, reg, key, cfg, row):
+    """The Clerk Hub's "Make it again" (remake note) for an issued license that's no longer under
+       Recently issued (Luke, Dec 22, 2026): the license PDF is built again from its register row and
+       saved over the old one, under the same name. Nothing is emailed or posted to Teams, and the
+       register is left alone (same number, dates and hand-over); only a missing or different
+       issued_pdf link is filled in. The note in Requests/Processed is the record. Returns the result."""
+    if s(row.get("status")) != "Issued" or not s(row.get("license_sent")):
+        return "refused: the license hasn't been issued and saved yet"
+    if (cfg.get("license_sheet") or (cfg.get("license_pdf") or {}).get("signature")) and not SIGNATURE["png"]:
+        return "refused: the clerk signature picture couldn't be read this run; try again"
+    pdf, doc = issued_document(g, cfg, row)
+    app_id = s(row.get("application_id"))
+    it = g.upload([APPS_FOLDER, cfg["folder"], s(row.get("license_year")), f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+    link = it.get("webUrl", "")
+    if link and link != "(dry run)" and link != s(row.get("issued_pdf")):
+        reg.write(key, cfg, row, {"issued_pdf": link})
+    return f"done: {doc.lower()} made again and saved over the old PDF (not emailed)"
+
+
 def issue(g, reg, alerts):
     for key, rows in reg.rows.items():
         cfg = LICENSE_TYPES[key]
@@ -1732,16 +1780,11 @@ def issue(g, reg, alerts):
                 status = "Issued"
                 print(f" * {app_id}: issued")
             if status == "Issued" and not s(row.get("license_sent")):
-                if cfg.get("license_sheet"):
-                    pdf, doc = license_sheet(cfg, row), "License"
-                    if not s(cfg.get("apply_url")):
-                        alerts.append(("Renewal QR code left off", app_id,
-                                       f"Set apply_url for {cfg['name']} in license_types.py to the "
-                                       "online form's page; until then the cards say to contact the Clerk."))
-                elif cfg.get("license_pdf"):
-                    pdf, doc = fill_license(cfg, row), "License"
-                else:
-                    pdf, doc = fill_form(cfg, dict(row, _signature_png=applicant_signature(g, cfg, row)), issued=True), "Approved"
+                pdf, doc = issued_document(g, cfg, row)
+                if cfg.get("license_sheet") and not s(cfg.get("apply_url")):
+                    alerts.append(("Renewal QR code left off", app_id,
+                                   f"Set apply_url for {cfg['name']} in license_types.py to the "
+                                   "online form's page; until then the cards say to contact the Clerk."))
                 year = s(row.get("license_year"))
                 it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
                 if cfg.get("handover"):

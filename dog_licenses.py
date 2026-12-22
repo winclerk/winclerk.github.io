@@ -67,6 +67,9 @@ file ID, so it can be renamed or moved within the library) and, for each row:
 
 Rows imported from Ascent are never emailed (their *_sent cells are pre-filled).
 To re-send / reprint a certificate: clear license_cert_sent for that row.
+To make a certificate again without emailing anyone (for example one that's no longer under
+Recently issued): the Clerk Hub's "Find an issued license" > Make it again saves a remake note
+(see apply_remake), or use the reprint input on the Actions tab.
 
 PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public.
 This script never commits anything and only prints application numbers,
@@ -649,7 +652,7 @@ def check_request(note):
     """Return (clean request, None) or (None, reason it was refused)."""
     kind = s(note.get("kind")) if isinstance(note, dict) else ""
     if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue", "not-received", "not-received-undo",
-                    "quick-issue", "finish"):
+                    "quick-issue", "finish", "remake"):
         return None, "unknown request kind"
     app_id = s(note.get("application_id"))
     if not APP_ID_RE.match(app_id):
@@ -671,7 +674,7 @@ def check_request(note):
         if choice not in ("Mail", "Pick up"):
             return None, "unknown tag choice"
         return {"kind": kind, "application_id": app_id, "choice": choice}, None
-    if kind in ("reissue", "not-received", "not-received-undo"):
+    if kind in ("reissue", "not-received", "not-received-undo", "remake"):
         return {"kind": kind, "application_id": app_id}, None
     method = s(note.get("payment_type"))
     if method not in PAY_METHODS:
@@ -1192,6 +1195,9 @@ def process_requests(token, headers, rows):
             continue
         if req["kind"] == "finish":
             apply_finish(token, headers, row, req, item, note)
+            continue
+        if req["kind"] == "remake":
+            apply_remake(token, headers, row, item, note)
             continue
         if req["kind"] != "mark-paid":
             apply_other(token, headers, row, req, item, note)
@@ -1859,6 +1865,30 @@ def certificate_name(r):
                          f"{s(r.get('owner_last'))} - {s(r.get('pet_name'))}") + ".pdf"
 
 
+def remake_problem(r):
+    """Why this row's certificate can't be made again, or None. Used by the reprint input and the
+       Clerk Hub's "Make it again" (remake note)."""
+    if (s(r.get("status")).lower() != "issued" or s(r.get("payment_status")).lower() != "paid"
+            or not s(r.get("tag_number")) or s(r.get("source")) == QUICK_SOURCE):
+        return "not an issued, paid, finished license"
+    if not SIGNATURE["png"]:
+        return "the clerk signature picture couldn't be read this run"
+    return None
+
+
+def remake_certificate(token, r):
+    """Build one issued license's certificate from its register row and save it over the old PDF
+       (same name, same folder). Emails no one; the tag, dates and payment stay as they are.
+       Returns (link, None) or (None, why)."""
+    why = remake_problem(r)
+    if why:
+        return None, why
+    try:
+        return upload_pdf(token, s(r.get("license_year")) or "unknown", certificate_name(r), build_certificate(r)), None
+    except Exception as e:
+        return None, f"upload failed ({type(e).__name__})"
+
+
 def reprint(token, headers, rows, app_id):
     """Rebuild one issued license's certificate and save it over the old PDF. Emails no one."""
     r = next((x for x in rows if s(x.get("application_id")) == app_id
@@ -1866,23 +1896,33 @@ def reprint(token, headers, rows, app_id):
     if r is None or not APP_ID_RE.match(app_id):
         print(f"Reprint {app_id}: not in the register; nothing done")
         return
-    if (s(r.get("status")).lower() != "issued" or s(r.get("payment_status")).lower() != "paid"
-            or not s(r.get("tag_number")) or s(r.get("source")) == QUICK_SOURCE):
-        print(f"Reprint {app_id}: not an issued, paid, finished license; nothing done")
-        return
-    if not SIGNATURE["png"]:
-        print(f"Reprint {app_id}: no clerk signature picture this run; nothing done")
-        return
-    try:
-        link = upload_pdf(token, s(r.get("license_year")) or "unknown", certificate_name(r), build_certificate(r))
-    except Exception as e:
-        print(f"Reprint {app_id}: upload failed ({type(e).__name__})")
+    link, why = remake_certificate(token, r)
+    if why:
+        print(f"Reprint {app_id}: {why}; nothing done")
         return
     line = f"Certificate reprinted with signature {now_stamp()} (not emailed)."
     upd = {"license_cert_file": link, "clerk_notes": (s(r.get("clerk_notes")) + " " + line).strip()}
     if write_cells(token, headers, app_id, upd):
         r.update(upd)
     print(f"Reprint {app_id}: certificate saved, not emailed")
+
+
+def apply_remake(token, headers, row, item, note):
+    """The Clerk Hub's "Make it again" for a license that's left Recently issued (Luke, Dec 22, 2026):
+       the certificate is rebuilt from the register row and saved over the old PDF. Nothing is
+       emailed, and the register is left alone (no new tag, dates or notes); only a missing or
+       different certificate link is filled in. The note in Requests/Processed is the record."""
+    app_id = s(row.get("application_id"))
+    link, why = remake_certificate(token, row)
+    if why:
+        print(f" - {app_id}: remake refused ({why})")
+        return file_request(token, item, note, "refused: " + why)
+    if link and link != "(dry run)" and link != s(row.get("license_cert_file")):
+        upd = only_known(headers, {"license_cert_file": link})
+        if upd and write_cells(token, headers, app_id, upd):
+            row.update(upd)
+    print(f" - {app_id}: certificate made again from the Clerk Hub (not emailed)")
+    file_request(token, item, note, "done: certificate made again and saved over the old PDF (not emailed)")
 
 
 def main():
