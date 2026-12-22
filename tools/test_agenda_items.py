@@ -152,5 +152,20 @@ try:
 except ValueError:
     pass
 
+# ── scheduled items ──
+lists = {"priority": [{"id": "s1", "text": "Road bids", "section": "new", "meeting": {"date": "2027-02-08", "time": "18:00", "kind": "regular"}},
+                      {"id": "s2", "text": "No date"},
+                      {"id": "s3", "text": "Bad date", "meeting": {"date": "Feb 8"}}],
+         "future": [{"id": "s4", "text": "Special one", "meeting": {"date": "2027-02-08", "kind": "special"}},
+                    {"id": "s5", "text": "Done already", "meeting": {"date": "2027-02-08"}}]}
+sch = A.scheduled_items(lists, {"placed": {"s5": {}}})
+check([s["id"] for s in sch] == ["s1", "s4"] and sch[0]["section"] == "new" and sch[1]["kind"] == "special", f"scheduled items: {sch}")
+check(A.scheduled_items("junk", None) == [], "junk lists")
+drafts = [{"name": "Agenda_RTBM_20270208_DRAFT.docx", "id": "r"}, {"name": "Agenda_STBM_20270208_DRAFT.docx", "id": "s"},
+          {"name": "Agenda_RTBM_20270308_DRAFT.docx", "id": "m"}]
+check(A.draft_for(drafts, "2027-02-08", "regular")["id"] == "r" and A.draft_for(drafts, "2027-02-08", "special")["id"] == "s", "draft by date and kind")
+check(A.draft_for(drafts[2:], "2027-03-08", "special")["id"] == "m", "kind is only a preference")
+check(A.draft_for(drafts, "2027-04-12", "regular") is None, "no draft yet")
+
 print("agenda_items tests:", "all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)
