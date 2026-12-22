@@ -17,6 +17,10 @@ on:
         description: "Dry run: read and build everything, but send, save, rename and move nothing"
         type: boolean
         default: false
+      check_calendar:
+        description: "Only check that the app may use the Clerk's calendar (for the Teams meeting step)"
+        type: boolean
+        default: false
   workflow_run:
     workflows: ["Dog license emails and certificates"]
     types: [completed]
@@ -30,7 +34,7 @@ concurrency:
 jobs:
   agenda:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -51,6 +55,7 @@ jobs:
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
+          CHECK_CALENDAR:      ${{ inputs.check_calendar && '1' || '' }}
         run: python agenda_distribute.py
 
       - name: Email the Clerk if this run failed
