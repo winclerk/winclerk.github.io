@@ -156,6 +156,9 @@ class FakeGraph:
     def put(self, parts, data, ctype):
         self.puts.append((parts, data)); return {"webUrl": "https://x/test"}
 
+    def set_cohosts(self, url, addresses):
+        self.cohosts = (url, list(addresses)); return getattr(self, "cohost_answer", "ok")
+
 
 S = A.parse_settings("To: a@b.gov\nInvite: townboard@winchester.wi.gov\nInvite: TOWNBOARD@winchester.wi.gov\nInvite: x@y.gov\n")
 check(S["invite"] == ["townboard@winchester.wi.gov", "x@y.gov"] and not S["invite_problems"], "Invite lines, de-duplicated")
@@ -192,6 +195,26 @@ g = FakeGraph()
 r = A.do_meeting(g, S, {}, note("meetingtest"), wait=0)
 check(r["result"].startswith("done: test meeting made") and g.created[0]["payload"]["attendees"] == []
       and not g.saved and g.puts and g.puts[0][0] == ("Test copies", "Agenda_STBM_20270106_TEST.docx"), "test: nobody invited, draft untouched")
+
+# co-organizers
+S2 = A.parse_settings("To: a@b.gov\nInvite: townboard@winchester.wi.gov\nCo-organizer: nicholas@winchester.wi.gov\n")
+check(S2["cohosts"] == ["nicholas@winchester.wi.gov"] and S2["invite"] == ["townboard@winchester.wi.gov"], "Co-organizer line")
+check(A.parse_settings("Co-organizer: nick")["invite_problems"], "bad Co-organizer line")
+g = FakeGraph(); r = A.do_meeting(g, S2, {}, note("meeting"), wait=0)
+check(g.cohosts == (JOIN, ["nicholas@winchester.wi.gov"]) and r["cohosts"] == "ok"
+      and [a["emailAddress"]["address"] for a in g.created[0]["payload"]["attendees"]] == ["townboard@winchester.wi.gov"], "co-organizer set on a made meeting")
+g = FakeGraph(); g.cohost_answer = "not_allowed"; r = A.do_meeting(g, S2, {}, note("meeting"), wait=0)
+check(r["result"].startswith("done: Teams meeting made") and r["cohosts"] == "not_allowed", "no permission for roles: meeting still done, flagged")
+g = FakeGraph(); A.do_meeting(g, S2, {}, note("meetingtest"), wait=0)
+check(not hasattr(g, "cohosts"), "test meeting: no co-organizers")
+g = FakeGraph(existing=[{"id": "TH1", "subject": "Special Town Board Meeting", "isCancelled": False,
+                         "start": {"dateTime": "2027-01-06T16:00:00"}, "onlineMeeting": {"joinUrl": JOIN}}])
+A.do_meeting(g, S2, {}, note("meeting"), wait=0)
+check(not hasattr(g, "cohosts"), "meeting already on the calendar: roles left as they are")
+lst = MT.with_cohosts([{"upn": "Nicholas@winchester.wi.gov", "role": "attendee", "identity": {"user": {"id": "1"}}},
+                       {"upn": "x@y.gov", "role": "presenter", "extra": 1}], ["nicholas@winchester.wi.gov", "z@y.gov"])
+check([(p["upn"], p.get("_set", False), p["role"]) for p in lst] == [("Nicholas@winchester.wi.gov", True, "attendee"),
+      ("x@y.gov", False, "presenter"), ("z@y.gov", True, "attendee")] and "extra" not in lst[1], "full attendee list kept, co-organizers marked")
 
 check(A.do_meeting(FakeGraph(cal=403), S, {}, note("meeting"), wait=0)["result"].startswith("refused: the Town's GitHub app isn't allowed"), "no permission")
 g = FakeGraph()

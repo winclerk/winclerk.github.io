@@ -111,7 +111,7 @@ MAX_LINK  = 2000
 # ── Pure helpers (tested in tools/test_agenda_distribute.py) ──────────
 def parse_settings(text):
     """Settings file text -> dict(to, cc, copies, two_sided, signature, problems)."""
-    out = {"to": [], "cc": [], "invite": [], "copies": DEFAULT_COPIES, "two_sided": False, "signature": [],
+    out = {"to": [], "cc": [], "invite": [], "cohosts": [], "copies": DEFAULT_COPIES, "two_sided": False, "signature": [],
            "problems": [], "invite_problems": []}
     for raw in (text or "").splitlines():
         line = raw.strip()
@@ -129,6 +129,12 @@ def parse_settings(text):
                     out["invite"].append(val)
             else:
                 out["invite_problems"].append("an Invite line is not a complete email address")
+        elif key == "co-organizer":
+            if EMAIL_RE.match(val):
+                if val.lower() not in (x.lower() for x in out["cohosts"]):
+                    out["cohosts"].append(val)
+            else:
+                out["invite_problems"].append("a Co-organizer line is not a complete email address")
         elif key == "copies to print":
             if re.fullmatch(r"\d{1,3}", val) and 1 <= int(val) <= MAX_COPIES:
                 out["copies"] = int(val)
@@ -508,6 +514,35 @@ class Graph:
             return None
         return r.json()
 
+    def set_cohosts(self, join_url, addresses):
+        """Makes these people co-organizers of the Teams meeting behind join_url (they keep their invite).
+        Needs OnlineMeetings.ReadWrite.All plus a Teams application access policy for SEND_FROM.
+        Returns 'ok', 'not_allowed' or 'failed'."""
+        if DRY_RUN:
+            print(f"   [dry run] would make {len(addresses)} co-organizer(s)")
+            return "ok"
+        flt = "JoinWebUrl eq '" + join_url.replace("'", "''") + "'"
+        r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, params={"$filter": flt}, timeout=60)
+        if r.status_code in (401, 403):
+            return "not_allowed"
+        if not r.ok or not r.json().get("value"):
+            print(f"   ! couldn't find the Teams meeting to set co-organizers ({r.status_code})")
+            return "failed"
+        meeting = r.json()["value"][0]
+        people = MT.with_cohosts(((meeting.get("participants") or {}).get("attendees") or []), addresses)
+        for role in ("coorganizer", "presenter"):
+            body = {"participants": {"attendees": [dict(p, role=role) if p.get("_set") else p for p in people]}}
+            for p in body["participants"]["attendees"]:
+                p.pop("_set", None)
+            r = requests.patch(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings/{urllib.parse.quote(meeting['id'], safe='')}",
+                               headers=dict(self.h, **{"Content-Type": "application/json"}), json=body, timeout=60)
+            if r.ok:
+                return "ok" if role == "coorganizer" else "presenter"
+            if r.status_code in (401, 403):
+                return "not_allowed"
+        print(f"   ! setting co-organizers failed ({r.status_code})")
+        return "failed"
+
     def board_file(self, item_id):
         """(bytes, eTag) of a Board drive file."""
         meta = self.board_item(item_id)
@@ -688,6 +723,9 @@ def do_meeting(g, settings, log, note, wait=10):
             time.sleep(wait)
             ev = g.event(made["id"]) or ev
     url, meeting_id, passcode = MT.join_details(ev)
+    if how == "made" and not test and settings["cohosts"] and url:
+        res["cohosts"] = g.set_cohosts(url, settings["cohosts"])
+        res["cohost_count"] = len(settings["cohosts"])
     res.update({"meeting": how, "meeting_url": ev.get("webLink", ""), "meeting_id_found": bool(meeting_id),
                 "passcode_found": bool(passcode)})
     if not url:

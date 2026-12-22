@@ -12,7 +12,10 @@ WHAT IT DOES (note kind "meeting", from the Word draft's card in the Agenda tab)
   3. If there is none, it makes a Teams meeting on the Clerk's calendar ("Regular Town Board
      Meeting" or "Special Town Board Meeting", at the Town Hall, with the Next Meeting folder link)
      and invites the "Invite:" people in Agenda email settings.txt. Outlook sends the invites from
-     the Clerk's mailbox, as if the Clerk had sent them.
+     the Clerk's mailbox, as if the Clerk had sent them. The "Co-organizer:" people are then made
+     co-organizers of that meeting (or presenters, if Teams won't take co-organizer). That needs
+     OnlineMeetings.ReadWrite.All and a Teams application access policy; without them the meeting
+     is still made and the result says to set the co-organizer in Teams > Meeting options.
   4. Puts the join link ("Click Here to Join Meeting"), the Meeting ID and the passcode into the
      Word draft, in place of the template's placeholder lines, and saves the draft. SharePoint keeps
      the earlier version in Version history.
@@ -194,6 +197,25 @@ def event_payload(title, start, minutes, place, invite, next_meeting_url, test=F
         "isReminderOn": True,
         "reminderMinutesBeforeStart": 30,
     }
+
+
+def with_cohosts(attendees, addresses):
+    """The meeting's full attendee list (Graph needs all of it) with each address marked to become a
+    co-organizer ("_set"), added if missing. Others keep their role."""
+    want = {a.lower() for a in addresses}
+    out, seen = [], set()
+    for p in attendees or []:
+        upn = (p.get("upn") or "").lower()
+        q = {k: v for k, v in p.items() if k in ("upn", "role", "identity")}
+        if upn in want:
+            q["_set"] = True
+            seen.add(upn)
+        out.append(q)
+    for a in addresses:
+        if a.lower() not in seen:
+            out.append({"upn": a, "role": "attendee", "_set": True})
+            seen.add(a.lower())
+    return out
 
 
 def _first_rpr(par_xml):
