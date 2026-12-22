@@ -1,7 +1,7 @@
 """
 agenda_items.py: the Clerk Hub's agenda item lists (Priority and Future). No Claude, no API credits.
 
-TWO JOBS, every run:
+THREE JOBS, every run:
 
 1. READ FUTURE AGENDA ITEMS FROM NEW MINUTES
    Finds formatted Town Board minutes (Minutes_RTBM_20261214_DRAFT.docx, or the final
@@ -26,6 +26,14 @@ TWO JOBS, every run:
    is skipped. The draft is saved only if nobody changed it meanwhile (If-Match), and not while
    it is open in Word (SharePoint answers "locked"; the hub then asks to close it and try again).
    The note is filed in Processed with the result, like the agenda notes.
+
+3. SCHEDULED ITEMS (for a later meeting)
+   In the hub you can schedule ticked items for a later meeting (a date and time). They stay in
+   "Agenda items.json" with that date. Once an agenda Word draft for that date shows up in
+   Next Meeting > Internal Only (Agenda_RTBM_20270208_DRAFT.docx), this script puts them in it the
+   same way as job 2, and notes each one in "Agenda items placed.json". The hub then moves them to
+   "On an agenda". This script only READS "Agenda items.json"; the hub alone writes it.
+   An item is placed once: if the draft is open in Word, the next run tries again.
 
 HOW IT STARTS (agenda_items.yml): after every "Dog license emails and certificates" run (the hub
 starts that through Make, and the minutes skill's portal sync starts it too), hourly on weekdays
@@ -58,6 +66,9 @@ STATUS_SITE   = "/sites/SystemStatus"
 WORK_FOLDER   = "Agenda Distribution"
 PROCESSED     = "Processed"
 INBOX_FILE    = "Agenda items from minutes.json"
+LIST_FILE     = "Agenda items.json"            # the hub's lists (read only here)
+PLACED_FILE   = "Agenda items placed.json"     # scheduled items this script put in a draft
+KEEP_PLACED   = 300
 BOARD_DRIVE   = "b!qXvV2QMVGEeYS0NDz3PzmkYy5_iEuSRIsjjIDvzRaaLmKFkBHUqyQqOs_dyh1AVV"
 DRAFT_FOLDER  = "All Town Board Files/Next Meeting/Internal Only"
 # Where minutes are looked for: Next Meeting's Internal Only (and its held-minutes folder), then the
@@ -212,6 +223,41 @@ def parent_path(item):
     """'All Town Board Files/Next Meeting/Internal Only' from a driveItem's parentReference.path."""
     p = urllib.parse.unquote(((item or {}).get("parentReference") or {}).get("path") or "")
     return p.split("root:", 1)[1].strip("/") if "root:" in p else ""
+
+
+DATE_RE = re.compile(r"^20\d\d-\d\d-\d\d$")
+DRAFT_DATE_RE = re.compile(r"^Agenda_([A-Za-z]{1,4})TBM_(20\d{2})(\d{2})(\d{2})_DRAFT\.docx$", re.IGNORECASE)
+
+
+def scheduled_items(lists, placed):
+    """Items in the hub's lists that are scheduled for a meeting date and not placed yet:
+    [{id, text, section, date, kind}]."""
+    done = (placed or {}).get("placed", {}) if isinstance(placed, dict) else {}
+    out = []
+    for key in ("priority", "future"):
+        for r in (lists or {}).get(key, []) if isinstance(lists, dict) else []:
+            if not isinstance(r, dict):
+                continue
+            m = r.get("meeting")
+            iid, text = r.get("id"), clean_text(r.get("text"))
+            if not isinstance(m, dict) or not DATE_RE.match(str(m.get("date", ""))):
+                continue
+            if not isinstance(iid, str) or not ITEM_ID_RE.match(iid) or not text or iid in done:
+                continue
+            out.append({"id": iid, "text": text, "section": "new" if r.get("section") == "new" else "discussion",
+                        "date": m["date"], "kind": "special" if m.get("kind") == "special" else "regular"})
+    return out
+
+
+def draft_for(drafts, date, kind):
+    """The Word draft for a meeting date: [{name, ...}] -> one, preferring the matching meeting kind."""
+    hits = []
+    for d in drafts:
+        m = DRAFT_DATE_RE.match(d.get("name", ""))
+        if m and f"{m.group(2)}-{m.group(3)}-{m.group(4)}" == date:
+            hits.append((m.group(1).upper().startswith("S") == (kind == "special"), d))
+    hits.sort(key=lambda h: not h[0])
+    return hits[0][1] if hits else None
 
 
 def check_note(name, note):
@@ -598,11 +644,72 @@ def run_notes(g):
         file_note(g, item, note, result)
 
 
+# ── Job 3: scheduled items ────────────────────────────────────────────
+def place_scheduled(g):
+    text, _ = g.read_work(LIST_FILE)
+    if not text:
+        return
+    try:
+        lists = json.loads(text)
+    except ValueError:
+        print(f"! {LIST_FILE} couldn't be read; skipped scheduled items")
+        return
+    ptext, petag = g.read_work(PLACED_FILE)
+    try:
+        placed = json.loads(ptext) if ptext else {}
+        if not isinstance(placed, dict):
+            placed = {}
+    except ValueError:
+        print(f"! {PLACED_FILE} couldn't be read; leaving it alone this run")
+        return
+    todo = scheduled_items(lists, placed)
+    print(f"Scheduled items waiting: {len(todo)}")
+    if not todo:
+        return
+    drafts = [c for c in g.children(DRAFT_FOLDER) if "file" in c and DRAFT_RE.match(c.get("name", ""))]
+    groups = {}
+    for it in todo:
+        d = draft_for(drafts, it["date"], it["kind"])
+        if d:
+            groups.setdefault(d["id"], (d, []))[1].append(it)
+    print(f"Drafts ready for them: {len(groups)}")
+    rows = placed.setdefault("placed", {})
+    changed = False
+    for d, items in groups.values():
+        try:
+            data, report = add_to_draft(g.board_bytes(d["id"]), items)
+        except (zipfile.BadZipFile, KeyError, ValueError):
+            print(f" - {d['name']}: couldn't add to this draft; skipped")
+            continue
+        if data:
+            how = g.save_board(d["id"], data, d.get("eTag"))
+            if how != "ok":
+                print(f" - {d['name']}: {how}; next run tries again")
+                continue
+        now = utc_now()
+        for iid in report["added"] + [k for k, why in report["skipped"].items() if why == "already on the agenda"]:
+            rows[iid] = {"draft": d["name"], "at": now}
+        changed = True
+        print(f" - {d['name']}: {len(report['added'])} added, {len(report['skipped'])} already there")
+    if changed:
+        if len(rows) > KEEP_PLACED:
+            for k in sorted(rows, key=lambda k: rows[k].get("at", ""))[:len(rows) - KEEP_PLACED]:
+                del rows[k]
+        placed["_help"] = ("Written by agenda_items.py (GitHub): scheduled agenda items it put in a meeting's Word draft. "
+                           "The Clerk Hub moves them to On an agenda.")
+        placed["updated"] = utc_now()
+        try:
+            g.put_work((PLACED_FILE,), json.dumps(placed, indent=1).encode("utf-8"), "application/json", petag)
+        except requests.HTTPError as e:
+            print(f"! could not save {PLACED_FILE} ({e.response.status_code if e.response is not None else '?'})")
+
+
 def main():
     print("Signing in to Microsoft Graph...")
     g = Graph()
     run_notes(g)
     read_minutes(g)
+    place_scheduled(g)
 
 
 if __name__ == "__main__":

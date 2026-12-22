@@ -4,6 +4,7 @@ name: Agenda item lists
 #  - Reads the Future Agenda Items from new formatted minutes (the minutes skill's _DRAFT file)
 #    into "Agenda items from minutes.json" in System Status > Agenda Distribution.
 #  - Puts items ticked in the hub into an agenda Word draft (notes named items-<time>.json).
+#  - Puts items scheduled for a later meeting into that meeting's Word draft once it exists.
 # Starts right after every "Dog license emails and certificates" run (the hub starts that through
 # Make, and the portal sync the minutes skill runs starts it too), every hour at :45 on weekdays
 # during the work day as a backup, and on demand: Actions > this workflow > Run workflow
