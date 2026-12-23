@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Traffic — Town of Winchester, WI</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Visit counts for the Records Portal, and a switch to leave this browser out of them.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="records-portal-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    /* Portal traffic (records.winchesterwi.com/traffic).
+       Visit counts live at GoatCounter (winchester.goatcounter.com, see the
+       "Visitor analytics" part of shared.js). This page links there and lets
+       the clerk leave a browser out of the counts. GoatCounter's own count.js
+       skips counting when localStorage "skipgc" is "t" (the same switch its
+       #toggle-goatcounter link sets), on every portal page in that browser.
+       This page itself is never counted (shared.js skips it). */
+    .tr-wrap { display: grid; gap: 20px; max-width: 720px; }
+    .tr-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px 24px;
+    }
+    .tr-card h2 {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--td);
+      margin: 0 0 8px;
+    }
+    .tr-card p { font-size: 14px; line-height: 1.55; color: var(--text-muted); margin: 0 0 14px; }
+    .tr-card p:last-child { margin-bottom: 0; }
+    .tr-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      margin: 0 0 14px;
+    }
+    .tr-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--green);
+    }
+    .tr-status[data-state="skipped"] .tr-dot { background: var(--gold); }
+    .tr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: none;
+      color: var(--td);
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+    }
+    .tr-btn.tr-primary { color: var(--white); background: var(--tm); border-color: var(--tm); }
+    .tr-btn svg { display: block; flex-shrink: 0; }
+    .tr-btn:active { transform: scale(0.97); }
+    .tr-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    @media (hover: hover) and (pointer: fine) {
+      .tr-btn:hover { background: var(--tl); border-color: var(--tm); }
+      .tr-btn.tr-primary:hover { background: var(--td); border-color: var(--td); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tr-btn { transition: none; }
+      .tr-btn:active { transform: none; }
+    }
+    .tr-note { font-size: 13px; color: var(--text-muted); margin-top: 12px; }
+    @media (max-width: 600px) {
+      .tr-card { padding: 18px 16px; }
+      .tr-btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar topbar-portal">
+  <a class="portal-brand" href="index.html" aria-label="Records Portal home">
+    <img src="records-portal-icon.svg" class="portal-brand-icon" alt="" width="36" height="36">
+    <span class="portal-brand-text">
+      <span class="portal-brand-name">Records Portal</span>
+      <span class="portal-brand-sub">Town of Winchester</span>
+    </span>
+  </a>
+  <nav class="topbar-links" aria-label="Site">
+    <a class="back-link" href="index.html">&#8592; Records Portal home</a>
+    <a class="town-link" href="https://winchesterwi.com">
+      <img src="winchester-logo.png" class="seal-logo" alt="">
+      <span class="town-link-text">winchesterwi.com</span>
+    </a>
+  </nav>
+</div>
+
+<div class="hero">
+  <div class="hero-label">Records Portal</div>
+  <h1>Portal Traffic</h1>
+  <p>How many people visit this portal, which pages they open and which documents they view. No cookies or personal details are kept.</p>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="index.html">Home</a>
+    <span>/</span>
+    <span class="crumb-current">Portal Traffic</span>
+  </nav>
+</div>
+
+<main>
+  <div class="page-body">
+    <div class="tr-wrap">
+
+      <section class="tr-card" aria-labelledby="tr-counts-head">
+        <h2 id="tr-counts-head">Visit counts</h2>
+        <p>The counts are kept at GoatCounter. Sign in there to see visits by day, the most viewed pages and the documents people open.</p>
+        <a class="tr-btn tr-primary" href="https://winchester.goatcounter.com" target="_blank" rel="noopener">
+          Open visit counts
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg>
+          <span class="sr-only">(opens in a new tab)</span>
+        </a>
+      </section>
+
+      <section class="tr-card" aria-labelledby="tr-browser-head">
+        <h2 id="tr-browser-head">This browser</h2>
+        <p class="tr-status" id="tr-status" data-state="counted" role="status" aria-live="polite">
+          <span class="tr-dot" aria-hidden="true"></span>
+          <span id="tr-status-text">Visits from this browser are counted.</span>
+        </p>
+        <button type="button" class="tr-btn" id="tr-toggle">Stop counting this browser</button>
+        <p class="tr-note">Do this once in each browser on each of your own devices, so your visits stay out of the counts. It stays that way until the browser's site data is cleared. The Town Hall kiosk is never counted.</p>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Town of Winchester</span>
+  <span>Winchester, WI 54557</span>
+  <a href="tel:+17156862123">(715) 686-2123</a>
+  <a href="https://winchesterwi.com">winchesterwi.com &rarr;</a>
+</footer>
+
+<script src="shared.js"></script>
+<script>
+(function () {
+  var KEY = 'skipgc';  // GoatCounter's own "don't count this browser" switch
+  var status = document.getElementById('tr-status');
+  var text = document.getElementById('tr-status-text');
+  var btn = document.getElementById('tr-toggle');
+
+  function skipped() {
+    try { return localStorage.getItem(KEY) === 't'; } catch (e) { return false; }
+  }
+  function show() {
+    var off = skipped();
+    status.dataset.state = off ? 'skipped' : 'counted';
+    text.textContent = off
+      ? 'Visits from this browser are not counted.'
+      : 'Visits from this browser are counted.';
+    btn.textContent = off ? 'Count this browser again' : 'Stop counting this browser';
+  }
+  btn.addEventListener('click', function () {
+    try {
+      if (skipped()) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, 't');
+    } catch (e) {
+      text.textContent = 'This browser blocks saved site data, so it can\u2019t be left out.';
+      return;
+    }
+    show();
+  });
+  show();
+})();
+</script>
+</body>
+</html>

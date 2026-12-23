@@ -2041,6 +2041,9 @@ function initFolderView(opts) {
   const GC_CODE = 'winchester';
   const host = location.hostname;
   if (!host || host === 'localhost' || host === '127.0.0.1') return;
+  // The clerk's Portal Traffic page (traffic.html, served at /traffic) is not counted.
+  // A browser left out there (localStorage "skipgc" = "t") is skipped by count.js itself.
+  if (/^\/traffic(\.html)?\/?$/.test(location.pathname)) return;
 
   if (!document.querySelector('script[data-goatcounter]')) {
     const s = document.createElement('script');
