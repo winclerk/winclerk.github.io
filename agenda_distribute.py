@@ -867,13 +867,16 @@ def main():
         ev = requests.get(f"{GRAPH}/users/{SEND_FROM}/calendarView", headers=g.h, timeout=60,
                           params={"startDateTime": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                   "endDateTime": (now + timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                  "$select": "subject,onlineMeeting,isOrganizer", "$top": "100"})
-        urls = [e for e in (ev.json().get("value", []) if ev.ok else [])
+                                  "$select": "subject,onlineMeeting,isOrganizer,isOnlineMeeting", "$top": "100"})
+        vals = ev.json().get("value", []) if ev.ok else []
+        urls = [e for e in vals
                 if e.get("isOrganizer") and MT.JOIN_URL_RE.match(((e.get("onlineMeeting") or {}).get("joinUrl") or ""))]
         urls.sort(key=lambda e: not (e.get("subject") or "").startswith(MT.TEST_TAG))
         if not urls:
             print(f"Meeting roles check: no Teams meeting you organize in the next 60 days to check with "
-                  f"(calendar {ev.status_code}, {len(ev.json().get('value', [])) if ev.ok else 0} events)")
+                  f"(calendar {ev.status_code}, {len(vals)} events, {sum(1 for e in vals if e.get('isOnlineMeeting'))} online, "
+                  f"{sum(1 for e in vals if e.get('onlineMeeting'))} with join info, {sum(1 for e in vals if e.get('isOrganizer'))} yours, "
+                  f"{sum(1 for e in vals if (e.get('subject') or '').startswith(MT.TEST_TAG))} test)")
             return
         flt = "JoinWebUrl eq '" + urls[0]["onlineMeeting"]["joinUrl"].replace("'", "''") + "'"
         r = g.get(f"/users/{SEND_FROM}/onlineMeetings", {"$filter": flt}, raw=True)
