@@ -200,7 +200,8 @@ class Sign(unittest.TestCase):
                        "api_url": "http://127.0.0.1:%d" % gport,
                        "raw_url": "http://127.0.0.1:%d/raw" % gport,
                        "web_url": "http://127.0.0.1:%d/" % wport,
-                       "system_paths": [os.path.join(self.etc, "winchester-sign*")]}, f)
+                       "system_paths": [os.path.join(self.etc, "winchester-sign*")],
+                       "check_every_minutes": 0}, f)
         self.before = self.snapshot()
 
     def tearDown(self):
@@ -552,6 +553,52 @@ class Sign(unittest.TestCase):
     def test_45_no_updates_folder_yet(self):
         out = self.run_au()
         self.assertIn("Up to date (0 updates", out)
+
+    def test_47_wait_for_a_check_already_running(self):
+        import fcntl, time
+        self.gh.add("0002-x", {"update.sh": self.MARK})
+        lock = open(os.path.join(self.tmp, "lock"), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        out = self.run_au("--now")                       # without --wait: gives up
+        self.assertIn("already running", out)
+        self.assertFalse(os.path.exists(os.path.join(self.sign, "RAN_0002-x")))
+        threading.Timer(3, lambda: (fcntl.flock(lock, fcntl.LOCK_UN), lock.close())).start()
+        t0 = time.time()
+        out = self.run_au("--now", "--wait")             # with --wait: runs once the other ends
+        self.assertIn("waiting for it to finish", out)
+        self.assertGreaterEqual(time.time() - t0, 2.5)
+        self.assertTrue(os.path.exists(os.path.join(self.sign, "RAN_0002-x")))
+
+    def set_conf(self, **kw):
+        c = json.load(open(self.conf))
+        c.update(kw)
+        json.dump(c, open(self.conf, "w"))
+
+    def test_48_timer_ticks_quietly_between_looks(self):
+        self.set_conf(check_every_minutes=30)
+        self.gh.add("0002-x", {"update.sh": "exit 0\n"})
+        self.run_au()
+        self.gh.calls = 0
+        out = self.run_au()
+        self.assertEqual(self.gh.calls, 0)
+        self.assertEqual(out.strip(), "")
+        self.gh.add("0003-y", {"update.sh": self.MARK})
+        self.run_au()
+        self.assertFalse(os.path.exists(os.path.join(self.sign, "RAN_0003-y")))
+
+    def test_49_sync_sign_press_looks_now_even_in_office_hours(self):
+        self.set_conf(check_every_minutes=30)
+        self.run_au()                                    # a normal look; nothing there yet
+        self.gh.add("0002-x", {"update.sh": self.MARK}, update_json={"when": "after_hours"})
+        self.run_au(now=OFFICE)                          # not due, no press: nothing
+        self.assertFalse(os.path.exists(os.path.join(self.sign, "RAN_0002-x")))
+        self.w("cache/autoupdate-request", "2026-12-23T17:00:00Z")   # what sign_refresh.py leaves
+        out = self.run_au(now=OFFICE)
+        self.assertIn("Sync sign was pressed", out)
+        self.assertTrue(os.path.exists(os.path.join(self.sign, "RAN_0002-x")))
+        self.gh.calls = 0
+        self.run_au(now=OFFICE)                          # same press isn't handled twice
+        self.assertEqual(self.gh.calls, 0)
 
     def test_46_few_github_questions_per_look(self):
         self.gh.add("0002-x", {"update.sh": "exit 0\n"})

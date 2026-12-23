@@ -1,0 +1,6 @@
+{
+  "title": "Sync sign in the Clerk Hub also installs approved sign updates (updater 1.1)",
+  "when": "anytime",
+  "restart": "none",
+  "timeout_minutes": 5
+}

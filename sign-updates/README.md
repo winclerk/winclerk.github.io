@@ -6,3 +6,5 @@ a folder by itself once it is merged into main through a pull request by wincler
 
 - `0001-test-automatic-updates`: a test that changes nothing, so the one-time setup can show the
   whole path works.
+- `0002-week-hours`: this week's hours page and hours-change banner (sign 1.15).
+- `0003-sync-sign-checks-updates`: Sync sign also installs approved updates (updater 1.1).

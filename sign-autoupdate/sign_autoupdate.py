@@ -32,6 +32,10 @@ Commands:
     sudo winchester-sign-autoupdate --check what it would do now, without changing anything
     sudo winchester-sign-autoupdate --now   look now and install, even during office hours
     sudo winchester-sign-autoupdate --retry 0002-name   try a failed update again
+
+The timer starts this every minute, but it only asks GitHub every 30 minutes, or right away
+when the Clerk Hub's Sync sign button was pressed (sign_refresh.py touches
+cache/autoupdate-request when it sees the hub's note). A Sync sign press counts as --now.
 """
 import argparse
 import datetime
@@ -53,7 +57,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.0"
+VERSION = "1.1"
 CONFIG_FILE = os.environ.get("SIGN_AU_CONFIG", "/etc/winchester-sign-autoupdate.json")
 STATE_DIR = os.environ.get("SIGN_AU_STATE", "/var/lib/winchester-sign-autoupdate")
 LOG_FILE = os.environ.get("SIGN_AU_LOG", "/var/log/winchester-sign-autoupdate.log")
@@ -92,6 +96,8 @@ DEFAULTS = {
     "max_files": 300,
     "max_bytes": 25 * 1024 * 1024,
     "keep_backups": 3,
+    "check_every_minutes": 30,
+    "request_file": "{sign_dir}/cache/autoupdate-request",   # touched by Sync sign
 }
 
 
@@ -713,8 +719,8 @@ def finish_pending(cfg, state):
     if not p:
         return True
     if boot_time() and boot_time() == p.get("boot_before") and not FAKE:
-        if p.get("waits", 0) < 2:
-            p["waits"] = p.get("waits", 0) + 1
+        p.setdefault("asked_at", time.time())
+        if time.time() - p["asked_at"] < 10 * 60:
             log("   Still waiting for the restart after %s." % p["name"])
             return False
         log("!! The Pi didn't restart after %s; checking it as it is." % p["name"])
@@ -737,7 +743,7 @@ def finish_pending(cfg, state):
         record(state, name, status="failed", sha=p["sha"], problem=problem, rolled_back=put_back)
         p["phase"] = "after_rollback"
         p["boot_before"] = boot_time()
-        p["waits"] = 0
+        p.pop("asked_at", None)
         save_state(state)
         reboot()
         return False
@@ -826,6 +832,21 @@ def run(args):
             save_state(state)
             return 0
         save_state(state)
+    if not (args.now or args.check or args.retry or args.wait):
+        # called by the 1-minute timer: only look on schedule, or when Sync sign was pressed
+        req = cfg["request_file"].replace("{sign_dir}", cfg["sign_dir"])
+        try:
+            req_t = os.lstat(req).st_mtime
+        except OSError:
+            req_t = 0
+        if req_t and req_t > float(state.get("last_request") or 0):
+            state["last_request"] = req_t
+            args.now = True
+            log("Sync sign was pressed in the Clerk Hub: looking for sign updates now.")
+        elif time.time() - float(state.get("last_look") or 0) < cfg["check_every_minutes"] * 60 - 30:
+            return 0
+    if not check_only:
+        state["last_look"] = time.time()
     if not cfg.get("enabled", True) and not args.now:
         log("Automatic updates are switched off (enabled: false in %s)." % CONFIG_FILE)
         return 0
@@ -941,6 +962,7 @@ def main():
     ap.add_argument("--check", action="store_true", help="look, but change nothing")
     ap.add_argument("--now", action="store_true", help="install now, even during office hours")
     ap.add_argument("--retry", metavar="NAME", help="try a failed or refused update again")
+    ap.add_argument("--wait", action="store_true", help="if a check is already running, wait for it")
     args = ap.parse_args()
     if args.status:
         return show_status()
@@ -952,8 +974,22 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            print("Another update check is already running; try again in a few minutes.")
-            return 0
+            if not args.wait:
+                print("Another update check is already running; try again in a few minutes.")
+                return 0
+            print("Another update check is running right now; waiting for it to finish "
+                  "(this can take a few minutes, and the sign may restart).", flush=True)
+            deadline = time.time() + 30 * 60
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.time() > deadline:
+                        print("It's still running after 30 minutes; check again later with "
+                              "winchester-sign-autoupdate --status")
+                        return 0
+                    time.sleep(5)
         return run(args)
 
 
