@@ -861,6 +861,9 @@ def main():
     if os.environ.get("CHECK_CALENDAR") == "1":
         code = g.calendar_ok()
         print(f"Calendar check: {'allowed' if code < 400 else 'not allowed'} ({code})")
+        r = g.get(f"/users/{SEND_FROM}/onlineMeetings",
+                  {"$filter": "JoinWebUrl eq 'https://teams.microsoft.com/l/meetup-join/check'"}, raw=True)
+        print(f"Meeting roles check: {'allowed' if r.status_code < 400 else 'not allowed'} ({r.status_code})")
         return
     notes = g.waiting_notes()
     print(f"Notes waiting: {len(notes)}")

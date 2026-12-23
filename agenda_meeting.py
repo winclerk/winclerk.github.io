@@ -56,7 +56,7 @@ WHEN_RE = re.compile(
     r"(\d{1,2}),?\s+(20\d{2})\s+at\s+(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?\s*[Mm]\.?")
 MEETING_ID_RE = re.compile(r"Meeting\s*ID\s*:?\s*((?:\d[\d\s]{6,30}\d))", re.I)
 PASSCODE_RE   = re.compile(r"Passcode\s*:?\s*([A-Za-z0-9]{4,20})")
-JOIN_URL_RE   = re.compile(r"^https://teams\.microsoft\.com/l/meetup-join/[^\s\"'<>]+$")
+JOIN_URL_RE   = re.compile(r"^https://teams\.microsoft\.com/(?:l/meetup-join|meet)/[^\s\"'<>]+$")
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

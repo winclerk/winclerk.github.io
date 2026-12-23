@@ -73,6 +73,7 @@ ev = {"onlineMeeting": {"joinUrl": JOIN},
       "body": {"content": '<span>Meeting ID:</span> <span>\r\n273 127 732 484 482</span><br><span>Passcode:</span> <span>Nq2XW7Ct</span>'}}
 check(MT.join_details(ev) == (JOIN, "273 127 732 484 482", "Nq2XW7Ct"), "join link, ID and passcode")
 check(MT.join_details({"onlineMeeting": {"joinUrl": "https://evil.example/x"}})[0] == "", "only a Teams join link")
+check(MT.join_details({"onlineMeeting": {"joinUrl": "https://teams.microsoft.com/meet/2885824531228205?p=abc"}})[0] != "", "new short Teams links too")
 
 start = datetime(2027, 1, 6, 16, 0, tzinfo=timezone.utc)
 th = {"id": "E1", "subject": "Special Town Board Meeting", "isCancelled": False,
