@@ -1,0 +1,66 @@
+name: Agenda item lists
+
+# The Clerk Hub's agenda item lists (see agenda_items.py). No Claude and no API credits.
+#  - Reads the Future Agenda Items from new formatted minutes (the minutes skill's _DRAFT file)
+#    into "Agenda items from minutes.json" in System Status > Agenda Distribution.
+#  - Puts items ticked in the hub into an agenda Word draft (notes named items-<time>.json).
+#  - Puts items scheduled for a later meeting into that meeting's Word draft once it exists.
+# Starts right after every "Dog license emails and certificates" run (the hub starts that through
+# Make, and the portal sync the minutes skill runs starts it too), every hour at :45 on weekdays
+# during the work day as a backup, and on demand: Actions > this workflow > Run workflow
+# (tick "Dry run" to read everything without saving anything).
+# Nothing is committed and logs show file names and counts only (public repo).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read and build everything, but save nothing"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Dog license emails and certificates"]
+    types: [completed]
+  schedule:
+    - cron: '45 12-23 * * 1-5'
+
+concurrency:
+  group: agenda-items
+  cancel-in-progress: false
+
+jobs:
+  items:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Offline checks
+        run: python tools/test_agenda_items.py
+
+      - name: Run agenda_items.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
+        run: python agenda_items.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Agenda item lists" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

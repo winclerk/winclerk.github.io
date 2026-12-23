@@ -1,0 +1,6 @@
+{
+  "title": "This week's hours page and hours-change banner from the Clerk Hub (sign 1.15)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}

@@ -8,7 +8,15 @@
       "date": "2026-12-23",
       "time": "10:00 AM",
       "location": "Winchester Town Hall",
-      "documents": []
+      "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20261223.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBmiw5z_n9_SrRg_UI-1b-lAZfwHPxYsQ19H_PHz6wNN8w",
+          "date": "2026-12-23",
+          "posted": "2026-12-22"
+        }
+      ]
     },
     {
       "id": "regular-2026-12-14",

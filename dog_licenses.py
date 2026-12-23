@@ -27,9 +27,15 @@ file ID, so it can be renamed or moved within the library) and, for each row:
      at the counter the hub's Quick issue saves a quick-issue note (owner name, phone,
      dog name, spayed/neutered, payment, the tag already handed over). The run adds the row as
      Issued + Paid with source "Counter (quick issue)" and holds the certificate. Finish
-     application (finish note + the rabies scan, uploaded as scan-<application>-<time>.<ext> in
-     Dog License Requests) fills in the rest, moves the scan to Rabies Certificates/<year>, sets
+     application (finish note + an optional rabies scan, uploaded as scan-<application>-<time>.<ext>
+     in Dog License Requests) fills in the rest, moves any scan to Rabies Certificates/<year>, sets
      source to Counter, and the certificate is made on the same run.
+
+  RABIES CERTIFICATE (optional since Dec 21, 2026): the owner certifies under penalty of perjury
+     that the dog is vaccinated and gives the expiration date; a photo or PDF of the certificate is
+     optional. Make saves one, if sent, in Rabies Certificates/<year> after it answers the website,
+     and this run puts its link in rabies_cert_file (link_rabies_files). The Clerk still checks the
+     vaccination before Mark paid & issue.
 
   TAG HAND-OVER: tag_delivery holds the owner's choice (Mail / Pick up, or Counter
      from staff mode) and tag_given records when the tag left the office
@@ -61,6 +67,9 @@ file ID, so it can be renamed or moved within the library) and, for each row:
 
 Rows imported from Ascent are never emailed (their *_sent cells are pre-filled).
 To re-send / reprint a certificate: clear license_cert_sent for that row.
+To make a certificate again without emailing anyone (for example one that's no longer under
+Recently issued): the Clerk Hub's "Find an issued license" > Make it again saves a remake note
+(see apply_remake), or use the reprint input on the Actions tab.
 
 PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public.
 This script never commits anything and only prints application numbers,
@@ -73,6 +82,7 @@ DRY_RUN=1 builds everything but sends/writes nothing.
 """
 
 import io
+import time
 import os
 import json
 import re
@@ -289,6 +299,51 @@ def item_url(*parts):
 
 REGISTER_URL = f"{GRAPH}/drives/{DRIVE_ID}/items/{REGISTER_ID}"
 
+# Speed (Luke, Dec 21, 2026: "speed up the generation of the certificate"): every register write
+# goes through one Excel workbook session for the run. Without a session each call has Excel find
+# and open the workbook again, which made each cell write take a second or two. If a session can't
+# be made, or stops working, the calls go on without one, as before.
+XL = {"id": None, "tried": False}
+
+
+def xl(method, url, token, **kw):
+    """A workbook call, in this run's Excel session when there is one."""
+    def call(session):
+        h = {"Authorization": f"Bearer {token}"}
+        if "json" in kw:
+            h["Content-Type"] = "application/json"
+        if session:
+            h["workbook-session-id"] = session
+        return getattr(requests, method.lower())(url, headers=h, timeout=60, **kw)
+    if not XL["tried"] and not DRY_RUN:
+        XL["tried"] = True
+        try:
+            r = requests.post(REGISTER_URL + "/workbook/createSession",
+                              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                              json={"persistChanges": True}, timeout=60)
+            if r.ok and r.json().get("id"):
+                XL["id"] = r.json()["id"]
+            else:
+                print(f"   (no workbook session: {r.status_code}; writing without one)")
+        except Exception as e:          # never let the speed-up stop a run
+            print(f"   (no workbook session: {type(e).__name__}; writing without one)")
+    r = call(XL["id"])
+    if XL["id"] and not r.ok and "session" in r.text.lower():   # the session ran out: once more without it
+        print(f"   (workbook session stopped working: {r.status_code}; going on without it)")
+        XL["id"] = None
+        r = call(None)
+    return r
+
+
+def close_xl(token):
+    if XL["id"]:
+        try:
+            requests.post(REGISTER_URL + "/workbook/closeSession",
+                          headers={"Authorization": f"Bearer {token}", "workbook-session-id": XL["id"]}, timeout=30)
+        except requests.RequestException:
+            pass
+        XL["id"] = None
+
 
 def fetch_register(token):
     r = requests.get(REGISTER_URL + "/content",
@@ -310,8 +365,7 @@ def fetch_register(token):
 def current_sheet_row(token, app_id):
     """Find the row's CURRENT sheet row number right before writing: new
        submissions are inserted at the top, which shifts rows down."""
-    r = requests.get(REGISTER_URL + f"/workbook/tables/{TABLE}/columns/application_id",
-                     headers={"Authorization": f"Bearer {token}"}, timeout=60)
+    r = xl("GET", REGISTER_URL + f"/workbook/tables/{TABLE}/columns/application_id", token)
     r.raise_for_status()
     values = r.json().get("values", [])
     for i, v in enumerate(values):        # values[0] is the header, on sheet row 1
@@ -334,18 +388,27 @@ def write_cells(token, headers, app_id, updates):
         print(f"   ! {app_id}: row not found when writing back")
         return False
     ok = True
+    cells = {}
     for col, value in updates.items():
         if col not in headers:
             print(f"   ! column {col} missing from register")
             ok = False
             continue
-        addr = f"{col_letter(headers.index(col))}{row}"
+        cells[headers.index(col)] = value
+    # columns side by side go in one write (payment_status, payment_type, payment_date, ...)
+    runs = []
+    for i in sorted(cells):
+        if runs and i == runs[-1][-1] + 1:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    for run in runs:
+        addr = f"{col_letter(run[0])}{row}" + (f":{col_letter(run[-1])}{row}" if len(run) > 1 else "")
         url = (REGISTER_URL
                + f"/workbook/worksheets/{urllib.parse.quote(SHEET)}/range(address='{addr}')")
-        r = requests.patch(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                           json={"values": [[value]]}, timeout=60)
+        r = xl("PATCH", url, token, json={"values": [[cells[i] for i in run]]})
         if not r.ok:
-            print(f"   ! {app_id}: write {col} failed ({r.status_code})")
+            print(f"   ! {app_id}: write {', '.join(headers[i] for i in run)} failed ({r.status_code})")
             ok = False
     return ok
 
@@ -358,9 +421,7 @@ def ensure_columns(token, headers):
         if DRY_RUN:
             print(f"   [dry run] would add column {name}")
             continue
-        auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-        r = requests.post(REGISTER_URL + f"/workbook/tables/{TABLE}/columns/add", headers=auth,
-                          json={"index": None}, timeout=60)
+        r = xl("POST", REGISTER_URL + f"/workbook/tables/{TABLE}/columns/add", token, json={"index": None})
         if not r.ok:
             print(f" ! could not add column {name} ({r.status_code})")
             return headers
@@ -380,14 +441,13 @@ def patch_range(token, sheet, address, values):
         print(f"   [dry run] would write {sheet}!{address}")
         return True
     url = REGISTER_URL + f"/workbook/worksheets/{urllib.parse.quote(sheet)}/range(address='{address}')"
-    r = requests.patch(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                       json={"values": values}, timeout=60)
+    r = xl("PATCH", url, token, json={"values": values})
     if not r.ok:
         print(f"   ! write {sheet}!{address} failed ({r.status_code})")
     return r.ok
 
 
-ISSUE_HELP = ("1) Check the rabies certificate (link in rabies_cert_file). 2) Online applications: confirm the payment "
+ISSUE_HELP = ("1) Check the rabies vaccination (the expiration date, and the certificate in rabies_cert_file if one was sent). 2) Online applications: confirm the payment "
               "in QuickBooks. 3) Set payment_status = Paid (and payment_date). That's it: the tag number was assigned "
               "automatically when the application arrived, and marking it Paid issues the license. Within about 30 "
               "minutes on weekdays the owner is emailed the license certificate and a PDF copy is saved in "
@@ -413,9 +473,7 @@ def ensure_tag_stock(token, wb):
         return stock
     print("Creating the Tag Stock sheet")
     if not DRY_RUN:
-        r = requests.post(REGISTER_URL + "/workbook/worksheets/add",
-                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                          json={"name": TAG_SHEET}, timeout=60)
+        r = xl("POST", REGISTER_URL + "/workbook/worksheets/add", token, json={"name": TAG_SHEET})
         if not r.ok:
             print(f"   ! could not add the Tag Stock sheet ({r.status_code})")
             return {y: (a, b) for y, a, b in DEFAULT_TAG_STOCK}
@@ -594,7 +652,7 @@ def check_request(note):
     """Return (clean request, None) or (None, reason it was refused)."""
     kind = s(note.get("kind")) if isinstance(note, dict) else ""
     if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue", "not-received", "not-received-undo",
-                    "quick-issue", "finish"):
+                    "quick-issue", "finish", "remake"):
         return None, "unknown request kind"
     app_id = s(note.get("application_id"))
     if not APP_ID_RE.match(app_id):
@@ -616,7 +674,7 @@ def check_request(note):
         if choice not in ("Mail", "Pick up"):
             return None, "unknown tag choice"
         return {"kind": kind, "application_id": app_id, "choice": choice}, None
-    if kind in ("reissue", "not-received", "not-received-undo"):
+    if kind in ("reissue", "not-received", "not-received-undo", "remake"):
         return {"kind": kind, "application_id": app_id}, None
     method = s(note.get("payment_type"))
     if method not in PAY_METHODS:
@@ -635,7 +693,7 @@ def check_request(note):
     if d > date.fromisoformat(today_iso()):
         return None, "payment date is in the future"
     if note.get("rabies_checked") is not True:
-        return None, "rabies certificate not marked as checked"
+        return None, "rabies vaccination not marked as checked"
     return {"kind": kind, "application_id": app_id, "method": method, "check": check, "day": d}, None
 
 
@@ -727,8 +785,7 @@ def normalize_phones(token, headers, rows):
         return len(changes), left
     # Find each row's CURRENT sheet row once (Make inserts new applications at the top).
     try:
-        r = requests.get(REGISTER_URL + f"/workbook/tables/{TABLE}/columns/application_id",
-                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        r = xl("GET", REGISTER_URL + f"/workbook/tables/{TABLE}/columns/application_id", token)
         r.raise_for_status()
         where = {s(v[0]): i + 1 for i, v in enumerate(r.json().get("values", [])) if v and s(v[0])}
     except requests.RequestException as e:
@@ -784,7 +841,7 @@ def check_quick(note, app_id):
         check = ""
     q["method"], q["check"] = method, check
     if note.get("rabies_seen") is not True:
-        return None, "rabies certificate not marked as seen"
+        return None, "rabies vaccination not marked as checked"
     sub = s(note.get("submitted"))
     q["submitted"] = sub if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", sub) else now_stamp()
     return q, None
@@ -842,9 +899,7 @@ def add_register_row(token, headers, values):
         print(f"   [dry run] would add register row {values.get('application_id')}")
         return True
     row = [values.get(h, "") for h in headers]
-    r = requests.post(REGISTER_URL + f"/workbook/tables/{TABLE}/rows/add",
-                      headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                      json={"index": 0, "values": [row]}, timeout=60)
+    r = xl("POST", REGISTER_URL + f"/workbook/tables/{TABLE}/rows/add", token, json={"index": 0, "values": [row]})
     if not r.ok:
         print(f"   ! could not add register row ({r.status_code})")
     return r.ok
@@ -876,8 +931,8 @@ def quick_issue(token, headers, rows, req, item, note):
     if any(s(x.get("application_id")) == app_id for x in rows):
         return file_request(token, item, note, "not changed: already in the register")
     day = today_iso()
-    notes = [f"Quick issue at the counter in Clerk Hub {day}; rabies certificate seen. "
-             "Finish the application (address, dog, vaccine, rabies scan) to make the certificate."]
+    notes = [f"Quick issue at the counter in Clerk Hub {day}; rabies vaccination checked. "
+             "Finish the application (address, dog, vaccine) to make the certificate."]
     # The tag is already in the owner's hands. If an application that isn't issued yet holds the
     # same number, that one gets a new tag on this run; if an issued license holds it, flag both.
     for other in rows:
@@ -920,6 +975,41 @@ def quick_issue(token, headers, rows, req, item, note):
         file_request(token, item, note, f"done: tag {tag} recorded; finish the application for the certificate")
     else:
         print(f" - {app_id}: quick issue could not be written; trying again next run")
+
+
+def link_rabies_files(token, headers, rows):
+    """Fill rabies_cert_file for website applications whose certificate photo Make saved in
+       Rabies Certificates/<year> ("<application> - <owner> - <dog>.<ext>"). One folder list per
+       license year, only for this year's and next year's rows that still have no link."""
+    if "rabies_cert_file" not in headers or DRY_RUN:
+        return 0
+    this_year = int(today_iso()[:4])
+    want = {}
+    for r in rows:
+        app_id = s(r.get("application_id"))
+        year = s(r.get("license_year"))
+        if (app_id.startswith("DOG-") and not s(r.get("rabies_cert_file")) and s(r.get("status")).lower() != "void"
+                and year in (str(this_year), str(this_year + 1))):
+            want.setdefault(year, []).append(r)
+    found = 0
+    for year, wanted in want.items():
+        try:
+            g = requests.get(item_url(FOLDER, RABIES_FOLDER, year) + "/children?$select=name,webUrl&$top=999",
+                             headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        except requests.RequestException:
+            continue
+        if not g.ok:
+            continue
+        files = [(s(f.get("name")), s(f.get("webUrl"))) for f in g.json().get("value", [])]
+        for r in wanted:
+            app_id = s(r.get("application_id"))
+            link = next((u for n, u in files if n.startswith(app_id + " - ")
+                         and not n.lower().endswith(" - signature.png") and u.startswith("https://")), "")
+            if link and write_cells(token, headers, app_id, {"rabies_cert_file": link}):
+                r["rabies_cert_file"] = link
+                found += 1
+                print(f" - {app_id}: rabies certificate linked")
+    return found
 
 
 def move_scan(token, scan, year, filename):
@@ -968,8 +1058,8 @@ def apply_finish(token, headers, row, req, item, note):
     missing = [k for k in FINISH_REQUIRED if not merged.get(k)]
     if missing:
         return file_request(token, item, note, "refused: still missing " + ", ".join(missing))
-    if not req["scan"] and not s(row.get("rabies_cert_file")):
-        return file_request(token, item, note, "refused: no rabies certificate scan")
+    # The rabies certificate scan is optional (Luke, Dec 21, 2026): the owner certifies the dog is vaccinated,
+    # and the Clerk checks the vaccination before issuing. A scan sent with Finish is still filed.
     if merged.get("phone"):
         merged["phone"] = tidy_phone(merged["phone"])
     updates = {k: merged[k] for k in FINISH_FIELDS if merged[k] != s(row.get(k)).lstrip("'")}
@@ -1106,6 +1196,9 @@ def process_requests(token, headers, rows):
         if req["kind"] == "finish":
             apply_finish(token, headers, row, req, item, note)
             continue
+        if req["kind"] == "remake":
+            apply_remake(token, headers, row, item, note)
+            continue
         if req["kind"] != "mark-paid":
             apply_other(token, headers, row, req, item, note)
             continue
@@ -1114,7 +1207,7 @@ def process_requests(token, headers, rows):
             file_request(token, item, note, "not changed: already Paid")
             continue
         how = PAY_METHODS[req["method"]] + (f" #{req['check']}" if req["check"] else "")
-        line = f"Marked paid in Clerk Hub {today_iso()} ({how}); rabies certificate checked."
+        line = f"Marked paid in Clerk Hub {today_iso()} ({how}); rabies vaccination checked."
         updates = {
             "payment_status": "Paid",
             "payment_type": PAY_METHODS[req["method"]],
@@ -1254,7 +1347,7 @@ def confirmation_email(r):
                  f"{escape(TOWN_ADDR)}. Please include your application number.</p>")
     elif pending and pay:
         body += "<p>If you haven't paid yet, you can pay online now:</p>" + button(pay, f"Pay {money(r.get('total_due'))} with QuickBooks")
-    body += ("<p>Once payment is received and your rabies certificate is verified, the Town Clerk will issue the tag. "
+    body += ("<p>Once payment is received and your dog's rabies vaccination is verified, the Town Clerk will issue the tag. "
              "You'll receive your license certificate confirmation via email.</p>"
              f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>")
     return wrap("Application received", body)
@@ -1625,12 +1718,12 @@ def clerk_items(rows, stock, now):
                               "Send a reminder email, or Mark paid & issue if it has been paid"))
             else:
                 items.append((f"wait:{app}", "Waiting on you",
-                              f"{who(r)}: check the payment ({pay}) and the rabies certificate, then Mark paid & issue{extra}"))
+                              f"{who(r)}: check the payment ({pay}) and the rabies vaccination, then Mark paid & issue{extra}"))
         elif status == "received" and paid:
             items.append((f"problem:paid:{app}", "Problems", f"{who(r)}: marked Paid but not issued yet"))
         if s(r.get("source")) == QUICK_SOURCE and status == "issued":
             items.append((f"finish:{app}", "Finish the application",
-                          f"{who(r)}: tag handed over at the counter; add the rest of the application and the rabies scan"))
+                          f"{who(r)}: tag handed over at the counter; add the rest of the application"))
         elif status == "issued" and paid and s(r.get("tag_number")) and not s(r.get("license_cert_sent")):
             items.append((f"problem:cert:{app}", "Problems", f"{who(r)}: issued, but no certificate yet"))
         if status == "received" and not s(r.get("tag_number")) and age > NO_TAG_AFTER_MIN:
@@ -1772,6 +1865,30 @@ def certificate_name(r):
                          f"{s(r.get('owner_last'))} - {s(r.get('pet_name'))}") + ".pdf"
 
 
+def remake_problem(r):
+    """Why this row's certificate can't be made again, or None. Used by the reprint input and the
+       Clerk Hub's "Make it again" (remake note)."""
+    if (s(r.get("status")).lower() != "issued" or s(r.get("payment_status")).lower() != "paid"
+            or not s(r.get("tag_number")) or s(r.get("source")) == QUICK_SOURCE):
+        return "not an issued, paid, finished license"
+    if not SIGNATURE["png"]:
+        return "the clerk signature picture couldn't be read this run"
+    return None
+
+
+def remake_certificate(token, r):
+    """Build one issued license's certificate from its register row and save it over the old PDF
+       (same name, same folder). Emails no one; the tag, dates and payment stay as they are.
+       Returns (link, None) or (None, why)."""
+    why = remake_problem(r)
+    if why:
+        return None, why
+    try:
+        return upload_pdf(token, s(r.get("license_year")) or "unknown", certificate_name(r), build_certificate(r)), None
+    except Exception as e:
+        return None, f"upload failed ({type(e).__name__})"
+
+
 def reprint(token, headers, rows, app_id):
     """Rebuild one issued license's certificate and save it over the old PDF. Emails no one."""
     r = next((x for x in rows if s(x.get("application_id")) == app_id
@@ -1779,17 +1896,9 @@ def reprint(token, headers, rows, app_id):
     if r is None or not APP_ID_RE.match(app_id):
         print(f"Reprint {app_id}: not in the register; nothing done")
         return
-    if (s(r.get("status")).lower() != "issued" or s(r.get("payment_status")).lower() != "paid"
-            or not s(r.get("tag_number")) or s(r.get("source")) == QUICK_SOURCE):
-        print(f"Reprint {app_id}: not an issued, paid, finished license; nothing done")
-        return
-    if not SIGNATURE["png"]:
-        print(f"Reprint {app_id}: no clerk signature picture this run; nothing done")
-        return
-    try:
-        link = upload_pdf(token, s(r.get("license_year")) or "unknown", certificate_name(r), build_certificate(r))
-    except Exception as e:
-        print(f"Reprint {app_id}: upload failed ({type(e).__name__})")
+    link, why = remake_certificate(token, r)
+    if why:
+        print(f"Reprint {app_id}: {why}; nothing done")
         return
     line = f"Certificate reprinted with signature {now_stamp()} (not emailed)."
     upd = {"license_cert_file": link, "clerk_notes": (s(r.get("clerk_notes")) + " " + line).strip()}
@@ -1798,7 +1907,26 @@ def reprint(token, headers, rows, app_id):
     print(f"Reprint {app_id}: certificate saved, not emailed")
 
 
+def apply_remake(token, headers, row, item, note):
+    """The Clerk Hub's "Make it again" for a license that's left Recently issued (Luke, Dec 22, 2026):
+       the certificate is rebuilt from the register row and saved over the old PDF. Nothing is
+       emailed, and the register is left alone (no new tag, dates or notes); only a missing or
+       different certificate link is filled in. The note in Requests/Processed is the record."""
+    app_id = s(row.get("application_id"))
+    link, why = remake_certificate(token, row)
+    if why:
+        print(f" - {app_id}: remake refused ({why})")
+        return file_request(token, item, note, "refused: " + why)
+    if link and link != "(dry run)" and link != s(row.get("license_cert_file")):
+        upd = only_known(headers, {"license_cert_file": link})
+        if upd and write_cells(token, headers, app_id, upd):
+            row.update(upd)
+    print(f" - {app_id}: certificate made again from the Clerk Hub (not emailed)")
+    file_request(token, item, note, "done: certificate made again and saved over the old PDF (not emailed)")
+
+
 def main():
+    t0 = time.monotonic()
     print("Authenticating with Microsoft Graph...")
     token = get_token()
     headers, rows = fetch_register(token)
@@ -1811,6 +1939,7 @@ def main():
     if phones_fixed or phones_left:
         print(f"Phones tidied to 123-456-7890: {phones_fixed}  Left as typed: {phones_left}")
     load_signature(token)
+    link_rabies_files(token, headers, rows)
     if REPRINT:
         reprint(token, headers, rows, REPRINT)
     hub_paid = process_requests(token, headers, rows)
@@ -1884,6 +2013,8 @@ def main():
 
     reminders = payment_reminders(token, headers, rows)
     clerk_alerts(token, stock)
+    close_xl(token)
+    print(f"Run took {time.monotonic() - t0:.1f} s")
     print(f"Done. Marked paid from the hub: {hub_paid}  Tags assigned: {assigned}  Released: {released}  Issued on payment: {auto_issued}  "
           f"Confirmations: {sent_conf}  Certificates emailed: {sent_cert}  Held for payment: {waiting_pay}  "
           f"Held for the signature: {held_sig}  Payment reminders: {reminders}")

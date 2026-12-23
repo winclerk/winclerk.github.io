@@ -1,0 +1,167 @@
+<!-- Town of Winchester Town Hall hours. Paste this whole file into a WordPress "Custom HTML" block.
+     It reads https://records.winchesterwi.com/public/hours.json, which follows the Clerk Hub's
+     "This week's hours" (Communication tab) and Close office, the same hours as the window sign.
+     The file updates after each portal sync (about once an hour in business hours). -->
+<div class="whx" id="whx">
+  <div class="whx-head">
+    <h2 class="whx-title">Town Hall hours</h2>
+    <div class="whx-weeks" role="group" aria-label="Which week">
+      <button type="button" class="whx-wk" id="whx-this" aria-pressed="true">This week</button>
+      <button type="button" class="whx-wk" id="whx-next" aria-pressed="false">Next week</button>
+    </div>
+  </div>
+  <p class="whx-range" id="whx-range" aria-live="polite">Loading the hours&hellip;</p>
+  <div class="whx-table" role="table" aria-labelledby="whx-range">
+    <div class="whx-row whx-th" role="row"><span role="columnheader">Day</span><span role="columnheader">Office</span><span role="columnheader">Phone</span></div>
+    <div id="whx-rows" role="rowgroup"></div>
+  </div>
+  <div class="whx-soon" id="whx-soon" hidden></div>
+  <p class="whx-usual" id="whx-usual"></p>
+  <p class="whx-call">Questions? Call the Town Clerk at <a id="whx-tel" href="tel:+17156862123">(715) 686-2123</a>.</p>
+</div>
+<style>
+.whx{--whx-teal:#00505A;--whx-deep:#193C3C;--whx-gold:#A59664;--whx-ink:#1E2B2B;--whx-muted:#55625F;--whx-line:#D9E1DF;--whx-tint:#E6F0F1;--whx-tan:#F5F2EC;
+  box-sizing:border-box;max-width:720px;margin:0 auto;border:1px solid var(--whx-line);border-radius:8px;overflow:hidden;background:#fff;color:var(--whx-ink);
+  font-family:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif !important;font-size:16px !important;line-height:1.45 !important;text-align:left}
+.whx *{box-sizing:border-box}
+.whx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;background:var(--whx-deep);color:#F2F5F4}
+.whx .whx-title{margin:0 !important;padding:0 !important;font-family:"Electrolize","Segoe UI",system-ui,sans-serif !important;font-weight:400 !important;font-size:24px !important;line-height:1.2 !important;color:#F2F5F4 !important;letter-spacing:.01em}
+.whx-weeks{display:flex;gap:6px}
+.whx .whx-wk{min-height:44px;padding:8px 14px !important;border:1px solid rgba(255,255,255,.45) !important;border-radius:8px !important;background:transparent !important;color:#F2F5F4 !important;font:600 14px/1.2 "Noto Sans","Segoe UI",system-ui,sans-serif !important;cursor:pointer;text-transform:none !important;letter-spacing:0 !important;box-shadow:none !important}
+.whx .whx-wk[aria-pressed="true"]{background:#F2F5F4 !important;color:var(--whx-deep) !important;border-color:#F2F5F4 !important}
+.whx .whx-wk:focus-visible{outline:3px solid var(--whx-gold);outline-offset:2px}
+.whx .whx-range{margin:0 !important;padding:12px 18px 6px !important;font-weight:600;font-size:16px !important}
+.whx-table{margin:0 18px;border:1px solid var(--whx-line);border-radius:8px;overflow:hidden}
+.whx-row{display:grid;grid-template-columns:minmax(120px,30%) minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--whx-line)}
+.whx-th{border-top:0;background:var(--whx-tint);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--whx-deep)}
+.whx-day b{display:block;font-size:16px}
+.whx-day small{display:block;font-size:13px;color:var(--whx-muted)}
+.whx-open{font-weight:700}
+.whx-off{color:var(--whx-muted)}
+.whx-lab{display:none}
+.whx-closed{grid-column:2 / span 2;font-weight:700}
+.whx-tag{grid-column:2 / span 2;justify-self:start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:#F1E6C4;color:#5B4A12}
+.whx-row.whx-today{background:var(--whx-tint)}
+.whx-row.whx-hol{background:#F6E3E3;color:#6E1A1E}
+.whx-row.whx-hol .whx-day small,.whx-row.whx-hol .whx-off{color:#6E1A1E}
+.whx-now{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--whx-teal);color:#fff;font-size:11px;font-weight:700;vertical-align:2px}
+.whx-soon{margin:12px 18px 0;padding:10px 14px;border:1px solid var(--whx-line);border-radius:8px;background:var(--whx-tan)}
+.whx-soon p{margin:0 0 4px !important;font-size:13px !important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--whx-deep)}
+.whx-soon ul{margin:0 !important;padding:0 0 0 18px !important}
+.whx-soon li{margin:2px 0 !important;font-size:15px}
+.whx .whx-usual,.whx .whx-call{margin:0 !important;padding:10px 18px 0 !important;font-size:14px !important;color:var(--whx-muted)}
+.whx .whx-call{padding-bottom:16px !important}
+.whx .whx-call a{color:var(--whx-teal) !important;font-weight:600;text-decoration:underline}
+@media (max-width:560px){
+  .whx-head{padding:12px 14px}
+  .whx-table{margin:0 12px}
+  .whx .whx-range,.whx .whx-usual,.whx .whx-call{padding-left:14px !important;padding-right:14px !important}
+  .whx-soon{margin:12px 12px 0}
+  .whx-th{display:none}
+  .whx-row{grid-template-columns:1fr;gap:2px;padding:10px 12px}
+  .whx-row:nth-child(1){border-top:0}
+  .whx-lab{display:inline;font-weight:400;color:inherit}
+  .whx-closed,.whx-tag{grid-column:1}
+}
+</style>
+<script>
+(function(){
+  var URL = "https://records.winchesterwi.com/public/hours.json";
+  var DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var box = document.getElementById("whx"); if(!box) return;
+  var rows = document.getElementById("whx-rows"), range = document.getElementById("whx-range");
+  var soon = document.getElementById("whx-soon"), usualP = document.getElementById("whx-usual");
+  var bThis = document.getElementById("whx-this"), bNext = document.getElementById("whx-next");
+  var data = null, offset = null;
+
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function iso(d){ return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+  function todayCentral(){   // today's date at Town Hall, as a UTC-midnight Date
+    var s = new Date().toLocaleDateString("en-CA", { timeZone:"America/Chicago" });   // YYYY-MM-DD
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+  }
+  function add(d, n){ return new Date(d.getTime() + n * 864e5); }
+  function wd(d){ return (d.getUTCDay() + 6) % 7; }   // 0 = Monday
+  function longDate(d){ return DAYS[wd(d)] + ", " + MONTHS[d.getUTCMonth()] + " " + d.getUTCDate(); }
+  function clock(v){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(v || "")); if(!m) return "";
+    var h = +m[1], mi = +m[2];
+    if(h === 12 && mi === 0) return "noon";
+    return (h % 12 || 12) + (mi ? ":" + pad(mi) : "") + (h < 12 ? " AM" : " PM");
+  }
+  function span(s){ return s && s.from && s.to ? clock(s.from) + " \u2013 " + clock(s.to) : ""; }
+
+  function dayInfo(d){
+    var k = iso(d), u = data.usual || {}, name = DAYS[wd(d)];
+    var hol = data.holidays && data.holidays[k], ch = data.changes && data.changes[k];
+    var closedWhy = data.closed && data.closed[k];
+    if(closedWhy) return { office:"", phone:"", why: closedWhy === "weather" ? "Closed due to weather" : "Closed" + (closedWhy ? ": " + closedWhy : ""), changed:true };
+    if(ch) return { office: span(ch.office), phone: span(ch.phone), why: !ch.office && !ch.phone ? "Closed" + (ch.note ? ": " + ch.note : hol ? ": " + hol : "") : "", note: ch.note || "", changed:true };
+    if(hol) return { office:"", phone:"", why:"Closed: " + hol, holiday:true };
+    var o = u.office && (u.office.days || []).indexOf(name) >= 0 ? span(u.office) : "";
+    var p = u.phone && (u.phone.days || []).indexOf(name) >= 0 ? span(u.phone) : "";
+    return { office:o, phone:p, why:"" };
+  }
+  function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+  function cell(cls, label, text){ var c = el("span", cls); c.setAttribute("role", "cell"); c.appendChild(el("span", "whx-lab", label + ": ")); c.appendChild(document.createTextNode(text)); return c; }
+
+  function draw(){
+    if(!data) return;
+    var today = todayCentral(), start = add(today, -wd(today));
+    if(offset === null) offset = wd(today) >= 5 ? 1 : 0;      // on the weekend, start on next week
+    start = add(start, 7 * offset);
+    bThis.setAttribute("aria-pressed", offset === 0 ? "true" : "false");
+    bNext.setAttribute("aria-pressed", offset === 1 ? "true" : "false");
+    range.textContent = (offset === 0 ? "This week: " : "Next week: ") + longDate(start) + " to " + longDate(add(start, 6));
+    rows.textContent = "";
+    for(var i = 0; i < 7; i++){
+      var d = add(start, i), info = dayInfo(d), isToday = iso(d) === iso(today);
+      var r = el("div", "whx-row" + (isToday ? " whx-today" : "") + (info.holiday || (info.why && !info.office && !info.phone && info.changed) ? " whx-hol" : ""));
+      r.setAttribute("role", "row");
+      var c1 = el("span", "whx-day"); c1.setAttribute("role", "rowheader");
+      var b = el("b", null, DAYS[wd(d)]); if(isToday) b.appendChild(el("span", "whx-now", "Today"));
+      c1.appendChild(b); c1.appendChild(el("small", null, MONTHS[d.getUTCMonth()] + " " + d.getUTCDate()));
+      r.appendChild(c1);
+      if(!info.office && !info.phone && info.why){
+        var c = el("span", "whx-closed", info.why); c.setAttribute("role", "cell"); r.appendChild(c);
+      } else {
+        r.appendChild(cell(info.office ? "whx-open" : "whx-off", "Office", info.office || "Closed"));
+        r.appendChild(cell(info.phone ? "whx-open" : "whx-off", "Phone", info.phone || "Not answered"));
+        if(info.changed) r.appendChild(el("span", "whx-tag", "Different hours" + (info.note ? ": " + info.note : "")));
+      }
+      rows.appendChild(r);
+    }
+    // coming up: the next few days after this week that aren't the usual hours
+    var items = [], end = add(start, 7);
+    for(var n = 0; n < 60 && items.length < 3; n++){
+      var x = add(end, n), inf = dayInfo(x);
+      if(!inf.changed && !inf.holiday) continue;
+      var what = !inf.office && !inf.phone ? (inf.why || "Closed") : [inf.office ? "Office " + inf.office : "", inf.phone ? "Phone " + inf.phone : ""].filter(Boolean).join(", ") + (inf.note ? " (" + inf.note + ")" : "");
+      items.push(longDate(x) + ": " + what);
+    }
+    soon.textContent = "";
+    soon.hidden = !items.length;
+    if(items.length){
+      soon.appendChild(el("p", null, "Coming up"));
+      var ul = el("ul"); items.forEach(function(t){ ul.appendChild(el("li", null, t)); }); soon.appendChild(ul);
+    }
+    var u = data.usual || {}, parts = [];
+    function list(x){ return (x.days || []).map(function(n){ return n; }).join(", "); }
+    if(u.office && u.office.days && u.office.days.length) parts.push("Office " + list(u.office) + ", " + span(u.office));
+    if(u.phone && u.phone.days && u.phone.days.length) parts.push("Phone " + list(u.phone) + ", " + span(u.phone));
+    usualP.textContent = parts.length ? "Usual hours: " + parts.join(". ") + ". Closed on federal holidays." : "";
+  }
+  function fail(){ if(!data) range.textContent = "The hours aren't available right now. Please call the Town Clerk."; }
+  function load(){
+    fetch(URL + "?t=" + Date.now(), { cache:"no-store" })
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){ if(j && typeof j === "object" && j.usual){ data = j; draw(); } else fail(); })
+      .catch(fail);
+  }
+  bThis.addEventListener("click", function(){ offset = 0; draw(); });
+  bNext.addEventListener("click", function(){ offset = 1; draw(); });
+  load(); setInterval(load, 15 * 60000);
+})();
+</script>

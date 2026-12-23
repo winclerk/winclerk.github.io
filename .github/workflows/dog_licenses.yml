@@ -56,4 +56,6 @@ jobs:
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           REPRINT:             ${{ inputs.reprint }}
+          # print each line as it happens, so the log's times show where a slow run spends its time
+          PYTHONUNBUFFERED:    "1"
         run: python dog_licenses.py

@@ -1,0 +1,52 @@
+name: Window sign posting record
+
+# Fills in the Window Sign Posting Record (Records Archive > Internal Only >
+# Window Sign Posting Record) after every portal sync, plus an hourly backup
+# timer. See posting_record.py for what it records and where from.
+on:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [completed]
+  schedule:
+    - cron: '52 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read everything and show what would change, save nothing"
+        type: boolean
+        default: false
+
+# One at a time; a waiting run is replaced by a newer one (each run catches up fully).
+concurrency:
+  group: posting-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository (with data.json history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl pypdf
+
+      - name: Update the posting record
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          HC_API_KEY:          ${{ secrets.HC_API_KEY }}
+          DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+        run: python posting_record.py

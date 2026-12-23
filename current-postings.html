@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Current Postings — Town of Winchester, WI</title>
+  <meta name="description" content="A live view of the agendas and notices posted on the sign in the Town Hall window.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="records-portal-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    /* Live view of the Town Hall window sign. The sign itself is the sign's own
+       page (sign-live/index.html, published by the sign) drawn at its real size,
+       1080 x 1920, and scaled down to fit. The list beside it says the same in text. */
+    .cp-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+    .cp-sign-col { width: var(--sign-w, 360px); }
+    .cp-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      overflow: hidden;
+      border-radius: 8px;
+      background: var(--td);
+      box-shadow: 0 1px 2px rgba(25,60,60,0.10), 0 8px 24px rgba(25,60,60,0.12);
+    }
+    .cp-frame iframe {
+      position: absolute;
+      top: 0; left: 0;
+      width: 1080px;
+      height: 1920px;
+      border: 0;
+      transform-origin: 0 0;
+      transform: scale(var(--sign-scale, 0.333));
+      pointer-events: none;
+    }
+    .cp-frame-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .cp-frame-msg[hidden] { display: none; }
+
+    .cp-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .cp-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--td);
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease-out;
+    }
+    .cp-btn svg { display: block; flex-shrink: 0; }
+    .cp-btn:active { transform: scale(0.97); }
+    .cp-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .cp-btn:disabled { opacity: 0.45; cursor: default; }
+    @media (hover: hover) and (pointer: fine) {
+      .cp-btn:not(:disabled):hover { background: var(--tl); border-color: var(--tm); }
+    }
+    /* Zoom: - and + make the sign bigger or smaller. Bigger than the usual size,
+       the list moves under the sign so the sign can use the page's full width. */
+    .cp-zoom { display: inline-flex; align-items: center; gap: 4px; }
+    .cp-zoom[hidden] { display: none; }
+    .cp-zoom .cp-btn { padding: 0; width: 44px; }
+    .cp-zoom-level {
+      min-width: 44px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .cp-wrap.is-zoomed { grid-template-columns: 1fr; }
+    .cp-wrap.is-zoomed .cp-sign-col { margin: 0 auto; }
+    .cp-where {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    .cp-note {
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    .cp-list-head {
+      font-family: 'Electrolize', monospace;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--td);
+      margin: 0 0 12px;
+      font-weight: 400;
+    }
+    .cp-list { list-style: none; margin: 0; padding: 0; }
+    .cp-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 150ms ease;
+    }
+    .cp-item:last-child { border-bottom: none; }
+    .cp-item.is-showing { background: var(--tl); }
+    .cp-item-main { min-width: 0; }
+    .cp-item-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .cp-item-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .cp-item-when {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .cp-showing {
+      font-size: 11px;
+      color: var(--tm);
+      font-weight: 500;
+    }
+    .cp-item-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .cp-item-actions .file-view { min-height: 32px; }
+    .tag-notice { background: #FAEEDA; color: #854F0B; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    @media (max-width: 820px) {
+      .cp-wrap { grid-template-columns: 1fr; gap: 24px; }
+      .cp-sign-col { width: min(100%, var(--sign-w, 360px)); margin: 0 auto; }
+    }
+    @media (max-width: 420px) {
+      .cp-item { flex-direction: column; }
+      .cp-item-actions { flex-direction: row; align-items: center; }
+      .cp-where { margin-left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar topbar-portal">
+  <a class="portal-brand" href="index.html" aria-label="Records Portal home">
+    <img src="records-portal-icon.svg" class="portal-brand-icon" alt="" width="36" height="36">
+    <span class="portal-brand-text">
+      <span class="portal-brand-name">Records Portal</span>
+      <span class="portal-brand-sub">Town of Winchester</span>
+    </span>
+  </a>
+  <nav class="topbar-links" aria-label="Site">
+    <a class="back-link" href="agendas-minutes.html">&#8592; All Agendas &amp; Minutes</a>
+    <a class="town-link" href="https://winchesterwi.com">
+      <img src="winchester-logo.png" class="seal-logo" alt="">
+      <span class="town-link-text">winchesterwi.com</span>
+    </a>
+  </nav>
+</div>
+
+<div class="hero">
+  <div class="hero-label">Town Hall window sign</div>
+  <h1>Current Postings</h1>
+  <p>A live view of the sign in the Town Hall window. It shows the same agendas, notices and office notices, page by page, synced directly from the sign.</p>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="index.html">Home</a>
+    <span>/</span>
+    <a href="agendas-minutes.html">All Agendas &amp; Minutes</a>
+    <span>/</span>
+    <span class="crumb-current">Current Postings</span>
+  </nav>
+</div>
+
+<main>
+  <div class="page-body">
+    <div class="cp-wrap">
+      <div class="cp-sign-col">
+        <div class="cp-frame" id="cp-frame">
+          <iframe id="cp-sign" src="sign-live/index.html?web=1" title="Live view of the Town Hall window sign" tabindex="-1" aria-describedby="cp-sign-desc" loading="eager"></iframe>
+          <div class="cp-frame-msg" id="cp-frame-msg" hidden></div>
+        </div>
+        <p class="sr-only" id="cp-sign-desc">The same pages as the sign in the Town Hall window, at the same time. Every posting it shows is listed under Posted now, with a link to the document.</p>
+        <div class="cp-controls" id="cp-controls">
+          <button type="button" class="cp-btn" id="cp-play" aria-pressed="false">
+            <svg id="cp-play-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="0.8"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.8"/></svg>
+            <span id="cp-play-label">Pause</span>
+          </button>
+          <div class="cp-zoom" id="cp-zoom" role="group" aria-label="Sign size" hidden>
+            <button type="button" class="cp-btn" id="cp-zoom-out" aria-label="Make the sign smaller">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+            </button>
+            <span class="cp-zoom-level" id="cp-zoom-level" aria-live="polite">100%</span>
+            <button type="button" class="cp-btn" id="cp-zoom-in" aria-label="Make the sign bigger">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg>
+            </button>
+          </div>
+          <span class="cp-where" id="cp-where"></span>
+        </div>
+        <div class="sr-only" aria-live="polite" id="cp-announce"></div>
+        <p class="cp-note" id="cp-note">Pages turn at the same moment as on the sign. Times are Central Time.</p>
+      </div>
+
+      <section aria-labelledby="cp-list-head">
+        <h2 class="cp-list-head" id="cp-list-head">Posted now</h2>
+        <div class="file-list" id="cp-list-box">
+          <div class="no-docs">Loading&hellip;</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Town of Winchester</span>
+  <span>Winchester, WI 54557</span>
+  <a href="tel:+17156862123">(715) 686-2123</a>
+  <a href="https://winchesterwi.com">winchesterwi.com &rarr;</a>
+</footer>
+
+<script src="shared.js"></script>
+<script>
+// The sign's own page (sign-live/index.html, published by the sign itself) runs in the frame
+// in its web mode: it shows the same page as the sign at the same second. This page lists what
+// it shows, lets visitors pause the picture, and says when the sign isn't on.
+(function () {
+  var frame = document.getElementById('cp-frame');
+  var signEl = document.getElementById('cp-sign');
+  var msg = document.getElementById('cp-frame-msg');
+  var listBox = document.getElementById('cp-list-box');
+  var playBtn = document.getElementById('cp-play');
+  var playLabel = document.getElementById('cp-play-label');
+  var playIcon = document.getElementById('cp-play-icon');
+  var where = document.getElementById('cp-where');
+  var announce = document.getElementById('cp-announce');
+  var controls = document.getElementById('cp-controls');
+  var last = null, signature = '', userAction = false, items = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function longDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return '';
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+  function safeLink(u) { return /^https:\/\//i.test(String(u || '')) ? String(u) : ''; }
+
+  // ---------- size: the sign is 1080 x 1920, scaled to fit the column and the window.
+  // Zoom multiplies the usual size, up to the page's full width.
+  var wrap = document.querySelector('.cp-wrap');
+  var zoomBox = document.getElementById('cp-zoom');
+  var zoomIn = document.getElementById('cp-zoom-in');
+  var zoomOut = document.getElementById('cp-zoom-out');
+  var zoomLevel = document.getElementById('cp-zoom-level');
+  var ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+  var zoomAt = 0, shownAt = 0, topAt = 0;
+  try { var savedZoom = parseInt(localStorage.getItem('cp-sign-zoom'), 10); if (savedZoom > 0 && savedZoom < ZOOMS.length) zoomAt = savedZoom; } catch (e) {}
+  function fit() {
+    var byHeight = Math.floor((window.innerHeight - 140) * 9 / 16);
+    var base = Math.max(220, Math.min(360, byHeight));
+    var room = wrap.clientWidth || base;
+    var maxZoom = 0;
+    while (maxZoom < ZOOMS.length - 1 && base * ZOOMS[maxZoom] < room) maxZoom++;
+    zoomBox.hidden = room < base * 1.2;
+    var at = zoomBox.hidden ? 0 : Math.min(zoomAt, maxZoom);
+    shownAt = at; topAt = zoomBox.hidden ? 0 : maxZoom;
+    var w = Math.floor(Math.min(room, base * ZOOMS[at]));
+    wrap.classList.toggle('is-zoomed', at > 0);
+    zoomOut.disabled = at === 0;
+    zoomIn.disabled = at >= maxZoom;
+    zoomLevel.textContent = Math.round(w / base * 100) + '%';
+    document.documentElement.style.setProperty('--sign-w', w + 'px');
+    var real = frame.clientWidth || w;
+    frame.style.height = Math.round(real * 16 / 9) + 'px';   // for browsers without aspect-ratio
+    frame.style.setProperty('--sign-scale', String(real / 1080));
+  }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(frame);
+  window.addEventListener('resize', fit);
+  function setZoom(step) {
+    zoomAt = Math.max(0, Math.min(topAt, shownAt + step));
+    try { localStorage.setItem('cp-sign-zoom', String(zoomAt)); } catch (e) {}
+    fit();
+  }
+  zoomIn.addEventListener('click', function () { setZoom(1); });
+  zoomOut.addEventListener('click', function () { setZoom(-1); });
+  fit();
+
+  function api() {
+    try { return signEl.contentWindow && signEl.contentWindow.__signView; } catch (e) { return null; }
+  }
+  function setPlaying(playing) {
+    playBtn.setAttribute('aria-pressed', playing ? 'false' : 'true');
+    playLabel.textContent = playing ? 'Pause' : 'Play';
+    playIcon.innerHTML = playing
+      ? '<rect x="4" y="3" width="2.6" height="10" rx="0.8"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.8"/>'
+      : '<path d="M5 3.2v9.6c0 .5.5.8.9.5l7.2-4.8c.4-.2.4-.8 0-1l-7.2-4.8c-.4-.3-.9 0-.9.5z"/>';
+  }
+  function words(st) {
+    if (st.weather) return 'Town Hall weather notice';
+    var bits = [];
+    if (st.itemCount > 1) bits.push('Posting ' + st.itemPos + ' of ' + st.itemCount);
+    if (st.pageCount > 1) bits.push('Page ' + st.pageNo + ' of ' + st.pageCount);
+    return bits.join(' · ');
+  }
+  function onState(st) {
+    last = st;
+    setPlaying(!st.paused);
+    where.textContent = words(st);
+    var rows = listBox.querySelectorAll('.cp-item');
+    for (var i = 0; i < rows.length; i++) {
+      var on = rows[i].getAttribute('data-id') === st.itemId;
+      rows[i].classList.toggle('is-showing', on);
+      var flag = rows[i].querySelector('.cp-showing');
+      if (flag) flag.hidden = !on;
+    }
+    if (userAction) {
+      announce.textContent = st.paused ? 'Paused. ' + words(st) : 'Showing the sign as it is now. ' + words(st);
+      userAction = false;
+    }
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== signEl.contentWindow) return;
+    var d = e.data;
+    if (!d || d.type !== 'winchester-sign-view') return;
+    if (Array.isArray(d.items)) render(d.items, String(d.today || ''));
+    if (d.state) onState(d.state);
+  });
+  playBtn.addEventListener('click', function () {
+    var a = api();
+    if (!a) return;
+    userAction = true;
+    if (last && last.paused) a.play(); else a.pause();
+  });
+
+  // ---------- document links: the sign knows each posting by a short code made from its
+  // SharePoint link (the same way sign_update.py makes it), so the links come from data.json
+  var linkFor = {}, linksAsked = false;
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function loadLinks() {
+    if (linksAsked || !(window.crypto && crypto.subtle && window.TextEncoder)) return;
+    linksAsked = true;
+    fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      var urls = [];
+      (function walk(o) {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(walk); return; }
+        if (typeof o.url === 'string' && /^https:\/\//i.test(o.url)) urls.push(o.url);
+        Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object') walk(o[k]); });
+      })(data);
+      var enc = new TextEncoder();
+      return Promise.all(urls.map(function (u) {
+        return crypto.subtle.digest('SHA-1', enc.encode(u)).then(function (h) { linkFor[hex(h).slice(0, 16)] = u; });
+      }));
+    }).then(function () { signature = ''; render(lastList, lastToday); }).catch(function () { /* no links: the list still shows */ });
+  }
+  var lastList = [], lastToday = '';
+
+  // ---------- the list: what the sign shows now
+  function render(list, today) {
+    lastList = list; lastToday = today;
+    loadLinks();
+    items = list.filter(function (it) { return it && (!today || String(it.date || '') >= today); });
+    var sig = JSON.stringify(items);
+    if (sig === signature) return;
+    signature = sig;
+    if (!items.length) {
+      listBox.innerHTML = '<div class="no-docs">Nothing is posted on the sign right now. Agendas and notices show here from the day they are posted until their date has passed.</div>';
+      return;
+    }
+    var html = '<ul class="cp-list">';
+    items.forEach(function (it) {
+      var notice = it.kind === 'notice';
+      var when = [];
+      var day = longDate(it.date);
+      if (notice) { if (day) when.push('Through ' + day); }
+      else {
+        if (day) when.push(day + (it.time ? ', ' + it.time : ''));
+        if (it.location) when.push(it.location);
+      }
+      var link = safeLink(it.link || linkFor[it.id]);
+      var name = it.title || it.group || 'Posting';
+      html += '<li class="cp-item" data-id="' + esc(it.id) + '">' +
+        '<div class="cp-item-main">' +
+          '<div class="cp-item-group">' +
+            '<span class="file-tag ' + (notice ? 'tag-notice' : 'tag-agenda') + '">' + (notice ? 'Notice' : 'Agenda') + '</span>' +
+            '<span>' + esc(notice ? it.group : (it.meeting || it.group || '')) + '</span>' +
+            '<span class="cp-showing" hidden>On the sign now</span>' +
+          '</div>' +
+          '<div class="cp-item-title">' + esc(name) + '</div>' +
+          (when.length ? '<div class="cp-item-when">' + when.map(esc).join('<br>') + '</div>' : '') +
+        '</div>' +
+        (link ? '<div class="cp-item-actions"><a class="file-view" href="' + esc(link) + '" target="_self">Open<span class="sr-only"> ' + esc(name) + '</span>' + (typeof BTN_ARROW === 'string' ? BTN_ARROW : '') + '</a></div>' : '') +
+      '</li>';
+    });
+    listBox.innerHTML = html + '</ul>';
+    if (last) onState(last);
+  }
+
+  // ---------- is the sign on? (the same status the website's status block shows)
+  function note(text) {
+    if (!text) { msg.hidden = true; msg.textContent = ''; signEl.style.visibility = ''; controls.hidden = false; return; }
+    msg.textContent = text;
+    msg.hidden = false;
+    signEl.style.visibility = 'hidden';
+    controls.hidden = true;
+  }
+  var setUp = true, signDown = '';
+  function checkSetUp() {
+    return fetch('sign-live/live.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      setUp = r.ok;
+    }).catch(function () { /* keep what we knew */ });
+  }
+  function checkSign() {
+    return fetch('public/status.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      signDown = '';
+      var sys = j && Array.isArray(j.systems) ? j.systems : [];
+      sys.forEach(function (s) {
+        if (s && /^sign-/.test(String(s.id || '')) && s.level === 'red') signDown = String(s.note || '');
+      });
+    }).catch(function () { /* keep what we knew */ });
+  }
+  function refresh() {
+    Promise.all([checkSetUp(), checkSign()]).then(function () {
+      if (!setUp) {
+        note('The live view of the sign appears here once it is set up.');
+        if (!signature) listBox.innerHTML = '<div class="no-docs">Every agenda and notice is listed on <a href="agendas-minutes.html">All Agendas &amp; Minutes</a>.</div>';
+      } else if (signDown) {
+        note('The window sign is not showing anything right now' + (signDown ? ' (' + signDown.charAt(0).toLowerCase() + signDown.slice(1) + ')' : '') + '. Every agenda and notice is on All Agendas & Minutes.');
+      } else {
+        note('');
+      }
+    });
+  }
+  refresh();
+  setInterval(refresh, 60 * 1000);
+})();
+</script>
+</body>
+</html>
