@@ -3,6 +3,7 @@
    (it does nothing where the box isn't). Same script as public/hours-block.html. */
 (function(){
   var URL = "https://records.winchesterwi.com/public/hours.json";
+  var NOTICE_DAYS = 7;   // show the box when a closure, holiday or change of hours is within this many days
   var DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var box = document.getElementById("whx"); if(!box) return;
@@ -43,10 +44,18 @@
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function cell(cls, label, text){ var c = el("span", cls); c.setAttribute("role", "cell"); c.appendChild(el("span", "whx-lab", label + ": ")); c.appendChild(document.createTextNode(text)); return c; }
 
+  function special(d){ var i = dayInfo(d); return !!(i.changed || i.holiday); }
+  function firstNotice(today){   // the first day from today on, within NOTICE_DAYS, that isn't the usual hours
+    for(var n = 0; n <= NOTICE_DAYS; n++){ var d = add(today, n); if(special(d)) return d; }
+    return null;
+  }
   function draw(){
     if(!data) return;
     var today = todayCentral(), start = add(today, -wd(today));
-    if(offset === null) offset = wd(today) >= 5 ? 1 : 0;      // on the weekend, start on next week
+    var first = firstNotice(today);
+    box.hidden = !first;                                        // nothing coming up: no box
+    if(!first) return;
+    if(offset === null) offset = first >= add(start, 7) ? 1 : 0;  // open on the week that has it
     start = add(start, 7 * offset);
     bThis.setAttribute("aria-pressed", offset === 0 ? "true" : "false");
     bNext.setAttribute("aria-pressed", offset === 1 ? "true" : "false");
@@ -89,7 +98,7 @@
     if(u.phone && u.phone.days && u.phone.days.length) parts.push("Phone " + list(u.phone) + ", " + span(u.phone));
     usualP.textContent = parts.length ? "Usual hours: " + parts.join(". ") + ". Closed on federal holidays." : "";
   }
-  function fail(){ if(!data) range.textContent = "The hours aren't available right now. Please call the Town Clerk."; }
+  function fail(){ /* hours file not available: the box stays as it was (hidden until there's news) */ }
   function load(){
     fetch(URL + "?t=" + Date.now(), { cache:"no-store" })
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })

@@ -1,8 +1,10 @@
 <!-- Town of Winchester Town Hall hours. Paste this whole file into a WordPress "Custom HTML" block.
      It reads https://records.winchesterwi.com/public/hours.json, which follows the Clerk Hub's
      "This week's hours" (Communication tab) and Close office, the same hours as the window sign.
-     The file updates after each portal sync (about once an hour in business hours). -->
-<div class="whx" id="whx">
+     The file updates after each portal sync (about once an hour in business hours).
+     The box stays hidden unless a closure, holiday or change of hours falls within the next
+     7 days (NOTICE_DAYS in the script); then it shows the week that has it. -->
+<div class="whx" id="whx" hidden>
   <div class="whx-head">
     <h2 class="whx-title">Town Hall hours</h2>
     <div class="whx-weeks" role="group" aria-label="Which week">
@@ -23,6 +25,7 @@
 .whx{--whx-teal:#00505A;--whx-deep:#193C3C;--whx-gold:#A59664;--whx-ink:#1E2B2B;--whx-muted:#55625F;--whx-line:#D9E1DF;--whx-tint:#E6F0F1;--whx-tan:#F5F2EC;
   box-sizing:border-box;max-width:720px;margin:0 auto;border:1px solid var(--whx-line);border-radius:8px;overflow:hidden;background:#fff;color:var(--whx-ink);
   font-family:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif !important;font-size:16px !important;line-height:1.45 !important;text-align:left}
+.whx[hidden]{display:none !important}
 .whx *{box-sizing:border-box}
 .whx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;background:var(--whx-deep);color:#F2F5F4}
 .whx .whx-title{margin:0 !important;padding:0 !important;font-family:"Electrolize","Segoe UI",system-ui,sans-serif !important;font-weight:400 !important;font-size:24px !important;line-height:1.2 !important;color:#F2F5F4 !important;letter-spacing:.01em}
@@ -67,6 +70,7 @@
 <script>
 (function(){
   var URL = "https://records.winchesterwi.com/public/hours.json";
+  var NOTICE_DAYS = 7;   // show the box when a closure, holiday or change of hours is within this many days
   var DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var box = document.getElementById("whx"); if(!box) return;
@@ -107,10 +111,18 @@
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function cell(cls, label, text){ var c = el("span", cls); c.setAttribute("role", "cell"); c.appendChild(el("span", "whx-lab", label + ": ")); c.appendChild(document.createTextNode(text)); return c; }
 
+  function special(d){ var i = dayInfo(d); return !!(i.changed || i.holiday); }
+  function firstNotice(today){   // the first day from today on, within NOTICE_DAYS, that isn't the usual hours
+    for(var n = 0; n <= NOTICE_DAYS; n++){ var d = add(today, n); if(special(d)) return d; }
+    return null;
+  }
   function draw(){
     if(!data) return;
     var today = todayCentral(), start = add(today, -wd(today));
-    if(offset === null) offset = wd(today) >= 5 ? 1 : 0;      // on the weekend, start on next week
+    var first = firstNotice(today);
+    box.hidden = !first;                                        // nothing coming up: no box
+    if(!first) return;
+    if(offset === null) offset = first >= add(start, 7) ? 1 : 0;  // open on the week that has it
     start = add(start, 7 * offset);
     bThis.setAttribute("aria-pressed", offset === 0 ? "true" : "false");
     bNext.setAttribute("aria-pressed", offset === 1 ? "true" : "false");
@@ -153,7 +165,7 @@
     if(u.phone && u.phone.days && u.phone.days.length) parts.push("Phone " + list(u.phone) + ", " + span(u.phone));
     usualP.textContent = parts.length ? "Usual hours: " + parts.join(". ") + ". Closed on federal holidays." : "";
   }
-  function fail(){ if(!data) range.textContent = "The hours aren't available right now. Please call the Town Clerk."; }
+  function fail(){ /* hours file not available: the box stays as it was (hidden until there's news) */ }
   function load(){
     fetch(URL + "?t=" + Date.now(), { cache:"no-store" })
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
