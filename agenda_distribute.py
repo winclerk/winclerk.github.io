@@ -892,7 +892,9 @@ def main():
         why = ""
         if not r.ok:
             try:
-                why = " " + str((r.json().get("error") or {}).get("code") or "")[:40]
+                err = r.json().get("error") or {}
+                msg = re.sub(r"https?://\S+|\d{4,}", "#", str(err.get("message") or ""))[:160]
+                why = " " + str(err.get("code") or "")[:40] + ": " + msg
             except ValueError:
                 pass
         print(f"Meeting roles check: {'allowed' if r.status_code < 400 else 'not allowed'} ({r.status_code}{why})")
