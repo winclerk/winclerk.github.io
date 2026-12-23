@@ -862,8 +862,15 @@ def main():
         code = g.calendar_ok()
         print(f"Calendar check: {'allowed' if code < 400 else 'not allowed'} ({code})")
         r = g.get(f"/users/{SEND_FROM}/onlineMeetings",
-                  {"$filter": "JoinWebUrl eq 'https://teams.microsoft.com/l/meetup-join/check'"}, raw=True)
-        print(f"Meeting roles check: {'allowed' if r.status_code < 400 else 'not allowed'} ({r.status_code})")
+                  {"$filter": "JoinWebUrl eq 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_Y2hlY2s%40thread.v2/0'"},
+                  raw=True)
+        why = ""
+        if not r.ok:
+            try:
+                why = " " + str((r.json().get("error") or {}).get("code") or "")[:40]
+            except ValueError:
+                pass
+        print(f"Meeting roles check: {'allowed' if r.status_code < 400 else 'not allowed'} ({r.status_code}{why})")
         return
     notes = g.waiting_notes()
     print(f"Notes waiting: {len(notes)}")
