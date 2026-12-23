@@ -6,9 +6,11 @@
      The file updates after each portal sync (about once an hour in business hours).
      The box stays hidden unless a closure, holiday or change of hours is today or in the next
      2 days (NOTICE_DAYS in hours-box.js), the same as the window sign's notice. Then it shows the
-     week that has it, under a banner that looks and moves like the sign's. -->
+     week that has it, under a banner that looks and moves like the sign's, with the same large
+     faded holiday icon on the right. -->
 <div class="whx" id="whx" hidden>
   <div class="whx-alert" id="whx-alert" role="status">
+    <span class="whx-art" id="whx-art" aria-hidden="true"></span>
     <span class="whx-dot" aria-hidden="true"></span>
     <div class="whx-alert-text"><p class="whx-alert-main" id="whx-alert-main"></p><p class="whx-alert-sub" id="whx-alert-sub" hidden></p></div>
   </div>
@@ -40,7 +42,11 @@
 .whx-alert.whx-a-hours{background:#00505A}
 .whx-alert::after{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;pointer-events:none;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));animation:whx-sweep 5s ease-in-out infinite}
 .whx-dot{flex:none;width:12px;height:12px;margin-top:6px;border-radius:50%;background:currentColor;animation:whx-pulse 1.6s ease-in-out infinite}
-.whx-alert-text{position:relative;z-index:1;min-width:0}
+.whx-alert-text{position:relative;z-index:1;min-width:0;max-width:72%}
+/* the holiday icon: large, faded and still, running off the right edge past the words (layout B) */
+.whx-art{position:absolute;right:-3%;top:50%;width:32%;aspect-ratio:1;transform:translateY(-50%) rotate(-8deg);opacity:.2;pointer-events:none;z-index:0}
+.whx-art svg{display:block;width:100%;height:100%}
+.whx-art:empty{display:none}
 .whx .whx-alert-main{margin:0 !important;padding:0 !important;font-weight:700 !important;font-size:19px !important;line-height:1.25 !important;color:#fff !important}
 .whx .whx-alert-sub{margin:4px 0 0 !important;padding:0 !important;font-weight:600 !important;font-size:15px !important;line-height:1.35 !important;color:#fff !important}
 .whx .whx-alert-sub[hidden]{display:none !important}

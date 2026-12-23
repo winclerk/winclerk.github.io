@@ -18,7 +18,9 @@ The box stays hidden unless a closure, holiday or change of hours is today or in
 (`NOTICE_DAYS` in the script, the same as the window sign's `notice_days_before`). Then it shows a
 banner worded and animated like the sign's (dark red with the gold edge for a closure or holiday,
 teal for changed hours; a band of light sweeps across every 5 seconds, the gold edge pulses and the
-dot beats; all of it holds still when the visitor's device asks for reduced motion), and under it
+dot beats; all of it holds still when the visitor's device asks for reduced motion), with the same
+large, faded, still holiday icon on the right as the window sign (Luke's picks, layout B), and the
+sign's line limits (long spans and reopen lines use short dates such as Wed, Sep 22). Under it is
 the week that has it (this week, or next week) with a This week / Next week switch,
 today marked, holidays and closed days in red, changed days marked "Different hours", the next
 three changes under "Coming up", the usual hours and the office phone.
