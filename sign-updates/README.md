@@ -9,3 +9,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0002-week-hours`: this week's hours page and hours-change banner (sign 1.15).
 - `0003-sync-sign-checks-updates`: Sync sign also installs approved updates (updater 1.1).
 - `0004-banner-icons`: holiday icons and line limits on the closure and hours banners (sign 1.16).
+- `0005-banner-rotation`: two or more notices take turns on the banner, 10 seconds each, rolling up (sign 1.17).

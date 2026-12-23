@@ -187,6 +187,10 @@ def sign_banners(hours_note, closure_note, today, days=BANNER_DAYS):
         d = dt.date.fromisoformat(k)
         if today <= d <= today + dt.timedelta(days=days) and v.get("lines"):
             out[k] = {"kind": v.get("kind"), "of": v.get("of"), "lines": v["lines"], "big": v.get("big", 1)}
+            more = [{"kind": m.get("kind"), "of": m.get("of"), "lines": m["lines"], "big": m.get("big", 1)}
+                    for m in v.get("more", []) if m.get("lines")]
+            if more:   # sign 1.17: the day's other notices, which take turns with the first (Luke, Dec 23)
+                out[k]["more"] = more
     return out
 
 

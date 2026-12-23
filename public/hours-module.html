@@ -4,7 +4,8 @@
      It shows exactly the banner that's on the Town Hall window sign today, and nothing else (Luke,
      Dec 23 2026): a closure or holiday (dark red) or a change of hours (teal), from 2 days before
      through the day itself, with the same words, the beating dot, the gold edge, the light sweep and
-     the faded holiday icon. On any other day it stays hidden.
+     the faded holiday icon. When two or more notices apply, they take turns, 10 seconds each,
+     rolling up (Dec 23 2026). On any other day it stays hidden.
      It reads https://records.winchesterwi.com/public/hours.json, which works the banners out with the
      sign's own code from the Clerk Hub's This week's hours and Close office (public_hours.py). The file
      updates about once an hour. -->
@@ -34,8 +35,18 @@
 /* the holiday icon: large, faded and still, past the words on the right (layout B) */
 .whx-art{position:absolute;right:-3%;top:50%;width:32%;aspect-ratio:1;transform:translateY(-50%) rotate(-8deg);opacity:.2;pointer-events:none;z-index:0}
 .whx-art svg{display:block;width:100%;height:100%}
-@keyframes whx-sweep{0%,55%{transform:translateX(-120%) skewX(-20deg)}85%,100%{transform:translateX(320%) skewX(-20deg)}}
+/* the sweep starts and ends fully outside the banner, so it never cuts off in a corner (Luke, Dec 23) */
+@keyframes whx-sweep{0%,45%{transform:translateX(-200%) skewX(-20deg)}90%,100%{transform:translateX(450%) skewX(-20deg)}}
 @keyframes whx-edge{0%,100%{border-top-color:#A89562}50%{border-top-color:#FFFFFF}}
 @keyframes whx-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.55}}
-@media (prefers-reduced-motion:reduce){.whx-ban,.whx-ban::after,.whx-dot{animation:none !important}.whx-ban::after{display:none}}
+/* two or more notices take turns, 10 seconds each: the words and icon rise out, the colour blends, the next rises in (Luke, Dec 23: pick C) */
+.whx-ban{transition:background-color .7s ease}
+.whx-text{transition:transform .35s cubic-bezier(.65,0,.35,1),opacity .35s ease}
+.whx-art{transition:translate .35s cubic-bezier(.65,0,.35,1),opacity .35s ease}
+.whx-ban.whx-out .whx-text{transform:translateY(-110%);opacity:0}
+.whx-ban.whx-out .whx-art{translate:0 -30%;opacity:0}
+.whx-ban.whx-wait .whx-text{transform:translateY(110%);opacity:0;transition:none}
+.whx-ban.whx-wait .whx-art{translate:0 30%;opacity:0;transition:none}
+.whx-sr{position:absolute !important;width:1px !important;height:1px !important;overflow:hidden !important;clip:rect(0 0 0 0) !important;white-space:nowrap !important}
+@media (prefers-reduced-motion:reduce){.whx-ban,.whx-ban::after,.whx-dot{animation:none !important}.whx-ban::after{display:none}.whx-ban,.whx-text,.whx-art{transition:none !important}}
 </style>
