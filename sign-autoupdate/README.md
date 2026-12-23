@@ -2,19 +2,21 @@
 
 The Town Hall window sign (Raspberry Pi) installs its own software updates from this repository.
 Nothing on the Pi is reachable from the internet, and no Claude or credits are used: the Pi asks
-GitHub every 30 minutes whether there is something new.
+GitHub every 30 minutes whether there is something new, and right away when you press
+**Sync sign** in the Clerk Hub.
 
 ## How it works
 
 1. A sign update is a folder in `sign-updates/`, named with a number, like `0002-bigger-clock`.
 2. It arrives as a pull request. Nothing reaches the sign until you merge it.
-3. Within 30 minutes the Pi sees the new folder. It checks that **every** change to that folder
+3. Within 30 minutes the Pi sees the new folder, or within about 2 minutes of a Sync sign press. It checks that **every** change to that folder
    came in through a pull request merged by the `winclerk` account. A change made any other way,
    for example by one of the automated jobs that save portal data, means the update is refused
    and nothing runs.
 4. It downloads the folder at that exact version and checks each file against GitHub's copy.
 5. Updates marked "after hours" wait until outside Monday-Friday 8 AM - 5 PM. "Anytime" ones go
-   in at the next check.
+   in at the next check. A Sync sign press installs whatever is approved right away, even during
+   office hours (an update that needs a restart blanks the window for 1-2 minutes).
 6. Before installing, it copies the sign's program files and its system files aside. Postings,
    the office banner status and logs are left alone, so a rollback never brings back old postings.
 7. After installing, it checks the sign: its services are running, the page and every file the
@@ -45,6 +47,13 @@ OK - automatic updates are on. The test update came through from GitHub.
 
 If it says Problem instead, the sign is unchanged; send that screen to Claude.
 If `192.168.66.21` doesn't answer, use `winchester-sign-1.local` instead.
+
+## Sync sign
+
+When the Clerk Hub's Sync sign note reaches the sign, `sign_refresh.py` (which already reloads
+the postings) also touches `~/winchester-sign/cache/autoupdate-request`. The updater's timer
+ticks every minute but only asks GitHub every 30 minutes, or when that file has changed. Signs
+that got automatic updates before version 1.1 receive this through update 0003.
 
 ## Everyday commands (on the sign)
 
@@ -98,5 +107,5 @@ have to make a new number).
 - `sign_autoupdate.py`: the updater (on the sign in `/usr/local/lib/winchester-sign-autoupdate/`).
 - `install.sh`: the one-time setup above. Its first lines also hold the commands to switch it off
   or remove it.
-- `tests/test_autoupdate.py`: 32 tests against a stand-in GitHub and a practice sign folder
+- `tests/test_autoupdate.py`: 35 tests against a stand-in GitHub and a practice sign folder
   (`python3 sign-autoupdate/tests/test_autoupdate.py`).

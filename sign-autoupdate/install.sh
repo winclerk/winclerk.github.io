@@ -5,7 +5,9 @@
 #   - Puts the updater (sign_autoupdate.py) in /usr/local/lib/winchester-sign-autoupdate/, owned by
 #     the system so nothing running as the sign's user can change it.
 #   - Adds winchester-sign-autoupdate.timer: every 30 minutes the Pi asks GitHub
-#     (winclerk/winclerk.github.io, folder sign-updates/) whether there is a new update.
+#     (winclerk/winclerk.github.io, folder sign-updates/) whether there is a new update, and
+#     right away when Sync sign is pressed in the Clerk Hub (the timer ticks every minute but
+#     only asks GitHub on those two occasions).
 #     Nothing on the Pi becomes reachable from outside, and no Claude or credits are used.
 #   - Only updates whose every change came in through a pull request merged by winclerk run.
 #   - Then looks once right away and installs the first update, a test that changes nothing.
@@ -88,13 +90,12 @@ Nice=10
 EOF
 sudo tee "$UNITS/winchester-sign-autoupdate.timer" >/dev/null <<EOF
 [Unit]
-Description=Winchester window sign - look for approved updates every 30 minutes
+Description=Winchester window sign - approved updates (GitHub every 30 minutes, or on Sync sign)
 
 [Timer]
 OnBootSec=5min
-OnUnitActiveSec=30min
-RandomizedDelaySec=2min
-AccuracySec=1min
+OnUnitActiveSec=1min
+AccuracySec=10s
 
 [Install]
 WantedBy=timers.target
@@ -103,7 +104,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now winchester-sign-autoupdate.timer >/dev/null 2>&1
 
 echo "== Looking for updates now (the first one is a test that changes nothing)"
-sudo /usr/bin/python3 "$LIB/sign_autoupdate.py" --now || true
+# (Switching the timer on can start a check right away; --wait lets that one finish first.)
+sudo /usr/bin/python3 "$LIB/sign_autoupdate.py" --now --wait || true
 echo
 /usr/bin/python3 "$LIB/sign_autoupdate.py" --status || true
 echo
