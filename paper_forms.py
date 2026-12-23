@@ -2,10 +2,11 @@
 """
 paper_forms.py: builds the Town's printable license applications.
 
-Makes three fillable PDFs in forms/paper/:
+Makes four fillable PDFs in forms/paper/:
   - Dog-License-Application.pdf
   - Operator-License-Application.pdf
   - Accommodations-Permit-Application.pdf
+  - Accommodations-Tax-Quarterly-Return.pdf (has no online form yet, so no QR code)
 
 They ask everything the online forms ask, in the paper design Luke picked on
 December 19, 2026 (Claude Doc "Paper application design choices"):
@@ -68,6 +69,8 @@ W = PW - 2 * M
 FOOT = 64                    # room kept for the footer
 CELL_H = 33                  # height of one answer cell
 FS = 10                      # smallest text anywhere on the forms
+PUBLIC_NOTICE = ("Information you submit becomes a public record and may be released on request under "
+                 "Wisconsin's public records law (Wis. Stat. §§ 19.31 to 19.39).")
 
 
 # ── settings read from the license scripts ───────────────────────────────────
@@ -177,14 +180,19 @@ class Form:
         c = self.c
         top = M - 6 + 40
         c.setStrokeColor(RULE); c.setLineWidth(0.6); c.line(M, top, PW - M, top)
-        code = qr.QrCodeWidget(self.url, barLevel="M")
-        b = code.getBounds(); s = 40
-        d = Drawing(s, s, transform=[s / (b[2] - b[0]), 0, 0, s / (b[3] - b[1]), 0, 0]); d.add(code)
-        renderPDF.draw(d, c, M, M - 6)
-        tx = M + s + 10
+        if self.url:
+            code = qr.QrCodeWidget(self.url, barLevel="M")
+            b = code.getBounds(); s = 40
+            d = Drawing(s, s, transform=[s / (b[2] - b[0]), 0, 0, s / (b[3] - b[1]), 0, 0]); d.add(code)
+            renderPDF.draw(d, c, M, M - 6)
+            tx = M + s + 10
+            line1 = "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/")
+        else:                            # a form with no online version yet: no code
+            tx = M
+            line1 = f"Questions: {PHONE} or {EMAIL}"
         self.font("Helvetica-Bold", FS, TEAL)
         mid = (tx + PW - M) / 2          # text centered in the space beside the code
-        c.drawCentredString(mid, M + 18, "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/"))
+        c.drawCentredString(mid, M + 18, line1)
         self.font("Helvetica", FS, SUB)
         pages = f"Page {self.page} of {self.total}" if self.total else f"Page {self.page}"
         c.drawCentredString(mid, M + 4, f"Town of Winchester · {self.title} · Revised {REVISED} · {pages}")
@@ -233,15 +241,18 @@ class Form:
         c.rect(bx, top - bh, bw, bh, stroke=1, fill=1)
         self.font("Helvetica-Bold", FS, SUB)
         c.drawCentredString(bx + bw / 2, top - 13, self.year_label)
-        size = 18 if len(self.year_text) <= 4 else 15
-        self.font("Helvetica-Bold", size, TEAL)
-        c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
+        if self.year_text:
+            size = 18 if len(self.year_text) <= 4 else 15
+            self.font("Helvetica-Bold", size, TEAL)
+            c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
+        else:                            # the filer writes the year in four boxes
+            self.comb(bx + (bw - 4 * 13.5 + 2) / 2, top - 42, [4], "year", self.year_label)
         self.y = top - bh - 12
 
-    def before_box(self, items, extra=None):
+    def before_box(self, items, extra=None, send_to="the Town Clerk"):
         c = self.c
         lines = [simpleSplit(t, "Helvetica", FS, W - 44) for t in items]
-        foot = [f"Mail or bring it to the Town Clerk, {OFFICE}.", f"Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
+        foot = [f"Mail or bring it to {send_to}, {OFFICE}.", f"Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
         flines = [simpleSplit(t, "Helvetica", FS, W - 24) for t in foot]
         h = 28 + sum(len(x) for x in lines) * 13 + 2 + sum(len(x) for x in flines) * 13 + 2
         self.need(h)
@@ -471,7 +482,7 @@ class Form:
         self.simple_choice("How will you pay?", ["Pay online", "Mail cash or check", "Drop off cash or check"],
                            name="pay", hint=hint)
 
-    def signature(self, statement):
+    def signature(self, statement, notice=PUBLIC_NOTICE):
         self.need(128)
         self.para(statement, gap=6)
         self.row([{"label": "Signature", "kind": "blank", "w": 2.1},
@@ -484,10 +495,9 @@ class Form:
         c.line(M + 20, self.y + 7, M + W * 2.1 / 3.1 - 10, self.y + 7)
         self.row([{"label": "Printed name", "name": "printed_name"}])
         self.y -= 4
-        self.para("Information you submit becomes a public record and may be released on request under "
-                  "Wisconsin's public records law (Wis. Stat. §§ 19.31 to 19.39).", color=SUB, gap=2)
+        self.para(notice, color=SUB, gap=2)
 
-    def office_box(self):
+    def office_box(self, first="Entered in Hub"):
         h = 44
         self.need(h + 10)
         c = self.c
@@ -500,12 +510,58 @@ class Form:
         self.font("Helvetica-Bold", FS, TEAL)
         c.drawString(M + 12, top - 16, "Office use only, please don't write here")
         self.font("Helvetica", FS)
-        c.drawString(M + 12, top - 34, "Entered in Hub")
+        c.drawString(M + 12, top - 34, first)
         c.setStrokeColor(INK); c.setLineWidth(0.7)
         c.line(M + 88, top - 35, M + 260, top - 35)
         c.drawString(M + 290, top - 34, "Initials")
         c.line(M + 330, top - 35, M + 420, top - 35)
         self.y = top - h
+
+    def tax_lines(self, rows):
+        """A tax worksheet: rows of (line number, label, hint, total?). Each line has a $ box.
+           Total lines get the tan fee fill so they stand out."""
+        c = self.c
+        nw, aw = 34, 130                     # line number and amount columns
+        dw = W - nw - aw
+        heights = []
+        for _, lab, hint, _ in rows:
+            n = len(simpleSplit(hint, "Helvetica", FS, dw - 12)) if hint else 0
+            heights.append(max(26, 16 + 12 * n))
+        self.need(16 + sum(heights))          # keep the lines together on one page
+        top = self.y
+        c.setLineWidth(0.8); c.setStrokeColor(LINE)
+        c.setFillColor(HexColor("#EEF2F2")); c.rect(M, top - 16, W, 16, stroke=1, fill=1)
+        self.font("Helvetica-Bold", FS, SUB)
+        c.drawString(M + 6, top - 12, "Line")
+        c.drawString(M + nw + 6, top - 12, "What to enter (instructions are on the back)")
+        c.drawRightString(M + W - 6, top - 12, "Amount")
+        y = top - 16
+        for (num, lab, hint, total), h in zip(rows, heights):
+            if y - h < FOOT + 14:
+                self.y = y
+                self.new_page()
+                y = self.y
+            c.setStrokeColor(LINE); c.setLineWidth(0.8)
+            c.setFillColor(TAN if total else white)
+            c.rect(M, y - h, W, h, stroke=1, fill=1)
+            c.line(M + nw, y, M + nw, y - h); c.line(M + nw + dw, y, M + nw + dw, y - h)
+            self.font("Helvetica-Bold", FS + 1, TEAL)
+            c.drawCentredString(M + nw / 2, y - 15, str(num))
+            self.font("Helvetica-Bold", FS)
+            c.drawString(M + nw + 6, y - 13, lab)
+            if hint:
+                self.font("Helvetica", FS, SUB)
+                yy = y - 25
+                for ln in simpleSplit(hint, "Helvetica", FS, dw - 12):
+                    c.drawString(M + nw + 6, yy, ln); yy -= 12
+            ax = M + nw + dw
+            self.font("Helvetica-Bold", FS + 1)
+            c.drawString(ax + 8, y - h / 2 - 4, "$")
+            c.setStrokeColor(INK); c.setLineWidth(0.6)
+            c.line(ax + 18, y - h / 2 - 6, ax + aw - 8, y - h / 2 - 6)
+            self.text_field(f"line{num}", ax + 18, y - h / 2 - 5, aw - 26, 16, f"Line {num}: {lab}")
+            y -= h
+        self.y = y - 6
 
     def back_page(self, new=False):
         """Move to the back for reference text, unless the questions already did."""
@@ -736,9 +792,90 @@ def build_accommodations(path, d, total=None):
     return f.finish()
 
 
+# Accommodations Tax Quarterly Return. Sources:
+#  - Ordinance 2026-08, Accommodations Tax (effective Dec 9, 2026), Section VI: 4.5% of gross
+#    receipts, due by April 30, July 31, October 31 and January 31, paid to the Town of Winchester
+#    and sent to the Town Treasurer, $50.00 late fee plus 1% a month interest on the unpaid
+#    balance, returns kept confidential (VI.L), Gross Receipts defined in Section IV.C.
+#  - The Town's return, revision Oct 31, 2026: the same seven lines, the business details asked,
+#    the line instructions, "A return must be filed even if no tax is due" and check or money order.
+QR_TAX_RATE = 0.045
+QR_LATE_FEE = 50.00
+QUARTERS = [("1st quarter", "Due by April 30"),
+            ("2nd quarter", "Due by July 31"),
+            ("3rd quarter", "Due by October 31"),
+            ("4th quarter", "Due by January 31")]
+CONFIDENTIAL = ("Tax returns are confidential. Under Section VI.L of Ordinance 2026-08, the Town Treasurer "
+                "may share them only with the owner or lodging marketplace that filed the return or their "
+                "legal representatives, the Wisconsin Department of Revenue, or as the law or a court order "
+                "requires.")
+
+
+def build_quarterly(path, d, total=None):
+    pct = f"{QR_TAX_RATE * 100:g}%"
+    f = Form(path, "Accommodations Tax Quarterly Return", "quarterly return", None, "Tax year", "", total)
+    f.header()
+    f.before_box(["Every line is filled in. A return must be filed each quarter, even if no tax is due.",
+                  "A check or money order for line 7 is enclosed, payable to the Town of Winchester.",
+                  "The return is signed and dated. Use one return for each Town authorization number."],
+                 send_to="the Town Treasurer")
+    f.heading(1, "Quarter", keep=80)
+    f.cards("Which calendar quarter is this return for?", QUARTERS, name="quarter")
+    f.heading(2, "Business", keep=3 * CELL_H)
+    f.row([{"label": "Business name", "w": 1.75, "name": "business_name"},
+           {"label": "Town authorization number", "w": 1.25, "name": "authorization"}])
+    f.row([{"label": "Business address", "name": "business_address"}])
+    f.row([{"label": "Owner or resident manager", "w": 1.75, "name": "owner"},
+           {"label": "Phone", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "phone"}])
+    f.heading(3, "Tax due", keep=200)
+    f.tax_lines([
+        (1, "Gross room receipts", "Everything charged for rooms or lodging this quarter, not counting taxes.", False),
+        (2, "Exempt sales", "Sales that aren't taxed. Subtract these.", False),
+        (3, "Receipts where a marketplace paid the tax",
+         "Sales where a marketplace like Airbnb or VRBO paid the tax for you.", False),
+        (4, "Taxable room receipts", "Line 1 minus line 2 and line 3.", False),
+        (5, "Gross tax", f"{pct} of line 4 (multiply line 4 by {QR_TAX_RATE:g}).", False),
+        (6, "Late fee and interest", f"Only if late: {money(QR_LATE_FEE)} plus 1% a month interest on the "
+                                     f"unpaid balance.", False),
+        (7, "Total tax due", "Line 5 plus line 6. This is the amount you pay.", True),
+    ])
+    f.row([{"label": "Marketplace documentation is attached (required if you use line 3).", "kind": "check",
+            "name": "marketplace_docs"}], h=26)
+    f.heading(4, "Signature", keep=130)
+    f.signature("I certify that the information on this return is true and correct.", notice=CONFIDENTIAL)
+    f.office_box("Date received")
+    f.back_page()
+    f.heading(5, "Instructions", keep=60)
+    for t, body in [
+        ("Line 1. Gross room receipts.",
+         "Enter the entire sales price charged to the purchaser, excluding applicable taxes, including all "
+         "charges applicable to facilitating the sale such as, but not limited to, cleaning costs, fees, and "
+         "the cost of consumable supplies provided at an extra charge, insofar as applicable to receipts from "
+         "furnishing rooms or lodging to transients by hotel keepers, motel operators and other owners or "
+         "lodging marketplaces furnishing lodging available to the public (Ordinance 2026-08, Section IV.C)."),
+        ("Line 2. Exempt sales.",
+         "Enter the total of sales exempt from tax. This includes nontaxable sales and sales for which you "
+         "received an exemption certificate, Certificate of Exempt Status number, or other documentation as "
+         "outlined in the appendix of Wisconsin Department of Revenue Publication 219."),
+        ("Line 3. Receipts where the tax was paid by a marketplace.",
+         "Enter the total sales made through third-party lodging marketplaces that paid the tax to the Town of "
+         "Winchester for you. Attach documentation showing both the revenue and the tax paid to the Town. You "
+         "can only use this line with that documentation."),
+        ("Line 6. Late fee and interest.",
+         f"If the return or payment is late, enter the {money(QR_LATE_FEE)} late fee plus interest of 1% a "
+         "month on the unpaid balance. Interest keeps adding up until the balance is paid."),
+    ]:
+        f.para(t, font="Helvetica-Bold", gap=0)
+        f.para(body, gap=5)
+    f.para("Late payments or returns, and returns without the required information, can also lead to "
+           "cancellation of your accommodations permit (Ordinance 2026-08, Section VI.B).", gap=2)
+    return f.finish()
+
+
 FORMS = [("Dog-License-Application.pdf", build_dog),
          ("Operator-License-Application.pdf", build_operator),
-         ("Accommodations-Permit-Application.pdf", build_accommodations)]
+         ("Accommodations-Permit-Application.pdf", build_accommodations),
+         ("Accommodations-Tax-Quarterly-Return.pdf", build_quarterly)]
 
 
 def main():

@@ -1,6 +1,7 @@
 name: Build paper license applications
 
-# Rebuilds the printable dog, operator's and accommodations applications in
+# Rebuilds the printable dog, operator's and accommodations applications and the
+# accommodations tax quarterly return in
 # forms/paper/ (see paper_forms.py) and commits them only when they changed.
 #  - Runs when the script, the license settings or the fees change on main.
 #  - Runs on the 1st of each month at about 6 a.m. Central, so the year printed
