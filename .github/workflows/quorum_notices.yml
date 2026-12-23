@@ -1,0 +1,56 @@
+name: Quorum notices
+
+# Board members add a row to the "Quorum Notices" list on the Town Board SharePoint site, and
+# this posts the notice (see quorum_notices.py). No Claude and no API credits.
+#  - every 30 minutes, 6 AM to 10 PM Central (GitHub can run a scheduled job a little late)
+#  - right after every portal sync
+#  - on demand: Actions > Quorum notices > Run workflow (tick "Dry run" to read the list
+#    and report without posting, emailing or changing anything)
+# When it posts or takes down a notice it starts the portal sync, so the portal and the
+# window sign pick it up right away. Nothing is committed and logs show counts only (public repo).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read the list and report, change nothing"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [completed]
+  schedule:
+    - cron: '10,40 12-23 * * *'
+    - cron: '10,40 0-3 * * *'
+
+concurrency:
+  group: quorum-notices
+  cancel-in-progress: false
+
+jobs:
+  notices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write        # to start the portal sync after a notice changes
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests python-docx
+
+      - name: Post board quorum notices
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GITHUB_TOKEN:        ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+        run: python quorum_notices.py
