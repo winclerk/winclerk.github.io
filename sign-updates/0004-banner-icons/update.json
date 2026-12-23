@@ -1,0 +1,6 @@
+{
+  "title": "Holiday icons and line limits on the closure and hours banners (sign 1.16)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}
