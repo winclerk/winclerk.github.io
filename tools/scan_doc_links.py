@@ -11,14 +11,14 @@ UA = {"User-Agent": "Mozilla/5.0 (Winchester records review)"}
 DOC = re.compile(r"\.(pdf|docx?|xlsx?|pptx?|csv)(\?|#|$)", re.I)
 
 
-def get(url, tries=3):
+def get(url, tries=6):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
                 return r.read().decode("utf-8", "replace"), dict(r.headers)
         except Exception as ex:
             err = ex
-            time.sleep(3 * (i + 1))
+            time.sleep(10 * (i + 1))
     print("FETCHFAIL\t" + url + "\t" + str(err)[:120], flush=True)
     return None, {}
 
