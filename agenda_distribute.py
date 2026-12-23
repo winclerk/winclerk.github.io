@@ -861,9 +861,21 @@ def main():
     if os.environ.get("CHECK_CALENDAR") == "1":
         code = g.calendar_ok()
         print(f"Calendar check: {'allowed' if code < 400 else 'not allowed'} ({code})")
-        r = g.get(f"/users/{SEND_FROM}/onlineMeetings",
-                  {"$filter": "JoinWebUrl eq 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_Y2hlY2s%40thread.v2/0'"},
-                  raw=True)
+        # Read-only: look up a [TEST] meeting from "Try it on a test copy" (or any Teams meeting) in the
+        # next 60 days and ask Teams for it. Nothing is changed and no link is printed.
+        now = datetime.now(timezone.utc)
+        ev = requests.get(f"{GRAPH}/users/{SEND_FROM}/calendarView", headers=g.h, timeout=60,
+                          params={"startDateTime": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                  "endDateTime": (now + timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                  "$select": "subject,onlineMeeting,isOrganizer", "$top": "100"})
+        urls = [e for e in (ev.json().get("value", []) if ev.ok else [])
+                if e.get("isOrganizer") and MT.JOIN_URL_RE.match(((e.get("onlineMeeting") or {}).get("joinUrl") or ""))]
+        urls.sort(key=lambda e: not (e.get("subject") or "").startswith(MT.TEST_TAG))
+        if not urls:
+            print("Meeting roles check: no Teams meeting you organize in the next 60 days to check with")
+            return
+        flt = "JoinWebUrl eq '" + urls[0]["onlineMeeting"]["joinUrl"].replace("'", "''") + "'"
+        r = g.get(f"/users/{SEND_FROM}/onlineMeetings", {"$filter": flt}, raw=True)
         why = ""
         if not r.ok:
             try:
