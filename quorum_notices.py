@@ -4,7 +4,7 @@ no API credits: it runs on GitHub with Microsoft Graph.
 
 HOW IT WORKS
   1. A board member opens the "Quorum Notices" list on the Town Board SharePoint site
-     (TownBoardMeetings) and adds a row: the meeting or event, who is hosting it, when,
+     (/sites/TownBoard) and adds a row: the meeting or event, who is hosting it, when,
      where, a short description and their title. "What to do" starts on "Post it".
      Less than 24 hours before the meeting it won't post without a "Good cause" reason (printed
      on the notice), and never less than 2 hours before (Wis. Stat. 19.84(3)).
@@ -25,7 +25,8 @@ HOW IT WORKS
   5. Rows for meetings more than 2 days past are left alone.
 
 SETUP: the first run makes the list and its columns if the Winchester Sync app is allowed
-to (Sites.Manage.All or higher). If not, it emails the Clerk once with the steps to make it.
+to (Microsoft Graph application permission Sites.Manage.All). If not, it emails the Clerk once
+with the steps: grant that permission, or make the list and columns by hand.
 
 PRIVACY: winclerk.github.io is a PUBLIC repo and its Actions logs are public. This script
 never prints a name, an email address or a notice's text; it prints counts only, and it
@@ -55,7 +56,7 @@ except ImportError:  # the pure helpers are tested without it
 
 # ── Settings (successor-editable) ─────────────────────────────────────
 HOST           = "townofwinchester54557.sharepoint.com"
-LIST_SITE      = "/sites/TownBoardMeetings"     # where board members add rows
+LIST_SITE      = "/sites/TownBoard"             # where board members add rows (same site the sync reads)
 LIST_NAME      = "Quorum Notices"
 NOTICE_SITE    = "/sites/Governance"
 NOTICE_LIBRARY = "Notices"
@@ -596,10 +597,13 @@ def run(g, now=None, start_sync=start_portal_sync):
         log("  The app may not make the Quorum Notices list; emailing the setup steps once.")
         if not state.get("setup_mail"):
             send_mail(g, [CLERK_EMAIL], "Set up the Quorum Notices list (one time)", mail_html([
-                "The quorum notice automation is installed, but it isn't allowed to make its SharePoint list.",
-                f"On the Town Board site ({esc(LIST_SITE)}), make a list named <b>{LIST_NAME}</b>, or give the "
-                "Winchester Sync app permission to make lists, and the next run adds the columns.",
-                "The columns it needs are listed at the top of quorum_notices.py in GitHub."]))
+                "The quorum notice automation is installed, but the Winchester Sync app isn't allowed to "
+                f"make its list on the Town Board site ({esc(LIST_SITE)}).",
+                "Easiest: in the Microsoft Entra admin center, open App registrations > Winchester Sync > "
+                "API permissions, add Microsoft Graph > Application > <b>Sites.Manage.All</b>, and press "
+                "Grant admin consent. The next run (within 30 minutes) makes the list and all its columns.",
+                f"Or make a list named <b>{LIST_NAME}</b> on that site yourself, with the columns listed at "
+                "the top of quorum_notices.py in GitHub (same internal names)."]))
             state["setup_mail"] = now.isoformat()
             if not DRY:
                 put_file(g, drive, STATE_FILE, json.dumps(state, indent=1).encode(), "application/json")
