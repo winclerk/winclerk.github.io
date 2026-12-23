@@ -122,7 +122,7 @@ class Graph:
 
 
 # First bytes of each file type the manifest copies.
-MAGIC = {"pdf": [b"%PDF"], "docx": [b"PK"], "doc": [b"\xd0\xcf\x11\xe0"]}
+MAGIC = {"pdf": [b"%PDF"], "docx": [b"PK"], "xlsx": [b"PK"], "doc": [b"\xd0\xcf\x11\xe0"]}
 
 
 def looks_right(name, resp):
