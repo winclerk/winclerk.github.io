@@ -1,0 +1,45 @@
+"""Tests for public_hours.py:  python public/test_public_hours.py"""
+import datetime as dt
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import public_hours as P  # noqa: E402
+
+TODAY = dt.date(2026, 12, 22)
+fails = 0
+
+
+def check(cond, msg):
+    global fails
+    print(("ok: " if cond else "FAIL: ") + msg)
+    fails += 0 if cond else 1
+
+
+# no notes yet: the sign's defaults and the holidays
+b = P.build(None, None, TODAY)
+check(b["usual"] == P.DEFAULT_USUAL, "defaults until the hub saves")
+check(b["holidays"].get("2026-12-25") == "Christmas Day" and b["holidays"].get("2027-07-05") == "Independence Day", "holidays, observed")
+check("2026-11-26" not in b["holidays"], "old holidays dropped")
+check(P.federal_holidays(2021)[dt.date(2021, 12, 31)] == "New Year's Day", "New Year's on Saturday, Dec 31 the year before")
+# the hub's notes
+hours = {"kind": "office-hours", "usual": {"office": {"days": ["monday", "Funday"], "from": "10:00", "to": "13:00"},
+                                         "phone": {"days": ["Monday", "Wednesday"], "from": "9:00", "to": "15:00"}},
+         "days": {"2026-12-24": {"office": None, "phone": {"from": "09:00", "to": "12:00"}, "note": "  short   day "},
+                  "2026-11-01": {"office": None, "phone": None, "note": "old"},
+                  "bad": {}, "2026-12-29": {"office": {"from": "13:00", "to": "10:00"}, "phone": None, "note": ""}}}
+closure = {"active": True, "type": "other", "reason": "staff training", "dates": ["2026-12-30", "nope"]}
+b = P.build(hours, closure, TODAY)
+check(b["usual"]["office"]["days"] == ["Monday"] and b["usual"]["phone"]["from"] == "09:00", "usual cleaned")
+check(b["changes"]["2026-12-24"] == {"office": None, "phone": {"from": "09:00", "to": "12:00"}, "note": "short day"}, "change kept and tidied")
+check("2026-11-01" not in b["changes"] and "bad" not in b["changes"], "old and bad days dropped")
+check(b["changes"]["2026-12-29"]["office"] is None, "backwards times read as closed")
+check(b["closed"] == {"2026-12-30": "staff training"}, "Close office days")
+check(P.build(hours, {"active": True, "type": "weather", "dates": ["2026-12-30"]}, TODAY)["closed"] == {"2026-12-30": "weather"}, "weather closure")
+check(P.build(hours, {"active": False, "dates": ["2026-12-30"]}, TODAY)["closed"] == {}, "reopened closure ignored")
+check(P.build({"kind": "something-else", "days": {"2026-12-24": {}}}, None, TODAY)["changes"] == {}, "other notes ignored")
+old = dict(b, generated="x")
+check(not P.needs_commit(dict(b, generated="y"), old), "no commit when only the time differs")
+check(P.needs_commit(dict(b, phone="x", generated="y"), old) and P.needs_commit(b, None), "commit on a change or no old file")
+print("all passed" if not fails else "%d FAILED" % fails)
+sys.exit(1 if fails else 0)

@@ -1,0 +1,233 @@
+"""
+public_hours.py - the Town Hall hours for winchesterwi.com.
+
+The Clerk Hub's "This week's hours" (Communication tab) saves sign-hours.json in the
+ClerkHubStatus folder of the System Status SharePoint site, and Close office saves
+sign-closure.json next to it. The window sign reads both. This script reads the same two
+notes and publishes what the website needs to public/hours.json:
+
+  https://records.winchesterwi.com/public/hours.json
+
+  usual     the usual office and phone hours (from the hub; the sign's defaults until it's saved)
+  changes   days that differ from the usual: {date: {office, phone, note}} (office/phone null = closed)
+  closed    days closed with Close office: {date: reason}
+  holidays  federal holidays (observed) for this year and next: {date: name}
+  phone     the office phone number
+
+The website's hours box (public/hours-block.html) works out any week from these, so the file
+only needs committing when something in it changes. Only what the window sign already shows
+goes in. Runs after every portal sync and on an hourly backup timer (public_hours.yml).
+No Claude and no credits.
+
+  python public/public_hours.py            read SharePoint, commit public/hours.json if it changed
+  python public/public_hours.py --print    show what it would publish, commit nothing
+"""
+
+import datetime as dt
+import json
+import os
+import sys
+import urllib.parse
+
+GRAPH = "https://graph.microsoft.com/v1.0"
+HOST = "townofwinchester54557.sharepoint.com"
+STATUS_SITE = "/sites/SystemStatus"
+STATUS_FOLDER = "ClerkHubStatus"
+HOURS_NOTE = "sign-hours.json"
+CLOSURE_NOTE = "sign-closure.json"
+OUT_PATH = "public/hours.json"
+PHONE = "(715) 686-2123"
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+# the window sign's own defaults (config.json office_status), used until the hub saves its usual hours
+DEFAULT_USUAL = {"office": {"days": ["Monday"], "from": "10:00", "to": "13:00"},
+                 "phone": {"days": ["Monday", "Wednesday", "Thursday", "Friday"], "from": "09:00", "to": "15:00"}}
+KEEP_PAST_DAYS = 14
+
+
+# ---------------------------------------------------------------- federal holidays (same rules as the sign)
+
+def nth_weekday(year, month, weekday, n):
+    if n > 0:
+        d = dt.date(year, month, 1)
+        d += dt.timedelta(days=(weekday - d.weekday()) % 7)
+        return d + dt.timedelta(weeks=n - 1)
+    nxt = dt.date(year + (month == 12), month % 12 + 1, 1)
+    d = nxt - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def observed(d):
+    if d.weekday() == 5:
+        return d - dt.timedelta(days=1)
+    if d.weekday() == 6:
+        return d + dt.timedelta(days=1)
+    return d
+
+
+def federal_holidays(year):
+    out = {}
+    for y in (year, year + 1):
+        for d, name in [(dt.date(y, 1, 1), "New Year's Day"), (dt.date(y, 6, 19), "Juneteenth"),
+                        (dt.date(y, 7, 4), "Independence Day"), (dt.date(y, 11, 11), "Veterans Day"),
+                        (dt.date(y, 12, 25), "Christmas Day")]:
+            o = observed(d)
+            if o.year == year:
+                out[o] = name
+    out[nth_weekday(year, 1, 0, 3)] = "Martin Luther King Jr. Day"
+    out[nth_weekday(year, 2, 0, 3)] = "Presidents' Day"
+    out[nth_weekday(year, 5, 0, -1)] = "Memorial Day"
+    out[nth_weekday(year, 9, 0, 1)] = "Labor Day"
+    out[nth_weekday(year, 10, 0, 2)] = "Columbus Day"
+    out[nth_weekday(year, 11, 3, 4)] = "Thanksgiving Day"
+    return out
+
+
+# ---------------------------------------------------------------- cleaning the hub's notes
+
+def hhmm(v):
+    try:
+        h, m = str(v).strip().split(":")
+        h, m = int(h), int(m)
+    except (ValueError, AttributeError):
+        return None
+    return "{:02d}:{:02d}".format(h, m) if 0 <= h < 24 and 0 <= m < 60 else None
+
+
+def span(v):
+    if not isinstance(v, dict):
+        return None
+    a, b = hhmm(v.get("from")), hhmm(v.get("to"))
+    return {"from": a, "to": b} if a and b and a < b else None
+
+
+def clean_note_text(s):
+    return " ".join(str(s or "").split())[:60]
+
+
+def clean_usual(u):
+    if not isinstance(u, dict):
+        return json.loads(json.dumps(DEFAULT_USUAL))
+    out = {}
+    for k in ("office", "phone"):
+        x = u.get(k) if isinstance(u.get(k), dict) else {}
+        days = x.get("days") if isinstance(x.get("days"), list) else []
+        days = [d for d in DAYS if d in {str(y).strip().title() for y in days}]
+        s = span(x) or {"from": DEFAULT_USUAL[k]["from"], "to": DEFAULT_USUAL[k]["to"]}
+        out[k] = {"days": days, "from": s["from"], "to": s["to"]}
+    return out
+
+
+def build(hours_note, closure_note, today):
+    """The public file's content (without the time it was made)."""
+    hn = hours_note if isinstance(hours_note, dict) and hours_note.get("kind") in (None, "office-hours") else {}
+    usual = clean_usual(hn.get("usual") if hn else None)
+    cut = today - dt.timedelta(days=KEEP_PAST_DAYS)
+    changes = {}
+    raw = hn.get("days") if isinstance(hn.get("days"), dict) else {}
+    for k in sorted(raw)[:400]:
+        try:
+            d = dt.date.fromisoformat(str(k)[:10])
+        except ValueError:
+            continue
+        v = raw[k]
+        if d < cut or not isinstance(v, dict):
+            continue
+        changes[d.isoformat()] = {"office": span(v.get("office")), "phone": span(v.get("phone")),
+                                  "note": clean_note_text(v.get("note"))}
+    closed = {}
+    c = closure_note if isinstance(closure_note, dict) else {}
+    if c.get("active") is True and isinstance(c.get("dates"), list):
+        other = str(c.get("type") or "").strip().lower() == "other"
+        reason = clean_note_text(c.get("reason")) if other else "weather"
+        for x in c["dates"][:31]:
+            try:
+                d = dt.date.fromisoformat(str(x)[:10])
+            except ValueError:
+                continue
+            if d >= cut:
+                closed[d.isoformat()] = reason
+    hol = {}
+    for y in (today.year, today.year + 1):
+        hol.update({d.isoformat(): n for d, n in federal_holidays(y).items() if d >= cut})
+    return {"usual": usual, "changes": changes, "closed": dict(sorted(closed.items())),
+            "holidays": dict(sorted(hol.items())), "phone": PHONE}
+
+
+def needs_commit(new, old):
+    if not isinstance(old, dict):
+        return True
+    strip = lambda j: {k: v for k, v in j.items() if k not in ("generated", "_about")}
+    return strip(new) != strip(old)
+
+
+# ---------------------------------------------------------------- SharePoint and GitHub
+
+def graph_token():
+    import requests
+    r = requests.post(
+        "https://login.microsoftonline.com/{}/oauth2/v2.0/token".format(os.environ["AZURE_TENANT_ID"]),
+        data={"client_id": os.environ["AZURE_CLIENT_ID"], "client_secret": os.environ["AZURE_CLIENT_SECRET"],
+              "grant_type": "client_credentials", "scope": "https://graph.microsoft.com/.default"},
+        timeout=60)
+    r.raise_for_status()
+    return r.json()["access_token"]
+
+
+def read_notes(token):
+    """(hours note, closure note); None for a note that isn't there."""
+    import requests
+    h = {"Authorization": "Bearer " + token}
+    r = requests.get("{}/sites/{}:{}:/drive".format(GRAPH, HOST, STATUS_SITE), headers=h, params={"$select": "id"}, timeout=60)
+    r.raise_for_status()
+    drive = r.json()["id"]
+    out = []
+    for name in (HOURS_NOTE, CLOSURE_NOTE):
+        url = "{}/drives/{}/root:/{}/{}:/content".format(GRAPH, drive, STATUS_FOLDER, urllib.parse.quote(name))
+        r = requests.get(url, headers=h, timeout=60)
+        if r.status_code == 404:
+            out.append(None)
+            continue
+        r.raise_for_status()
+        try:
+            out.append(json.loads(r.content.decode("utf-8-sig")))
+        except ValueError:
+            print("{} isn't valid JSON; leaving it out".format(name), file=sys.stderr)
+            out.append(None)
+    return out
+
+
+def main(argv):
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, here)
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=-6))).date()   # Central (standard time is close enough for a date)
+    try:
+        from zoneinfo import ZoneInfo
+        today = dt.datetime.now(ZoneInfo("America/Chicago")).date()
+    except Exception:  # noqa: BLE001
+        pass
+    hours_note, closure_note = read_notes(graph_token())
+    body = build(hours_note, closure_note, today)
+    new = dict({"_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). "
+                          "Don't edit: change the hours in the Clerk Hub.",
+                "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}, **body)
+    if "--print" in argv:
+        print(json.dumps(new, indent=1, ensure_ascii=False))
+        return 0
+    try:
+        with open(os.path.join(here, OUT_PATH), encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = None
+    if not needs_commit(new, old):
+        print("Public hours: unchanged, not committed")
+        return 0
+    from github_batch import GitHubBatch
+    batch = GitHubBatch(os.environ.get("GITHUB_REPOSITORY", "winclerk/winclerk.github.io"), os.environ["GH_PAT"])
+    batch.add(OUT_PATH, json.dumps(new, indent=1, ensure_ascii=False) + "\n")
+    batch.flush("Public hours update [{}]".format(new["generated"]))
+    print("Public hours: {} changed day(s), {} Close office day(s)".format(len(body["changes"]), len(body["closed"])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,41 @@
+{
+ "_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). Don't edit: change the hours in the Clerk Hub.",
+ "generated": "2026-12-23T04:20:00+00:00",
+ "usual": {
+  "office": {
+   "days": [
+    "Monday"
+   ],
+   "from": "10:00",
+   "to": "13:00"
+  },
+  "phone": {
+   "days": [
+    "Monday",
+    "Wednesday",
+    "Thursday",
+    "Friday"
+   ],
+   "from": "09:00",
+   "to": "15:00"
+  }
+ },
+ "changes": {},
+ "closed": {},
+ "holidays": {
+  "2026-12-25": "Christmas Day",
+  "2027-01-01": "New Year's Day",
+  "2027-01-18": "Martin Luther King Jr. Day",
+  "2027-02-15": "Presidents' Day",
+  "2027-05-31": "Memorial Day",
+  "2027-06-18": "Juneteenth",
+  "2027-07-05": "Independence Day",
+  "2027-09-06": "Labor Day",
+  "2027-10-11": "Columbus Day",
+  "2027-11-11": "Veterans Day",
+  "2027-11-25": "Thanksgiving Day",
+  "2027-12-24": "Christmas Day",
+  "2027-12-31": "New Year's Day"
+ },
+ "phone": "(715) 686-2123"
+}
