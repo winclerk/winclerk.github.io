@@ -56,6 +56,8 @@ for s in [
     "2026/10/Vilas-County-Flu-Clinics-Press-Release-2026.pdf",
     "2026/11/NastalgiaFlier2026.pdf",
     "2026/11/Nostalgia-Flier-2026.pdf",
+    # Linked from a Nov 2024 news post; missed in the Dec 20 list
+    "2024/11/givnflyerpdf.pdf",
 ]:
     add(s, FLY)
 
