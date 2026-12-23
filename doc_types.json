@@ -1,0 +1,1486 @@
+{
+ "_help": "Document types for doc_intake.py (the Clerk Hub's Documents section). Each type: id, name (shown in the hub, sorted A to Z), keywords (+1 each found in the document's text), strong (+3 each), anti (-2 each), file (words in the scanner's file name, +3 each), pattern (the new file name; tokens {description} {number} {YYYYMMDD} {YYYYMM} {YYYY}), folder (where it goes, under WINCHESTER-TOWN-RECORDS; a folder written like 01_ matches the folder whose name starts with 01_, and {YYYY} is the document's year when that folder exists). Approvals in the hub teach doc_intake.py vendors and folders on top of this file (learned.json), so this file only needs editing for a new kind of document.",
+ "version": 1,
+ "types": [
+  {
+   "id": "affidavit",
+   "name": "Affidavit",
+   "keywords": [
+    "affidavit",
+    "sworn statement",
+    "notary public",
+    "subscribed and sworn",
+    "duly posted",
+    "state of wisconsin",
+    "county of vilas"
+   ],
+   "strong": [
+    "affidavit of publication",
+    "affidavit of posting",
+    "subscribed and sworn to before me",
+    "being duly sworn",
+    "deposes and says",
+    "duly sworn"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due"
+   ],
+   "file": [
+    "affidavit"
+   ],
+   "pattern": "Affidavit_{description}_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "agenda-bor",
+   "name": "Agenda - Board of Review",
+   "keywords": [
+    "board of review",
+    "open book",
+    "objection"
+   ],
+   "strong": [
+    "board of review agenda",
+    "notice of board of review"
+   ],
+   "anti": [
+    "motion carried",
+    "motion to adjourn",
+    "seconded by"
+   ],
+   "file": [
+    "bor agenda"
+   ],
+   "pattern": "Agenda_BOR_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "agenda-pc",
+   "name": "Agenda - Planning Commission",
+   "keywords": [
+    "planning commission",
+    "conditional use",
+    "zoning",
+    "land use"
+   ],
+   "strong": [
+    "planning commission agenda",
+    "pc agenda"
+   ],
+   "anti": [
+    "motion carried",
+    "motion to adjourn",
+    "seconded by"
+   ],
+   "file": [
+    "pc agenda"
+   ],
+   "pattern": "Agenda_PC_{YYYYMMDD}",
+   "folder": "08_"
+  },
+  {
+   "id": "agenda-rtbm",
+   "name": "Agenda - Regular Town Board Meeting",
+   "keywords": [
+    "call to order",
+    "pledge of allegiance",
+    "public comment",
+    "approval of vouchers",
+    "treasurer's report",
+    "clerk's report",
+    "future agenda items",
+    "adjournment",
+    "discussion/possible action"
+   ],
+   "strong": [
+    "regular town board meeting",
+    "regular meeting agenda"
+   ],
+   "anti": [
+    "motion carried",
+    "motion to adjourn",
+    "seconded by",
+    "aye",
+    "special town board meeting",
+    "minutes"
+   ],
+   "file": [
+    "rtbm agenda",
+    "agenda rtbm"
+   ],
+   "pattern": "Agenda_RTBM_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "agenda-stbm",
+   "name": "Agenda - Special Town Board Meeting",
+   "keywords": [
+    "call to order",
+    "public comment",
+    "adjournment",
+    "discussion/possible action"
+   ],
+   "strong": [
+    "special town board meeting",
+    "special meeting agenda",
+    "special session"
+   ],
+   "anti": [
+    "motion carried",
+    "motion to adjourn",
+    "seconded by",
+    "minutes"
+   ],
+   "file": [
+    "stbm agenda",
+    "agenda stbm"
+   ],
+   "pattern": "Agenda_STBM_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "agenda-wtlc",
+   "name": "Agenda - Lakes Committee (WTLC)",
+   "keywords": [
+    "member lakes",
+    "fisheries",
+    "shorelines",
+    "eurasian water milfoil",
+    "curly leaf pondweed",
+    "lake association"
+   ],
+   "strong": [
+    "winchester town lakes committee",
+    "wtlc",
+    "lakes committee agenda"
+   ],
+   "anti": [
+    "motion carried",
+    "motion to adjourn",
+    "attending:",
+    "was recited"
+   ],
+   "file": [
+    "wtlc agenda"
+   ],
+   "pattern": "Agenda_WTLC_{YYYYMMDD}",
+   "folder": "07_"
+  },
+  {
+   "id": "agreement",
+   "name": "Agreement",
+   "keywords": [
+    "agreement",
+    "parties agree",
+    "terms and conditions",
+    "term of agreement",
+    "scope of services",
+    "witnesseth",
+    "effective date"
+   ],
+   "strong": [
+    "intermunicipal agreement",
+    "memorandum of understanding",
+    "this agreement is entered into",
+    "service agreement"
+   ],
+   "anti": [
+    "be it resolved",
+    "invoice number",
+    "amount due"
+   ],
+   "file": [
+    "agreement",
+    "mou"
+   ],
+   "pattern": "Agreement_{description}_{YYYYMMDD}",
+   "folder": "10_"
+  },
+  {
+   "id": "application-absentee",
+   "name": "Application - Absentee Ballot",
+   "keywords": [
+    "absentee",
+    "ballot",
+    "municipal clerk",
+    "voter"
+   ],
+   "strong": [
+    "application for absentee ballot",
+    "el-121",
+    "absentee ballot application"
+   ],
+   "anti": [],
+   "file": [
+    "absentee",
+    "ipav",
+    "el-121"
+   ],
+   "pattern": "Application_Absentee-{description}_{YYYYMMDD}",
+   "folder": "03_ELECTIONS/{YYYY}"
+  },
+  {
+   "id": "application",
+   "name": "Application",
+   "keywords": [
+    "application",
+    "applicant",
+    "apply for",
+    "applicant signature",
+    "date signed",
+    "please print",
+    "complete this form"
+   ],
+   "strong": [
+    "license application",
+    "permit application",
+    "application for"
+   ],
+   "anti": [
+    "absentee",
+    "invoice number"
+   ],
+   "file": [
+    "app",
+    "application"
+   ],
+   "pattern": "Application_{description}_{YYYYMMDD}",
+   "folder": "05_"
+  },
+  {
+   "id": "atlas",
+   "name": "Atlas",
+   "keywords": [
+    "parcel map",
+    "property map",
+    "tax map",
+    "plat book",
+    "gis"
+   ],
+   "strong": [
+    "atlas",
+    "plat book"
+   ],
+   "anti": [],
+   "file": [
+    "atlas"
+   ],
+   "pattern": "Atlas_{description}_{YYYY}",
+   "folder": "07_"
+  },
+  {
+   "id": "bank-statement",
+   "name": "Bank Statement",
+   "keywords": [
+    "beginning balance",
+    "ending balance",
+    "deposits",
+    "withdrawals",
+    "checking",
+    "savings",
+    "money market",
+    "statement period",
+    "interest earned",
+    "account number"
+   ],
+   "strong": [
+    "bank statement",
+    "associated bank",
+    "statement of account",
+    "daily balance"
+   ],
+   "anti": [
+    "invoice",
+    "bill to",
+    "remit to",
+    "credit card",
+    "minimum payment",
+    "pay stub"
+   ],
+   "file": [
+    "checking",
+    "savings",
+    "ab statements",
+    "money market"
+   ],
+   "pattern": "Statement_{description}_{YYYYMM}",
+   "folder": "04_FINANCIAL"
+  },
+  {
+   "id": "bid",
+   "name": "Bid",
+   "keywords": [
+    "bid",
+    "bid amount",
+    "bid proposal",
+    "bidder"
+   ],
+   "strong": [
+    "sealed bid",
+    "invitation to bid",
+    "request for bids",
+    "bid bond"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due",
+    "quote",
+    "affidavit",
+    "duly sworn",
+    "deposes and says"
+   ],
+   "file": [
+    "bid"
+   ],
+   "pattern": "Bid_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/INVOICES-AND-RECEIPTS"
+  },
+  {
+   "id": "bill",
+   "name": "Bill",
+   "keywords": [
+    "billing period",
+    "billing date",
+    "amount billed",
+    "total bill",
+    "service address",
+    "meter",
+    "usage",
+    "kwh"
+   ],
+   "strong": [
+    "utility bill",
+    "your bill",
+    "monthly bill",
+    "account summary"
+   ],
+   "anti": [
+    "beginning balance",
+    "ending balance",
+    "pay stub",
+    "be it resolved"
+   ],
+   "file": [
+    "bill",
+    "brightspeed",
+    "xcel"
+   ],
+   "pattern": "Bill_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/INVOICES-AND-RECEIPTS"
+  },
+  {
+   "id": "certificate",
+   "name": "Certificate",
+   "keywords": [
+    "certificate holder",
+    "insurer",
+    "policy number",
+    "coverage",
+    "general liability",
+    "workers compensation",
+    "additional insured"
+   ],
+   "strong": [
+    "certificate of insurance",
+    "certificate of liability insurance",
+    "certificate of compliance"
+   ],
+   "anti": [
+    "invoice number"
+   ],
+   "file": [
+    "certificate",
+    "coi"
+   ],
+   "pattern": "Certificate_{description}_{YYYYMMDD}",
+   "folder": "10_"
+  },
+  {
+   "id": "communication",
+   "name": "Communication",
+   "keywords": [
+    "memorandum",
+    "memo",
+    "re:",
+    "regarding",
+    "correspondence"
+   ],
+   "strong": [
+    "payroll notes",
+    "town board communication"
+   ],
+   "anti": [
+    "invoice",
+    "amount due",
+    "pay stub",
+    "beginning balance"
+   ],
+   "file": [
+    "comm",
+    "communication",
+    "memo"
+   ],
+   "pattern": "Communication_{description}_{YYYYMMDD}",
+   "folder": "06_CORRESPONDENCE/{YYYY}"
+  },
+  {
+   "id": "contract",
+   "name": "Contract",
+   "keywords": [
+    "contract",
+    "contractor",
+    "scope of work",
+    "contract amount",
+    "contract period",
+    "independent contractor"
+   ],
+   "strong": [
+    "this contract",
+    "contract for services"
+   ],
+   "anti": [
+    "be it resolved",
+    "invoice number",
+    "amount due"
+   ],
+   "file": [
+    "contract"
+   ],
+   "pattern": "Contract_{description}_{YYYYMMDD}",
+   "folder": "10_"
+  },
+  {
+   "id": "credit-card-statement",
+   "name": "Credit Card Statement",
+   "keywords": [
+    "card ending",
+    "payment due date",
+    "minimum payment",
+    "credit limit",
+    "new charges",
+    "previous balance",
+    "purchases"
+   ],
+   "strong": [
+    "credit card statement",
+    "elan",
+    "minimum payment due"
+   ],
+   "anti": [
+    "invoice number",
+    "checking account",
+    "money market"
+   ],
+   "file": [
+    "elan",
+    "cc statement",
+    "credit card"
+   ],
+   "pattern": "Statement_{description}_{YYYYMM}",
+   "folder": "04_FINANCIAL"
+  },
+  {
+   "id": "deposit-report",
+   "name": "Deposit Report",
+   "keywords": [
+    "deposit detail",
+    "deposit summary",
+    "deposits received",
+    "receipts deposited"
+   ],
+   "strong": [
+    "deposit report",
+    "deposit slip"
+   ],
+   "anti": [],
+   "file": [
+    "deposit"
+   ],
+   "pattern": "Report_Deposit-{description}_{YYYYMM}",
+   "folder": "04_FINANCIAL"
+  },
+  {
+   "id": "direct-deposit",
+   "name": "Direct Deposit Form",
+   "keywords": [
+    "routing number",
+    "account number",
+    "checking",
+    "savings",
+    "employee",
+    "signature"
+   ],
+   "strong": [
+    "direct deposit",
+    "direct deposit authorization"
+   ],
+   "anti": [
+    "invoice number",
+    "beginning balance"
+   ],
+   "file": [
+    " dd",
+    "direct deposit"
+   ],
+   "pattern": "Form_Direct-Deposit_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/PERSONNEL-FILES"
+  },
+  {
+   "id": "disbursements",
+   "name": "Disbursements",
+   "keywords": [
+    "check register",
+    "claims list",
+    "checks issued",
+    "amount paid",
+    "warrant",
+    "transaction list by vendor",
+    "split account"
+   ],
+   "strong": [
+    "disbursement",
+    "disbursements",
+    "transaction list by vendor"
+   ],
+   "anti": [],
+   "file": [
+    "disb",
+    "disbursement",
+    "transaction list"
+   ],
+   "pattern": "Disbursements_{YYYYMM}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS"
+  },
+  {
+   "id": "election-notice",
+   "name": "Election Notice",
+   "keywords": [
+    "polling place",
+    "ballot",
+    "canvass",
+    "election day",
+    "absentee",
+    "poll worker"
+   ],
+   "strong": [
+    "notice of election",
+    "type a notice",
+    "type b notice",
+    "type c notice",
+    "type d notice",
+    "type e notice",
+    "election notice"
+   ],
+   "anti": [
+    "application for absentee ballot"
+   ],
+   "file": [
+    "election notice"
+   ],
+   "pattern": "Notice_Election-{description}_{YYYYMMDD}",
+   "folder": "03_ELECTIONS/{YYYY}"
+  },
+  {
+   "id": "external-report",
+   "name": "Report - Outside Group",
+   "keywords": [
+    "treasurer report",
+    "treasurers report",
+    "fire department report",
+    "library report",
+    "transfer station report",
+    "beginning balance",
+    "ending balance",
+    "total deposits"
+   ],
+   "strong": [
+    "nemsd",
+    "pedalers",
+    "public library",
+    "treasurers report",
+    "treasurer's report"
+   ],
+   "anti": [
+    "invoice number",
+    "pay stub"
+   ],
+   "file": [
+    "nemsd",
+    "library",
+    "ems stats"
+   ],
+   "pattern": "Report_{description}_{YYYYMM}",
+   "folder": "01_"
+  },
+  {
+   "id": "fee-schedule",
+   "name": "Fee Schedule",
+   "keywords": [
+    "fee amount",
+    "fees and charges",
+    "copy fee",
+    "permit fee"
+   ],
+   "strong": [
+    "fee schedule",
+    "schedule of fees"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due"
+   ],
+   "file": [
+    "fee schedule"
+   ],
+   "pattern": "Fee-Schedule_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "financial-report",
+   "name": "Report - Financial",
+   "keywords": [
+    "reconciliation",
+    "budget vs actual",
+    "ytd vs actual",
+    "profit and loss",
+    "cleared transactions",
+    "outstanding checks",
+    "deposits in transit",
+    "expense and revenue",
+    "levy limit"
+   ],
+   "strong": [
+    "bank reconciliation",
+    "budget vs. actual",
+    "profit & loss",
+    "levy limit worksheet",
+    "statement of taxes"
+   ],
+   "anti": [
+    "pay stub",
+    "invoice number",
+    "bill to"
+   ],
+   "file": [
+    "levy",
+    "budget",
+    "reconciliation",
+    "statement of taxes"
+   ],
+   "pattern": "Report_{description}_{YYYYMM}",
+   "folder": "04_FINANCIAL"
+  },
+  {
+   "id": "form",
+   "name": "Form",
+   "keywords": [
+    "form",
+    "printed name",
+    "print name",
+    "date signed",
+    "signature",
+    "rev.",
+    "hereby authorize",
+    "authorization"
+   ],
+   "strong": [
+    "power of attorney",
+    "designation of agent",
+    "form number",
+    "employer remittances"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due",
+    "pay stub",
+    "be it resolved"
+   ],
+   "file": [
+    "form",
+    "etf",
+    "uct",
+    "ucb",
+    "ucb-"
+   ],
+   "pattern": "Form_{number}_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/FORMS"
+  },
+  {
+   "id": "guide",
+   "name": "Guide",
+   "keywords": [
+    "guide",
+    "guidelines",
+    "guidance",
+    "best practices",
+    "overview"
+   ],
+   "strong": [
+    "reference guide",
+    "quick reference",
+    "getting started"
+   ],
+   "anti": [],
+   "file": [
+    "guide"
+   ],
+   "pattern": "Guide_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/PROCEDURES"
+  },
+  {
+   "id": "inspection-report",
+   "name": "Inspection Report",
+   "keywords": [
+    "inspection",
+    "inspector",
+    "violation",
+    "correction",
+    "location"
+   ],
+   "strong": [
+    "fire inspection report",
+    "correction order",
+    "inspection report"
+   ],
+   "anti": [],
+   "file": [
+    "inspection",
+    "correction order"
+   ],
+   "pattern": "Report_Inspection-{description}_{YYYYMMDD}",
+   "folder": "11_"
+  },
+  {
+   "id": "instructions",
+   "name": "Instructions",
+   "keywords": [
+    "how to",
+    "step by step",
+    "follow these steps",
+    "steps to complete"
+   ],
+   "strong": [
+    "instructions for",
+    "setup instructions",
+    "installation instructions"
+   ],
+   "anti": [],
+   "file": [
+    "instructions",
+    "how to"
+   ],
+   "pattern": "Instructions_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/PROCEDURES"
+  },
+  {
+   "id": "invoice",
+   "name": "Invoice",
+   "keywords": [
+    "invoice",
+    "invoice date",
+    "amount due",
+    "payment due",
+    "bill to",
+    "sold to",
+    "ship to",
+    "remit to",
+    "total due",
+    "balance due",
+    "terms",
+    "net 30",
+    "qty",
+    "quantity",
+    "description",
+    "rate",
+    "amount",
+    "subtotal",
+    "sold by",
+    "received by",
+    "this bill",
+    "all claims"
+   ],
+   "strong": [
+    "invoice #",
+    "invoice no",
+    "invoice number",
+    "please remit",
+    "bill to"
+   ],
+   "anti": [
+    "beginning balance",
+    "ending balance",
+    "check register",
+    "pay stub",
+    "net pay",
+    "minimum payment",
+    "be it resolved"
+   ],
+   "file": [
+    "invoice",
+    "inv"
+   ],
+   "pattern": "Invoice_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/INVOICES-AND-RECEIPTS"
+  },
+  {
+   "id": "letter",
+   "name": "Letter",
+   "keywords": [
+    "dear",
+    "sincerely",
+    "regards",
+    "yours truly",
+    "enclosed please find",
+    "we are writing",
+    "i am writing",
+    "to whom it may concern"
+   ],
+   "strong": [
+    "sincerely,",
+    "dear mr",
+    "dear ms",
+    "dear town"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due",
+    "pay stub",
+    "be it resolved",
+    "motion to adjourn"
+   ],
+   "file": [
+    "letter",
+    "ltr"
+   ],
+   "pattern": "Letter_{description}_{YYYYMMDD}",
+   "folder": "06_CORRESPONDENCE/{YYYY}"
+  },
+  {
+   "id": "license",
+   "name": "License",
+   "keywords": [
+    "license",
+    "licensed premises",
+    "license number",
+    "license period",
+    "intoxicating liquor",
+    "fermented malt",
+    "class a",
+    "class b",
+    "operator"
+   ],
+   "strong": [
+    "operator's license",
+    "retail class",
+    "liquor license",
+    "dog license"
+   ],
+   "anti": [
+    "license application",
+    "application for",
+    "applicant signature"
+   ],
+   "file": [
+    "lic",
+    "license",
+    "oplic",
+    "liqlic"
+   ],
+   "pattern": "License_{description}_{YYYYMMDD}",
+   "folder": "05_"
+  },
+  {
+   "id": "manual",
+   "name": "Manual",
+   "keywords": [
+    "table of contents",
+    "chapter",
+    "handbook",
+    "operating procedures"
+   ],
+   "strong": [
+    "user manual",
+    "instruction manual",
+    "employee handbook",
+    "owner's manual"
+   ],
+   "anti": [],
+   "file": [
+    "manual",
+    "handbook"
+   ],
+   "pattern": "Manual_{description}",
+   "folder": "TOWN-FORMS-AND-INFO"
+  },
+  {
+   "id": "minutes-bor",
+   "name": "Minutes - Board of Review",
+   "keywords": [
+    "board of review",
+    "open book",
+    "motion to adjourn",
+    "motion carried",
+    "seconded"
+   ],
+   "strong": [
+    "board of review minutes"
+   ],
+   "anti": [],
+   "file": [
+    "bor minutes"
+   ],
+   "pattern": "Minutes_BOR_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "minutes-pc",
+   "name": "Minutes - Planning Commission",
+   "keywords": [
+    "planning commission",
+    "conditional use",
+    "motion to adjourn",
+    "motion carried",
+    "seconded"
+   ],
+   "strong": [
+    "planning commission minutes",
+    "pc minutes"
+   ],
+   "anti": [],
+   "file": [
+    "pc minutes"
+   ],
+   "pattern": "Minutes_PC_{YYYYMMDD}",
+   "folder": "08_"
+  },
+  {
+   "id": "minutes-rtbm",
+   "name": "Minutes - Regular Town Board Meeting",
+   "keywords": [
+    "meeting called to order",
+    "motion to adjourn",
+    "motion carried",
+    "seconded",
+    "roll call",
+    "aye",
+    "approved the minutes",
+    "members present"
+   ],
+   "strong": [
+    "regular town board meeting minutes",
+    "minutes of the regular",
+    "regular town board meeting"
+   ],
+   "anti": [
+    "special town board meeting"
+   ],
+   "file": [
+    "rtbm minutes",
+    "minutes rtbm"
+   ],
+   "pattern": "Minutes_RTBM_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "minutes-stbm",
+   "name": "Minutes - Special Town Board Meeting",
+   "keywords": [
+    "meeting called to order",
+    "motion to adjourn",
+    "motion carried",
+    "seconded",
+    "roll call",
+    "members present"
+   ],
+   "strong": [
+    "special town board meeting",
+    "special meeting minutes",
+    "special session"
+   ],
+   "anti": [],
+   "file": [
+    "stbm minutes",
+    "minutes stbm"
+   ],
+   "pattern": "Minutes_STBM_{YYYYMMDD}",
+   "folder": "01_"
+  },
+  {
+   "id": "minutes-wtlc",
+   "name": "Minutes - Lakes Committee (WTLC)",
+   "keywords": [
+    "member lakes",
+    "fisheries",
+    "shorelines",
+    "eurasian water milfoil",
+    "motion to adjourn",
+    "motion carried",
+    "seconded",
+    "approval of minutes",
+    "attending:"
+   ],
+   "strong": [
+    "winchester town lakes committee",
+    "wtlc"
+   ],
+   "anti": [],
+   "file": [
+    "wtlc minutes"
+   ],
+   "pattern": "Minutes_WTLC_{YYYYMMDD}",
+   "folder": "07_"
+  },
+  {
+   "id": "notice",
+   "name": "Notice",
+   "keywords": [
+    "notice",
+    "hereby given",
+    "public hearing",
+    "posted"
+   ],
+   "strong": [
+    "public notice",
+    "notice is hereby given",
+    "legal notice",
+    "notice of public hearing"
+   ],
+   "anti": [
+    "election",
+    "absentee"
+   ],
+   "file": [
+    "notice"
+   ],
+   "pattern": "Notice_{description}_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "oath",
+   "name": "Oath of Office",
+   "keywords": [
+    "oath",
+    "solemnly swear",
+    "affirm",
+    "support the constitution",
+    "faithfully discharge",
+    "election inspector",
+    "chief inspector"
+   ],
+   "strong": [
+    "oath of office",
+    "oath of election official",
+    "el-154"
+   ],
+   "anti": [],
+   "file": [
+    "oath",
+    "el-154"
+   ],
+   "pattern": "Oath_{description}_{YYYYMMDD}",
+   "folder": "03_ELECTIONS/{YYYY}"
+  },
+  {
+   "id": "ordinance",
+   "name": "Ordinance",
+   "keywords": [
+    "ordinance",
+    "section",
+    "penalty",
+    "severability",
+    "effective date",
+    "forfeiture"
+   ],
+   "strong": [
+    "ordinance no",
+    "ordinance number",
+    "be it ordained",
+    "town board of the town of winchester does ordain",
+    "severability clause"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due",
+    "bill to"
+   ],
+   "file": [
+    "ordinance"
+   ],
+   "pattern": "Ordinance_{number}_{description}_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "pay-stub",
+   "name": "Pay Stub",
+   "keywords": [
+    "net pay",
+    "pay period",
+    "pay date",
+    "ytd",
+    "federal income tax",
+    "social security",
+    "medicare",
+    "deductions",
+    "total pay",
+    "stipend"
+   ],
+   "strong": [
+    "pay stub",
+    "pay stub detail",
+    "net pay:",
+    "earnings statement"
+   ],
+   "anti": [
+    "power of attorney",
+    "invoice number",
+    "amount due",
+    "beginning balance",
+    "time clock",
+    "1st day"
+   ],
+   "file": [
+    "stub",
+    "stubs",
+    "stipend",
+    "payroll"
+   ],
+   "pattern": "Stubs_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/PAYROLL"
+  },
+  {
+   "id": "permit",
+   "name": "Permit",
+   "keywords": [
+    "permit",
+    "permit number",
+    "permit issued",
+    "right of way",
+    "driveway",
+    "excavation",
+    "road use"
+   ],
+   "strong": [
+    "driveway permit",
+    "right-of-way permit",
+    "road use permit",
+    "permit is hereby granted"
+   ],
+   "anti": [
+    "permit application",
+    "applicant signature"
+   ],
+   "file": [
+    "permit",
+    "driveway",
+    "row"
+   ],
+   "pattern": "Permit_{description}_{YYYYMMDD}",
+   "folder": "05_"
+  },
+  {
+   "id": "policy",
+   "name": "Policy",
+   "keywords": [
+    "policy",
+    "purpose",
+    "scope",
+    "effective date",
+    "procedure"
+   ],
+   "strong": [
+    "policy number",
+    "policy adopted",
+    "town of winchester policy",
+    "this policy"
+   ],
+   "anti": [
+    "invoice",
+    "premium",
+    "amount due",
+    "insurance policy",
+    "certificate holder",
+    "renewal questionnaire"
+   ],
+   "file": [
+    "policy"
+   ],
+   "pattern": "Policy_{number}_{description}_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "quote",
+   "name": "Quote",
+   "keywords": [
+    "quote",
+    "quotation",
+    "estimate",
+    "estimated cost",
+    "valid for"
+   ],
+   "strong": [
+    "price quote",
+    "quote number",
+    "estimate #",
+    "proposal"
+   ],
+   "anti": [
+    "invoice number",
+    "amount due",
+    "sealed bid"
+   ],
+   "file": [
+    "quote",
+    "estimate"
+   ],
+   "pattern": "Quote_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/INVOICES-AND-RECEIPTS"
+  },
+  {
+   "id": "receipt",
+   "name": "Receipt",
+   "keywords": [
+    "receipt",
+    "payment received",
+    "paid in full",
+    "thank you for your payment",
+    "payment amount",
+    "confirmation"
+   ],
+   "strong": [
+    "receipt number",
+    "payment confirmation",
+    "receipt of payment",
+    "transaction confirmation"
+   ],
+   "anti": [
+    "amount due",
+    "please remit"
+   ],
+   "file": [
+    "receipt",
+    "confirmation",
+    "reimb"
+   ],
+   "pattern": "Receipt_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/INVOICES-AND-RECEIPTS"
+  },
+  {
+   "id": "report",
+   "name": "Report",
+   "keywords": [
+    "report",
+    "annual report",
+    "monthly report",
+    "quarterly report",
+    "summary",
+    "statistics"
+   ],
+   "strong": [
+    "annual report",
+    "status report",
+    "progress report"
+   ],
+   "anti": [
+    "invoice number",
+    "pay stub",
+    "treasurer's report",
+    "inspection report"
+   ],
+   "file": [
+    "report",
+    "stats"
+   ],
+   "pattern": "Report_{description}_{YYYYMMDD}",
+   "folder": "07_"
+  },
+  {
+   "id": "resignation",
+   "name": "Resignation",
+   "keywords": [
+    "resign",
+    "effective immediately",
+    "last day",
+    "stepping down"
+   ],
+   "strong": [
+    "letter of resignation",
+    "resign my position",
+    "my resignation"
+   ],
+   "anti": [],
+   "file": [
+    "resignation"
+   ],
+   "pattern": "Resignation_{description}_{YYYYMMDD}",
+   "folder": "06_CORRESPONDENCE/{YYYY}"
+  },
+  {
+   "id": "resolution",
+   "name": "Resolution",
+   "keywords": [
+    "resolution",
+    "whereas",
+    "resolved",
+    "adopted",
+    "town board"
+   ],
+   "strong": [
+    "be it resolved",
+    "now therefore be it resolved",
+    "resolution no",
+    "resolution number"
+   ],
+   "anti": [
+    "invoice",
+    "amount due",
+    "payment due",
+    "bill to",
+    "statement date",
+    "beginning balance"
+   ],
+   "file": [
+    "resolution",
+    "res "
+   ],
+   "pattern": "Resolution_{number}_{description}_{YYYYMMDD}",
+   "folder": "02_"
+  },
+  {
+   "id": "resume",
+   "name": "Resume",
+   "keywords": [
+    "experience",
+    "education",
+    "skills",
+    "references",
+    "employment history"
+   ],
+   "strong": [
+    "resume",
+    "curriculum vitae",
+    "work experience"
+   ],
+   "anti": [],
+   "file": [
+    "resume"
+   ],
+   "pattern": "Resume_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/PERSONNEL-FILES"
+  },
+  {
+   "id": "tax-form",
+   "name": "Tax Form",
+   "keywords": [
+    "filing status",
+    "withholding",
+    "1099",
+    "941",
+    "940",
+    "tax return",
+    "internal revenue service",
+    "irs"
+   ],
+   "strong": [
+    "employee's withholding certificate",
+    "form w-4",
+    "form 941",
+    "notice of unpaid tax"
+   ],
+   "anti": [
+    "request for taxpayer identification"
+   ],
+   "file": [
+    "w4",
+    "w-4",
+    "irs",
+    "941",
+    "1099"
+   ],
+   "pattern": "Form_{number}_{description}_{YYYYMMDD}",
+   "folder": "10_INTERNAL-ADMIN/PERSONNEL-FILES"
+  },
+  {
+   "id": "timesheet",
+   "name": "Timesheet",
+   "keywords": [
+    "regular time",
+    "extra time",
+    "1st day",
+    "2nd day",
+    "net wages",
+    "regular hrs",
+    "time rate pay",
+    "hours worked",
+    "time period",
+    "employee name"
+   ],
+   "strong": [
+    "timesheet",
+    "time sheet",
+    "time clock",
+    "time card"
+   ],
+   "anti": [
+    "pay stub detail",
+    "period beginning",
+    "social security"
+   ],
+   "file": [
+    "timesheet",
+    "ts",
+    "time period",
+    "employee name"
+   ],
+   "pattern": "Timesheet_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/DISBURSEMENTS/PAYROLL"
+  },
+  {
+   "id": "voter-registration",
+   "name": "Voter Registration",
+   "keywords": [
+    "voter",
+    "registration",
+    "proof of residence",
+    "municipal clerk",
+    "ward"
+   ],
+   "strong": [
+    "wisconsin voter registration application",
+    "el-131",
+    "voter registration"
+   ],
+   "anti": [
+    "absentee ballot"
+   ],
+   "file": [
+    "voter reg",
+    "el-131"
+   ],
+   "pattern": "Application_Voter-Registration-{description}_{YYYYMMDD}",
+   "folder": "03_ELECTIONS/{YYYY}"
+  },
+  {
+   "id": "w9",
+   "name": "W-9",
+   "keywords": [
+    "taxpayer identification number",
+    "employer identification number",
+    "backup withholding",
+    "exempt payee",
+    "certification"
+   ],
+   "strong": [
+    "request for taxpayer identification number",
+    "form w-9"
+   ],
+   "anti": [],
+   "file": [
+    "w-9",
+    "w9"
+   ],
+   "pattern": "Form_W-9_{description}_{YYYYMMDD}",
+   "folder": "04_FINANCIAL/TAX-RECORDS"
+  }
+ ]
+}
