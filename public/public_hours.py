@@ -13,9 +13,13 @@ notes and publishes what the website needs to public/hours.json:
   closed    days closed with Close office: {date: reason}
   holidays  federal holidays (observed) for this year and next: {date: name}
   phone     the office phone number
+  banners   the window sign's own banner for each of the next 14 days: {date: {kind, of, lines, big}},
+            worked out with the newest sign_status.py in sign-updates/, so the website shows exactly
+            the banner the sign shows (Luke, Dec 23 2026: "only ever the banner that's showing on
+            the sign"). A day with no banner isn't listed.
 
-The website's hours box (public/hours-block.html) works out any week from these, so the file
-only needs committing when something in it changes. Only what the window sign already shows
+The website's hours box (public/hours-block.html) shows today's banner from "banners" and nothing
+else; the file only needs committing when something in it changes. Only what the window sign already shows
 goes in. Runs after every portal sync and on an hourly backup timer (public_hours.yml).
 No Claude and no credits.
 
@@ -24,6 +28,8 @@ No Claude and no credits.
 """
 
 import datetime as dt
+import glob
+import importlib.util
 import json
 import os
 import sys
@@ -42,6 +48,8 @@ DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 DEFAULT_USUAL = {"office": {"days": ["Monday"], "from": "10:00", "to": "13:00"},
                  "phone": {"days": ["Monday", "Wednesday", "Thursday", "Friday"], "from": "09:00", "to": "15:00"}}
 KEEP_PAST_DAYS = 14
+BANNER_DAYS = 14
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 # ---------------------------------------------------------------- federal holidays (same rules as the sign)
@@ -150,7 +158,35 @@ def build(hours_note, closure_note, today):
     for y in (today.year, today.year + 1):
         hol.update({d.isoformat(): n for d, n in federal_holidays(y).items() if d >= cut})
     return {"usual": usual, "changes": changes, "closed": dict(sorted(closed.items())),
-            "holidays": dict(sorted(hol.items())), "phone": PHONE}
+            "holidays": dict(sorted(hol.items())), "phone": PHONE,
+            "banners": sign_banners(hours_note, closure_note, today)}
+
+
+def sign_module():
+    """The newest sign_status.py in sign-updates/ (the one the sign runs once its updates are in)."""
+    found = sorted(glob.glob(os.path.join(REPO, "sign-updates", "[0-9][0-9][0-9][0-9]-*", "files", "sign_status.py")))
+    if not found:
+        raise RuntimeError("no sign_status.py in sign-updates/")
+    spec = importlib.util.spec_from_file_location("sign_status_for_web", found[-1])
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sign_banners(hours_note, closure_note, today, days=BANNER_DAYS):
+    """The window sign's banner for each day from today on: the sign's own build_days(), with its
+    default settings (the same as config.json's office_status) and the hub's two notes."""
+    m = sign_module()
+    s = m.load_settings()
+    hours = m.clean_hours(hours_note) if isinstance(hours_note, dict) else None
+    closure = m.clean_closure(closure_note)
+    s = m.apply_usual(s, hours)
+    out = {}
+    for k, v in m.build_days(s, closure, today, hours).items():
+        d = dt.date.fromisoformat(k)
+        if today <= d <= today + dt.timedelta(days=days) and v.get("lines"):
+            out[k] = {"kind": v.get("kind"), "of": v.get("of"), "lines": v["lines"], "big": v.get("big", 1)}
+    return out
 
 
 def needs_commit(new, old):
