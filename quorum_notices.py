@@ -4,7 +4,7 @@ no API credits: it runs on GitHub with Microsoft Graph.
 
 HOW IT WORKS
   1. A board member opens the "Quorum Notices" list on the Town Board SharePoint site
-     (TownBoardMeetings) and adds a row: the meeting or event, who is hosting it, when,
+     (/sites/TownBoard) and adds a row: the meeting or event, who is hosting it, when,
      where, a short description and their title. "What to do" starts on "Post it".
      Less than 24 hours before the meeting it won't post without a "Good cause" reason (printed
      on the notice), and never less than 2 hours before (Wis. Stat. 19.84(3)).
@@ -55,7 +55,7 @@ except ImportError:  # the pure helpers are tested without it
 
 # ── Settings (successor-editable) ─────────────────────────────────────
 HOST           = "townofwinchester54557.sharepoint.com"
-LIST_SITE      = "/sites/TownBoardMeetings"     # where board members add rows
+LIST_SITE      = "/sites/TownBoard"             # where board members add rows (same site the sync reads)
 LIST_NAME      = "Quorum Notices"
 NOTICE_SITE    = "/sites/Governance"
 NOTICE_LIBRARY = "Notices"
