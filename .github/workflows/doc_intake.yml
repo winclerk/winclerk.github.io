@@ -11,8 +11,6 @@ name: Document intake
 # Nothing is committed and logs show counts only (public repo).
 
 on:
-  push:
-    branches: [claude/doc-intake]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -61,8 +59,8 @@ jobs:
           AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          DRY_RUN:             ${{ (github.event_name == 'push' || inputs.dry_run) && '1' || '' }}
-          MAX_NEW:             ${{ (github.event_name == 'push' || inputs.read_all) && '400' || '' }}
+          DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
+          MAX_NEW:             ${{ inputs.read_all && '400' || '' }}
         run: python doc_intake.py
 
       - name: Email the Clerk if this run failed

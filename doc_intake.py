@@ -82,7 +82,7 @@ MAX_NEW_PER_RUN   = int(os.environ.get("MAX_NEW") or 40)   # files read per run 
 MAX_BYTES         = 25 * 1024 * 1024
 TEXT_PAGES        = 4           # pages read for text
 OCR_PAGES         = 2           # pages read with Tesseract when a page has no text
-TEXT_KEEP         = 1500        # characters kept per file for the hub's "What it says" line
+TEXT_KEEP         = 400         # characters kept per file for the hub's "What it says" line
 LOG_KEEP          = 500
 SKIP_FOLDER_NAMES = {"INBOUND-SCANS", "INBOUND-SCANS-REVIEW", "PROCESSED", "QB-BACKUPS",
                      "How-to screen recordings", "CLAUDE REFERENCE FILES", ".trashbox", "Processed"}
@@ -804,7 +804,8 @@ def main():
     if inbox is None:
         print("No INBOUND-SCANS folder; nothing to do.")
         return
-    inbox_id = (g.by_path(INBOX) or {}).get("id")
+    inbox_item = g.by_path(INBOX) or {}
+    inbox_id = inbox_item.get("id")
     files = [f for f in inbox if "file" in f and not f["name"].startswith(".")]
     inbox_ids = {f["id"] for f in files}
     print(f"Files in INBOUND-SCANS: {len(files)}")
@@ -922,7 +923,7 @@ def main():
     print("Flags: " + ", ".join(f"{k} {v}" for k, v in sorted(flags.items())))
 
     queue.update({"_help": "Suggestions for the files in INBOUND-SCANS, shown in the Clerk Hub's Documents section. Rebuilt by doc_intake.py; edit in the hub, not here.",
-                  "at": utc_now(), "unread": len(new) - len(todo), "types": [{"id": t["id"], "name": t["name"], "pattern": t["pattern"]} for t in types]})
+                  "at": utc_now(), "unread": len(new) - len(todo), "inbox_url": inbox_item.get("webUrl", ""), "types": [{"id": t["id"], "name": t["name"], "pattern": t["pattern"]} for t in types]})
     if changed or not DRY_RUN:
         g.put_json((REVIEW, QUEUE_FILE), queue)
         g.put_json((REVIEW, LEARNED_FILE), learned)
