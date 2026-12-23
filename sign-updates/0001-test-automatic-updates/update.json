@@ -1,0 +1,6 @@
+{
+  "title": "Test that automatic updates reach the sign (changes nothing)",
+  "when": "anytime",
+  "restart": "none",
+  "timeout_minutes": 2
+}
