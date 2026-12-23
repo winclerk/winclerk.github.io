@@ -872,7 +872,8 @@ def main():
                 if e.get("isOrganizer") and MT.JOIN_URL_RE.match(((e.get("onlineMeeting") or {}).get("joinUrl") or ""))]
         urls.sort(key=lambda e: not (e.get("subject") or "").startswith(MT.TEST_TAG))
         if not urls:
-            print("Meeting roles check: no Teams meeting you organize in the next 60 days to check with")
+            print(f"Meeting roles check: no Teams meeting you organize in the next 60 days to check with "
+                  f"(calendar {ev.status_code}, {len(ev.json().get('value', [])) if ev.ok else 0} events)")
             return
         flt = "JoinWebUrl eq '" + urls[0]["onlineMeeting"]["joinUrl"].replace("'", "''") + "'"
         r = g.get(f"/users/{SEND_FROM}/onlineMeetings", {"$filter": flt}, raw=True)
