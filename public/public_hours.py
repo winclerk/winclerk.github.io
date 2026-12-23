@@ -167,6 +167,7 @@ def sign_module():
     found = sorted(glob.glob(os.path.join(REPO, "sign-updates", "[0-9][0-9][0-9][0-9]-*", "files", "sign_status.py")))
     if not found:
         raise RuntimeError("no sign_status.py in sign-updates/")
+    sys.dont_write_bytecode = True      # leave no __pycache__ in sign-updates/
     spec = importlib.util.spec_from_file_location("sign_status_for_web", found[-1])
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
