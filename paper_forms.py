@@ -812,9 +812,17 @@ CONFIDENTIAL = ("Tax returns are confidential. Under Section VI.L of Ordinance 2
                 "requires.")
 
 
+def quarterly_year(d):
+    """The tax year printed in the corner box. In January the return due is the 4th quarter of the
+       year before (due January 31), so January shows last year; February on shows this year.
+       The workflow rebuilds on the 1st of each month, so the box changes by itself."""
+    return d.year - 1 if d.month == 1 else d.year
+
+
 def build_quarterly(path, d, total=None):
     pct = f"{QR_TAX_RATE * 100:g}%"
-    f = Form(path, "Accommodations Tax Quarterly Return", "quarterly return", None, "Tax year", "", total)
+    f = Form(path, "Accommodations Tax Quarterly Return", "quarterly return", None, "Tax year",
+             str(quarterly_year(d)), total)
     f.header()
     f.before_box(["Every line is filled in. A return must be filed each quarter, even if no tax is due.",
                   "A check or money order for line 7 is enclosed, payable to the Town of Winchester.",

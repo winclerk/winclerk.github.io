@@ -6,7 +6,7 @@ name: Build paper license applications
 #  - Runs when the script, the license settings or the fees change on main.
 #  - Runs on the 1st of each month at about 6 a.m. Central, so the year printed
 #    in each form's corner box moves on by itself (dog and accommodations in
-#    December, operator's in July).
+#    December, operator's in July, the quarterly return's tax year in February).
 #  - Anyone with repo access can run it now: Actions > this workflow > Run workflow.
 # No secrets and no Claude: it only draws PDFs from files in this repository.
 # The PDFs are public at https://records.winchesterwi.com/forms/paper/
