@@ -85,6 +85,20 @@
     @media (hover: hover) and (pointer: fine) {
       .cp-btn:not(:disabled):hover { background: var(--tl); border-color: var(--tm); }
     }
+    /* Zoom: - and + make the sign bigger or smaller. Bigger than the usual size,
+       the list moves under the sign so the sign can use the page's full width. */
+    .cp-zoom { display: inline-flex; align-items: center; gap: 4px; }
+    .cp-zoom[hidden] { display: none; }
+    .cp-zoom .cp-btn { padding: 0; width: 44px; }
+    .cp-zoom-level {
+      min-width: 44px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .cp-wrap.is-zoomed { grid-template-columns: 1fr; }
+    .cp-wrap.is-zoomed .cp-sign-col { margin: 0 auto; }
     .cp-where {
       font-size: 12px;
       color: var(--text-muted);
@@ -194,7 +208,7 @@
 <div class="hero">
   <div class="hero-label">Town Hall window sign</div>
   <h1>Current Postings</h1>
-  <p>A live view of the sign in the Town Hall window. It shows the same agendas, notices and office notices, page by page, at the same time as the sign.</p>
+  <p>A live view of the sign in the Town Hall window. It shows the same agendas, notices and office notices, page by page, synced directly from the sign.</p>
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="index.html">Home</a>
     <span>/</span>
@@ -218,6 +232,15 @@
             <svg id="cp-play-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="0.8"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.8"/></svg>
             <span id="cp-play-label">Pause</span>
           </button>
+          <div class="cp-zoom" id="cp-zoom" role="group" aria-label="Sign size" hidden>
+            <button type="button" class="cp-btn" id="cp-zoom-out" aria-label="Make the sign smaller">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+            </button>
+            <span class="cp-zoom-level" id="cp-zoom-level" aria-live="polite">100%</span>
+            <button type="button" class="cp-btn" id="cp-zoom-in" aria-label="Make the sign bigger">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg>
+            </button>
+          </div>
           <span class="cp-where" id="cp-where"></span>
         </div>
         <div class="sr-only" aria-live="polite" id="cp-announce"></div>
@@ -272,10 +295,30 @@
   }
   function safeLink(u) { return /^https:\/\//i.test(String(u || '')) ? String(u) : ''; }
 
-  // ---------- size: the sign is 1080 x 1920, scaled to fit the column and the window
+  // ---------- size: the sign is 1080 x 1920, scaled to fit the column and the window.
+  // Zoom multiplies the usual size, up to the page's full width.
+  var wrap = document.querySelector('.cp-wrap');
+  var zoomBox = document.getElementById('cp-zoom');
+  var zoomIn = document.getElementById('cp-zoom-in');
+  var zoomOut = document.getElementById('cp-zoom-out');
+  var zoomLevel = document.getElementById('cp-zoom-level');
+  var ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+  var zoomAt = 0, shownAt = 0, topAt = 0;
+  try { var savedZoom = parseInt(localStorage.getItem('cp-sign-zoom'), 10); if (savedZoom > 0 && savedZoom < ZOOMS.length) zoomAt = savedZoom; } catch (e) {}
   function fit() {
     var byHeight = Math.floor((window.innerHeight - 140) * 9 / 16);
-    var w = Math.max(220, Math.min(360, byHeight));
+    var base = Math.max(220, Math.min(360, byHeight));
+    var room = wrap.clientWidth || base;
+    var maxZoom = 0;
+    while (maxZoom < ZOOMS.length - 1 && base * ZOOMS[maxZoom] < room) maxZoom++;
+    zoomBox.hidden = room < base * 1.2;
+    var at = zoomBox.hidden ? 0 : Math.min(zoomAt, maxZoom);
+    shownAt = at; topAt = zoomBox.hidden ? 0 : maxZoom;
+    var w = Math.floor(Math.min(room, base * ZOOMS[at]));
+    wrap.classList.toggle('is-zoomed', at > 0);
+    zoomOut.disabled = at === 0;
+    zoomIn.disabled = at >= maxZoom;
+    zoomLevel.textContent = Math.round(w / base * 100) + '%';
     document.documentElement.style.setProperty('--sign-w', w + 'px');
     var real = frame.clientWidth || w;
     frame.style.height = Math.round(real * 16 / 9) + 'px';   // for browsers without aspect-ratio
@@ -283,6 +326,13 @@
   }
   if (window.ResizeObserver) new ResizeObserver(fit).observe(frame);
   window.addEventListener('resize', fit);
+  function setZoom(step) {
+    zoomAt = Math.max(0, Math.min(topAt, shownAt + step));
+    try { localStorage.setItem('cp-sign-zoom', String(zoomAt)); } catch (e) {}
+    fit();
+  }
+  zoomIn.addEventListener('click', function () { setZoom(1); });
+  zoomOut.addEventListener('click', function () { setZoom(-1); });
   fit();
 
   function api() {
