@@ -32,40 +32,36 @@
       flex-wrap: wrap;
       gap: 12px 24px;
     }
+    /* Outline button, drawn like the three-dot button in the header */
     .postings-btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      min-height: 44px;
-      padding: 6px 16px 6px 6px;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 14px 0 12px;
       margin-left: auto;
       font-size: 14px;
       font-weight: 500;
       line-height: 1.2;
-      color: #fff;
-      background: #7F7245;
-      border-radius: 8px;
+      color: var(--tm);
+      background: transparent;
+      border: 1px solid var(--tm);
+      border-radius: 4px;
       text-decoration: none;
-      transition: background-color 150ms ease, transform 120ms ease-out;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 150ms ease, color 150ms ease, transform 120ms ease-out;
     }
-    .postings-btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: #193C3C;
-      color: #fff;
-      flex-shrink: 0;
-      transition: background-color 150ms ease;
-    }
+    .postings-btn-icon { display: inline-flex; flex-shrink: 0; }
     .postings-btn-icon svg { display: block; }
     .postings-btn:active { transform: scale(0.97); }
-    .postings-btn:focus-visible { outline: 2px solid var(--td); outline-offset: 3px; }
+    .postings-btn:focus-visible { outline: 2px solid var(--tm); outline-offset: 2px; }
     @media (hover: hover) and (pointer: fine) {
-      .postings-btn:hover { background: #193C3C; }
-      .postings-btn:hover .postings-btn-icon { background: #7F7245; }
+      .postings-btn:hover { background: var(--tm); color: #fff; }
+    }
+    /* Bigger area to tap on touch screens, without changing how it looks */
+    @media (pointer: coarse) {
+      .postings-btn::before { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
     }
     @media (max-width: 600px) {
       .hero-foot { flex-direction: column; align-items: stretch; }
