@@ -514,13 +514,23 @@ class Graph:
             return None
         return r.json()
 
+    def organizer_id(self, join_url):
+        """Teams' onlineMeetings API wants the Clerk's user ID (a GUID), not the address. The join link
+        carries it (context Oid); otherwise ask Graph."""
+        oid = MT.organizer_oid(join_url)
+        if oid:
+            return oid
+        r = self.get(f"/users/{SEND_FROM}", {"$select": "id"}, raw=True)
+        return r.json().get("id", "") if r.ok else ""
+
     def find_online_meeting(self, join_url, meeting_id=""):
         """GET onlineMeetings by join link, or by Meeting ID if Teams won't take the link."""
+        self.oid = self.organizer_id(join_url) or SEND_FROM
         flt = "JoinWebUrl eq '" + join_url.replace("'", "''") + "'"
-        r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, params={"$filter": flt}, timeout=60)
-        if r.status_code == 400 and meeting_id:
+        r = requests.get(f"{GRAPH}/users/{self.oid}/onlineMeetings", headers=self.h, params={"$filter": flt}, timeout=60)
+        if (r.status_code == 400 or (r.ok and not r.json().get("value"))) and meeting_id:
             mid = re.sub(r"\D", "", meeting_id)
-            r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, timeout=60,
+            r = requests.get(f"{GRAPH}/users/{self.oid}/onlineMeetings", headers=self.h, timeout=60,
                              params={"$filter": f"joinMeetingIdSettings/joinMeetingId eq '{mid}'"})
         return r
 
@@ -543,7 +553,7 @@ class Graph:
             body = {"participants": {"attendees": [dict(p, role=role) if p.get("_set") else p for p in people]}}
             for p in body["participants"]["attendees"]:
                 p.pop("_set", None)
-            r = requests.patch(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings/{urllib.parse.quote(meeting['id'], safe='')}",
+            r = requests.patch(f"{GRAPH}/users/{self.oid}/onlineMeetings/{urllib.parse.quote(meeting['id'], safe='')}",
                                headers=dict(self.h, **{"Content-Type": "application/json"}), json=body, timeout=60)
             if r.ok:
                 return "ok" if role == "coorganizer" else "presenter"
@@ -897,7 +907,9 @@ def main():
                 why = " " + str(err.get("code") or "")[:40] + ": " + msg
             except ValueError:
                 pass
-        print(f"Meeting roles check: {'allowed' if r.status_code < 400 else 'not allowed'} ({r.status_code}{why})")
+        found = r.ok and bool(r.json().get("value"))
+        print(f"Meeting roles check: {'allowed' if found else 'not allowed'} ({r.status_code}{why}"
+              + ("" if found or not r.ok else ", meeting not found") + ")")
         return
     notes = g.waiting_notes()
     print(f"Notes waiting: {len(notes)}")

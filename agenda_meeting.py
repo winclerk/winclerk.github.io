@@ -149,6 +149,13 @@ def join_details(event):
     return url, meeting_id, (pas.group(1) if pas else "")
 
 
+def organizer_oid(join_url):
+    """The organizer's user ID from a meetup-join link's context ({"Tid":..,"Oid":..}), or ''."""
+    from urllib.parse import unquote
+    m = re.search(r'"Oid"\s*:\s*"([0-9a-fA-F-]{36})"', unquote(join_url or ""))
+    return m.group(1) if m else ""
+
+
 def same_start(event, start_utc):
     s = ((event or {}).get("start") or {}).get("dateTime") or ""
     try:

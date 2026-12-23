@@ -73,6 +73,8 @@ ev = {"onlineMeeting": {"joinUrl": JOIN},
       "body": {"content": '<span>Meeting ID:</span> <span>\r\n273 127 732 484 482</span><br><span>Passcode:</span> <span>Nq2XW7Ct</span>'}}
 check(MT.join_details(ev) == (JOIN, "273 127 732 484 482", "Nq2XW7Ct"), "join link, ID and passcode")
 check(MT.join_details({"onlineMeeting": {"joinUrl": "https://evil.example/x"}})[0] == "", "only a Teams join link")
+check(MT.organizer_oid("https://teams.microsoft.com/l/meetup-join/19%3ameeting_X%40thread.v2/0?context=%7b%22Tid%22%3a%22c44a66b3-31a3-48da-8f74-ddbcc0ede07e%22%2c%22Oid%22%3a%22b412d163-9fe1-41a6-bf11-1b6690bf92ab%22%7d")
+      == "b412d163-9fe1-41a6-bf11-1b6690bf92ab" and MT.organizer_oid(JOIN) == "", "organizer ID from the join link")
 check(MT.join_details({"onlineMeeting": {"joinUrl": "https://teams.microsoft.com/meet/2885824531228205?p=abc"}})[0] != "", "new short Teams links too")
 
 start = datetime(2027, 1, 6, 16, 0, tzinfo=timezone.utc)
