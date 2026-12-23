@@ -256,6 +256,13 @@ function baseKey(filename) {
   return (filename || '').toLowerCase().replace(/[_\-\s]*draft/g, '').replace(/\s+\(\d+\)/g, '');
 }
 
+// Lower-case filenames filed with a meeting, in its own documents and subfolders.
+function meetingFiles(m) {
+  const names = new Set((m.documents || []).map(d => (d.filename || '').toLowerCase()));
+  (m.subfolders || []).forEach(sf => (sf.documents || []).forEach(d => names.add((d.filename || '').toLowerCase())));
+  return names;
+}
+
 function collectItems(data) {
   const meetings = data.meetings || [];
   const byDate = {};
@@ -276,7 +283,12 @@ function collectItems(data) {
       if (kind.body === 'Town Board' && byDate[date]) {
         const wantSpecial = /Special/.test(kind.label);
         const wantRegular = /Regular/.test(kind.label);
-        meeting = byDate[date].find(x => (wantSpecial && x.type === 'special') || (wantRegular && x.type === 'regular'))
+        // Several meetings can share a date (e.g. a morning special meeting
+        // and an evening budget hearing). A meeting that has this very file
+        // filed with it is the one it belongs to; otherwise match by type.
+        const fname = (doc.filename || '').toLowerCase();
+        meeting = byDate[date].find(x => meetingFiles(x).has(fname))
+               || byDate[date].find(x => (wantSpecial && x.type === 'special') || (wantRegular && x.type === 'regular'))
                || byDate[date][0];
       }
       raw.push({
