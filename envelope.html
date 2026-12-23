@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Print an envelope · Town of Winchester</title>
+<!--
+  Envelope printer for the Clerk Hub (Dec 2026).
+  The Hub's "Print envelope" links open this page with the recipient in the address after "#",
+  for example  envelope.html#s=10&to=Jane%20Doe%0A123%20Main%20St%0AWinchester%2C%20WI%2054557
+    s  = 10 (a #10 envelope, 4 1/8 x 9 1/2 in) or 9x13 (a 9 x 13 in clasp envelope)
+    to = the name and address, one line each
+  The part after "#" stays in this browser: it is never sent to GitHub or anyone else.
+  Everything runs here in the page; nothing is saved except the return-address and line-up
+  choices, which this browser remembers.
+  Look: Electrolize in Winchester teal (#00505A), recipient block centered on the envelope,
+  optional Town return address top left. No logo, so no box can show around one.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Electrolize&family=Inter:wght@400;500&display=swap">
+<style id="pagesize">@page { size: 9.5in 4.125in; margin: 0; }</style>
+<style>
+:root { --teal: #00505A; --deep: #193C3C; --tint: #E6F0F1; --line: #C9D6D4; --ink: #1a1a1a; --muted: #555; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f5f7f7; }
+header { background: var(--deep); color: #fff; padding: 14px 20px; border-bottom: 3px solid #A59664; }
+header h1 { font: 400 24px/1.2 Electrolize, "Segoe UI", sans-serif; margin: 0; letter-spacing: .01em; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 24px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+form { display: grid; gap: 18px; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+legend, label.top { font-weight: 500; margin-bottom: 6px; padding: 0; }
+.cards { display: grid; gap: 8px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 10px 12px; cursor: pointer; min-height: 44px; }
+.card:has(input:checked) { border-color: var(--teal); background: var(--tint); }
+.card input { margin: 4px 0 0; accent-color: var(--teal); width: 18px; height: 18px; flex: none; }
+.card small { display: block; color: var(--muted); font-size: 13px; }
+textarea { font: 16px/1.45 Inter, "Segoe UI", sans-serif; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; resize: vertical; min-height: 140px; }
+textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 3px solid #E0B44C; outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 14px; margin: 0; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--teal); flex: none; margin: 0; }
+button { font: 500 16px/1 Inter, "Segoe UI", sans-serif; min-height: 48px; padding: 12px 22px; border-radius: 6px; border: 1px solid var(--teal); background: var(--teal); color: #fff; cursor: pointer; }
+button:hover { background: var(--deep); }
+.msg { margin: 0; font-size: 14px; color: #A32D2D; }
+.side h2 { font: 400 18px/1.2 Electrolize, sans-serif; color: var(--teal); margin: 0 0 10px; }
+.stage { width: 100%; overflow: hidden; }
+.tips { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+
+/* the envelope itself, drawn at its real size and scaled down on screen */
+.env { position: relative; background: #fff; color: var(--teal); font-family: Electrolize, "Segoe UI", sans-serif; transform-origin: 0 0;
+       box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.08); overflow: hidden; }
+.env.s10 { width: 9.5in; height: 4.125in; }
+.env.s913 { width: 13in; height: 9in; background: #E9D2A6; }   /* manila on screen only */
+.ret { position: absolute; top: .4in; left: .45in; line-height: 1.25; white-space: pre; }
+.s10 .ret { font-size: 10pt; }
+.s913 .ret { font-size: 13pt; top: .6in; left: .7in; }
+.to { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.to div { line-height: 1.3; white-space: pre; text-align: left; }
+.to.center div { text-align: center; }
+.s10 .to div { font-size: 14pt; }
+.s913 .to div { font-size: 22pt; }
+
+@media print {
+  header, form, .side h2, .tips, .msg { display: none !important; }
+  html, body { background: #fff !important; }
+  main { display: block; padding: 0; max-width: none; }
+  .stage { overflow: visible; height: auto !important; }
+  .env { transform: none !important; box-shadow: none !important; background: #fff !important; }
+}
+</style>
+</head>
+<body>
+<header><h1>Print an envelope</h1></header>
+<main>
+  <form id="f" autocomplete="off">
+    <fieldset>
+      <legend>Envelope</legend>
+      <div class="cards">
+        <label class="card"><input type="radio" name="size" id="s10" value="10" checked><span>#10<small>4⅛ × 9½ in</small><small>Dog licenses</small></span></label>
+        <label class="card"><input type="radio" name="size" id="s913" value="9x13"><span>9 × 13 clasp<small>Operator, accommodations, liquor licenses</small></span></label>
+      </div>
+    </fieldset>
+    <div>
+      <label class="top" for="to">Send to</label>
+      <textarea id="to" rows="5" spellcheck="false" aria-describedby="toHint"></textarea>
+      <p class="hint" id="toHint">Name on the first line, then the street or PO box, then city, state and ZIP. Each line prints as you see it here.</p>
+    </div>
+    <div>
+      <label class="check"><input type="checkbox" id="ret" checked><span>Print the Town return address</span></label>
+      <label class="check"><input type="checkbox" id="mid"><span>Center each line of the address</span></label>
+    </div>
+    <div>
+      <button type="submit" id="go">Print envelope</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </form>
+  <section class="side" aria-label="Preview">
+    <h2>Preview</h2>
+    <div class="stage" id="stage">
+      <div class="env s10" id="env" aria-hidden="true">
+        <div class="ret" id="retText">Town of Winchester
+7228 County Hwy W
+Winchester, WI 54557</div>
+        <div class="to" id="toBox"><div id="toText"></div></div>
+      </div>
+    </div>
+    <ul class="tips">
+      <li>Load one envelope the way your printer's envelope guide shows. Try plain paper first if it's a new box.</li>
+      <li>In the print window, check that the paper size shows the envelope and the scale is 100% (Default). Turn off headers and footers.</li>
+      <li>The colored background is only on screen. Nothing but the text prints.</li>
+    </ul>
+  </section>
+</main>
+<script>
+{
+const SIZES = {
+  "10":   { cls: "s10",  page: "9.5in 4.125in", maxW: 0.78, maxH: 0.55 },
+  "9x13": { cls: "s913", page: "13in 9in",      maxW: 0.78, maxH: 0.6 },
+};
+const $ = id => document.getElementById(id);
+const env = $("env"), stage = $("stage"), toText = $("toText"), toBox = $("toBox"), ta = $("to");
+const store = {
+  get(k){ try { return localStorage.getItem("wchEnv." + k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem("wchEnv." + k, v); } catch(e){} },
+};
+
+// read the recipient and size from the address after "#" (never sent to any server)
+function fromHash(){
+  let p;
+  try { p = new URLSearchParams(location.hash.replace(/^#/, "")); } catch(e){ return; }
+  const s = p.get("s");
+  if(s && SIZES[s]) $(s === "10" ? "s10" : "s913").checked = true;
+  const to = p.get("to");
+  if(to != null) ta.value = clean(to);
+}
+function clean(t){
+  return String(t).replace(/\r/g, "").split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 8).join("\n");
+}
+const size = () => (document.querySelector("input[name=size]:checked") || $("s10")).value;
+
+function draw(){
+  const s = SIZES[size()];
+  env.className = "env " + s.cls;
+  $("pagesize").textContent = "@page { size: " + s.page + "; margin: 0; }";
+  $("retText").hidden = !$("ret").checked;
+  toBox.classList.toggle("center", $("mid").checked);
+  toText.textContent = clean(ta.value);
+  // shrink a long name or address so it stays inside the middle of the envelope
+  toText.style.fontSize = "";
+  const base = parseFloat(getComputedStyle(toText).fontSize);
+  let fs = base;
+  while(fs > base * 0.55 && (toText.scrollWidth > env.offsetWidth * s.maxW || toText.scrollHeight > env.offsetHeight * s.maxH)){
+    fs -= 0.5; toText.style.fontSize = fs + "px";
+  }
+  fit();
+}
+function fit(){
+  const k = Math.min(1, stage.clientWidth / env.offsetWidth);
+  env.style.transform = k < 1 ? "scale(" + k + ")" : "";
+  stage.style.height = (env.offsetHeight * k) + "px";
+}
+
+$("ret").checked = store.get("ret") !== "0";
+$("mid").checked = store.get("mid") === "1";
+fromHash();
+window.addEventListener("hashchange", () => { fromHash(); draw(); });
+["s10", "s913"].forEach(id => $(id).addEventListener("change", draw));
+$("ret").addEventListener("change", () => { store.set("ret", $("ret").checked ? "1" : "0"); draw(); });
+$("mid").addEventListener("change", () => { store.set("mid", $("mid").checked ? "1" : "0"); draw(); });
+ta.addEventListener("input", draw);
+const ro = new ResizeObserver(fit); ro.observe(stage);
+
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const msg = $("msg");
+  if(!clean(ta.value)){ msg.textContent = "Enter the name and address first."; ta.focus(); return; }
+  msg.textContent = "";
+  try { await document.fonts.load("14pt Electrolize"); await document.fonts.ready; } catch(e){}
+  draw();
+  window.print();
+});
+
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(draw);
+draw();
+}
+</script>
+</body>
+</html>
