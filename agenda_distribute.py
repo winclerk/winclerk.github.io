@@ -514,15 +514,24 @@ class Graph:
             return None
         return r.json()
 
-    def set_cohosts(self, join_url, addresses):
+    def find_online_meeting(self, join_url, meeting_id=""):
+        """GET onlineMeetings by join link, or by Meeting ID if Teams won't take the link."""
+        flt = "JoinWebUrl eq '" + join_url.replace("'", "''") + "'"
+        r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, params={"$filter": flt}, timeout=60)
+        if r.status_code == 400 and meeting_id:
+            mid = re.sub(r"\D", "", meeting_id)
+            r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, timeout=60,
+                             params={"$filter": f"joinMeetingIdSettings/joinMeetingId eq '{mid}'"})
+        return r
+
+    def set_cohosts(self, join_url, addresses, meeting_id=""):
         """Makes these people co-organizers of the Teams meeting behind join_url (they keep their invite).
         Needs OnlineMeetings.ReadWrite.All plus a Teams application access policy for SEND_FROM.
         Returns 'ok', 'not_allowed' or 'failed'."""
         if DRY_RUN:
             print(f"   [dry run] would make {len(addresses)} co-organizer(s)")
             return "ok"
-        flt = "JoinWebUrl eq '" + join_url.replace("'", "''") + "'"
-        r = requests.get(f"{GRAPH}/users/{SEND_FROM}/onlineMeetings", headers=self.h, params={"$filter": flt}, timeout=60)
+        r = self.find_online_meeting(join_url, meeting_id)
         if r.status_code in (401, 403):
             return "not_allowed"
         if not r.ok or not r.json().get("value"):
@@ -724,7 +733,7 @@ def do_meeting(g, settings, log, note, wait=10):
             ev = g.event(made["id"]) or ev
     url, meeting_id, passcode = MT.join_details(ev)
     if how == "made" and not test and settings["cohosts"] and url:
-        res["cohosts"] = g.set_cohosts(url, settings["cohosts"])
+        res["cohosts"] = g.set_cohosts(url, settings["cohosts"], meeting_id)
         res["cohost_count"] = len(settings["cohosts"])
     res.update({"meeting": how, "meeting_url": ev.get("webLink", ""), "meeting_id_found": bool(meeting_id),
                 "passcode_found": bool(passcode)})
@@ -867,7 +876,7 @@ def main():
         ev = requests.get(f"{GRAPH}/users/{SEND_FROM}/calendarView", headers=g.h, timeout=60,
                           params={"startDateTime": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                   "endDateTime": (now + timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                  "$select": "subject,onlineMeeting,isOrganizer,isOnlineMeeting", "$top": "100"})
+                                  "$select": "id,subject,onlineMeeting,isOrganizer,isOnlineMeeting", "$top": "100"})
         vals = ev.json().get("value", []) if ev.ok else []
         urls = [e for e in vals
                 if e.get("isOrganizer") and MT.JOIN_URL_RE.match(((e.get("onlineMeeting") or {}).get("joinUrl") or ""))]
@@ -878,8 +887,8 @@ def main():
                   f"{sum(1 for e in vals if e.get('onlineMeeting'))} with join info, {sum(1 for e in vals if e.get('isOrganizer'))} yours, "
                   f"{sum(1 for e in vals if (e.get('subject') or '').startswith(MT.TEST_TAG))} test)")
             return
-        flt = "JoinWebUrl eq '" + urls[0]["onlineMeeting"]["joinUrl"].replace("'", "''") + "'"
-        r = g.get(f"/users/{SEND_FROM}/onlineMeetings", {"$filter": flt}, raw=True)
+        full = g.event(urls[0]["id"]) if urls[0].get("id") else None
+        r = g.find_online_meeting(urls[0]["onlineMeeting"]["joinUrl"], MT.join_details(full)[1] if full else "")
         why = ""
         if not r.ok:
             try:

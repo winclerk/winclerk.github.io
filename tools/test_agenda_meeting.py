@@ -157,7 +157,7 @@ class FakeGraph:
     def put(self, parts, data, ctype):
         self.puts.append((parts, data)); return {"webUrl": "https://x/test"}
 
-    def set_cohosts(self, url, addresses):
+    def set_cohosts(self, url, addresses, meeting_id=""):
         self.cohosts = (url, list(addresses)); return getattr(self, "cohost_answer", "ok")
 
 
