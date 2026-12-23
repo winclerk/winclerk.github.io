@@ -17,7 +17,8 @@
        the clerk leave a browser out of the counts. GoatCounter's own count.js
        skips counting when localStorage "skipgc" is "t" (the same switch its
        #toggle-goatcounter link sets), on every portal page in that browser.
-       This page itself is never counted (shared.js skips it). */
+       This page itself is never counted (shared.js skips it). Town Hall kiosk
+       visits are always counted (shared.js sets allow_frame for the kiosk). */
     .tr-wrap { display: grid; gap: 20px; max-width: 720px; }
     .tr-card {
       background: var(--white);
@@ -136,7 +137,7 @@
           <span id="tr-status-text">Visits from this browser are counted.</span>
         </p>
         <button type="button" class="tr-btn" id="tr-toggle">Stop counting this browser</button>
-        <p class="tr-note">Do this once in each browser on each of your own devices, so your visits stay out of the counts. It stays that way until the browser's site data is cleared. The Town Hall kiosk is never counted.</p>
+        <p class="tr-note">Do this once in each browser on each of your own devices, so your visits stay out of the counts. It stays that way until the browser's site data is cleared. Visits from the Town Hall kiosk are always counted.</p>
       </section>
 
     </div>
