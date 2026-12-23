@@ -1,11 +1,17 @@
 /* Town Hall notice banner (winchesterwi.com). Goes with public/hours-module.html in a Beaver Builder
    HTML module. Add as a JavaScript file in Simple Custom CSS and JS: footer, front end, all pages
-   (it does nothing where the banner isn't). Same script as public/hours-block.html. */
+   (it does nothing where the banner isn't). Same script as public/hours-block.html.
+   Dec 23 2026: two or more notices on a day take turns, 10 seconds each, rolling up (Luke's pick C,
+   the same as the window sign 1.17). It also works when added to the header: it waits for the page. */
 (function(){
+ function start(){
   var URL = "https://records.winchesterwi.com/public/hours.json";
+  var TURN_MS = 10000, ROLL_MS = 350;
   var box = document.getElementById("whx"); if(!box) return;
   var ban = document.getElementById("whx-ban"), text = document.getElementById("whx-text"), art = document.getElementById("whx-art");
-  var data = null, shown = "";
+  var data = null, shown = "", shownList = "", rolling = false;
+  var all = document.createElement("span");   // screen readers get every notice at once, not each turn
+  all.className = "whx-sr"; ban.appendChild(all);
   // Icons from Lucide (lucide.dev), ISC License. Copyright (c) Lucide Contributors 2022; portions
   // Copyright (c) Cole Bemis 2013-2022 (Feather, MIT). Permission to use, copy, modify, and/or
   // distribute with or without fee is granted, provided this notice appears in all copies.
@@ -55,11 +61,38 @@
       if(l.scrollWidth > l.clientWidth + 1) l.classList.add("whx-wrap");
     }
   }
-  function draw(){
+  function good(b){ return b && Array.isArray(b.lines) && b.lines.length && b.lines.every(function(x){ return typeof x === "string"; }); }
+  function list(){   // today's notices: the day's own first, then any others ("more")
     var b = data && data.banners && data.banners[todayCentral()];
-    var ok = b && Array.isArray(b.lines) && b.lines.length && b.lines.every(function(x){ return typeof x === "string"; });
-    if(!ok){ box.hidden = true; shown = ""; return; }
-    var key = JSON.stringify(b); if(key === shown && !box.hidden) return; shown = key;
+    if(!good(b)) return [];
+    var out = [b];
+    (Array.isArray(b.more) ? b.more : []).forEach(function(m){ if(good(m)) out.push(m); });
+    return out;
+  }
+  function still(){ return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  function draw(){
+    if(rolling) return;
+    var ls = list();
+    if(!ls.length){ box.hidden = true; shown = ""; shownList = ""; return; }
+    var b = ls[Math.floor(Date.now() / TURN_MS) % ls.length];
+    var key = JSON.stringify(b), lkey = JSON.stringify(ls);
+    if(key === shown && !box.hidden) return;
+    var turn = shown !== "" && !box.hidden && ls.length > 1 && lkey === shownList && !still();
+    shown = key; shownList = lkey;
+    ban.setAttribute("aria-live", ls.length > 1 ? "off" : "polite");
+    text.setAttribute("aria-hidden", ls.length > 1 ? "true" : "false");
+    all.textContent = ls.length > 1 ? ls.map(function(x){ return x.lines.join(". "); }).join(". Also: ") : "";
+    if(turn){
+      rolling = true; ban.classList.add("whx-out");
+      setTimeout(function(){
+        try { paint(b); ban.classList.add("whx-wait"); void ban.offsetHeight; ban.classList.remove("whx-wait"); } catch(e) {}
+        setTimeout(function(){ rolling = false; }, ROLL_MS);
+      }, ROLL_MS);
+      return;
+    }
+    paint(b);
+  }
+  function paint(b){
     var big = Math.max(1, Math.min(b.lines.length - 1, +b.big || 1));
     ban.className = "whx-ban" + (kindOf(b) === "hours" ? " whx-teal" : "");
     text.textContent = "";
@@ -76,6 +109,17 @@
     box.hidden = false;
     fit();
   }
+  function syncSweep(){   // the light sweep keeps time with the clock, so a turn comes just after a sweep
+    try {
+      if(!document.getAnimations || box.hidden) return;
+      var want = Date.now() % 5000;
+      document.getAnimations().forEach(function(an){
+        if(an.animationName !== "whx-sweep" || an.currentTime == null) return;
+        var off = Math.abs(an.currentTime % 5000 - want);
+        if(off > 150 && off < 4850) an.currentTime = an.currentTime - an.currentTime % 5000 + want;
+      });
+    } catch(e) {}
+  }
   function load(){
     if(!window.fetch) return;
     fetch(URL + "?t=" + Date.now(), { cache:"no-store" })
@@ -85,5 +129,8 @@
   }
   window.addEventListener("resize", function(){ if(!box.hidden) fit(); });
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if(!box.hidden) fit(); });
-  load(); setInterval(load, 15 * 60000); setInterval(draw, 60000);   // a new day changes the banner even without a new file
+  load(); setInterval(load, 15 * 60000);
+  setInterval(function(){ draw(); syncSweep(); }, 1000);   // each turn on time; a new day changes the banner too
+ }
+ if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
