@@ -13,6 +13,7 @@ on:
         description: "Which batch to copy (final = the rest of the website records, forms = website forms, flyers = community flyers to delete later, Dec 2026)"
         type: choice
         options:
+          - "unsorted"
           - "flyers"
           - "forms"
           - "final"

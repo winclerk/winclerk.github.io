@@ -1,0 +1,22 @@
+{
+ "batch": "unsorted",
+ "files": [
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2023/11/11.20.23m.pdf",
+   "site": "/sites/RecordsArchive",
+   "library": "Shared Documents",
+   "folder": "Check - unsorted website files",
+   "name": "11.20.23m.pdf",
+   "note": "Scanned; meeting not readable"
+  },
+  {
+   "source": "https://winchesterwi.com/wp-content/uploads/2024/02/2203-05-Driveways.pdf",
+   "site": "/sites/RecordsArchive",
+   "library": "Shared Documents",
+   "folder": "Check - unsorted website files",
+   "name": "2203-05-Driveways.pdf",
+   "note": "Ordinance number on the website matches no ordinance"
+  }
+ ],
+ "skipped": {}
+}
