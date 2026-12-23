@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-paper_forms.py: builds the Town's printable license applications.
+paper_forms.py: builds the Town's printable license and permit applications.
 
-Makes four fillable PDFs in forms/paper/:
+Makes five fillable PDFs in forms/paper/:
   - Dog-License-Application.pdf
   - Operator-License-Application.pdf
   - Accommodations-Permit-Application.pdf
   - Accommodations-Tax-Quarterly-Return.pdf (has no online form yet, so no QR code)
+  - Driveway-Permit-Application.pdf (same questions as the Driveway tab at winchesterwi.com/permits)
 
 They ask everything the online forms ask, in the paper design Luke picked on
 December 19, 2026 (Claude Doc "Paper application design choices"):
@@ -497,7 +498,7 @@ class Form:
         self.y -= 4
         self.para(notice, color=SUB, gap=2)
 
-    def office_box(self, first="Entered in Hub"):
+    def office_box(self, entered="Entered in Hub"):
         h = 44
         self.need(h + 10)
         c = self.c
@@ -510,9 +511,9 @@ class Form:
         self.font("Helvetica-Bold", FS, TEAL)
         c.drawString(M + 12, top - 16, "Office use only, please don't write here")
         self.font("Helvetica", FS)
-        c.drawString(M + 12, top - 34, first)
+        c.drawString(M + 12, top - 34, entered)
         c.setStrokeColor(INK); c.setLineWidth(0.7)
-        c.line(M + 88, top - 35, M + 260, top - 35)
+        c.line(max(M + 88, M + 18 + pdfmetrics.stringWidth(entered, "Helvetica", FS)), top - 35, M + 260, top - 35)
         c.drawString(M + 290, top - 34, "Initials")
         c.line(M + 330, top - 35, M + 420, top - 35)
         self.y = top - h
@@ -872,10 +873,72 @@ def build_quarterly(path, d, total=None):
     return f.finish()
 
 
+# Driveway permit fee, from the Town Fee Schedule (Ordinance 2026-05 sets fees by the Fee Schedule).
+# The online form at winchesterwi.com/permits states the same $100.
+DRIVEWAY_FEE = 100
+
+
+def build_driveway(path, d, total=None):
+    """Asks exactly what the Driveway tab of the online form at winchesterwi.com/permits asks,
+       with the same labels, in the same order. The map pin becomes a box to sketch or describe
+       where the driveway meets the road. Board decisions (culvert required, conditions, dates)
+       are kept in the Driveway register, so the form has no Town official section."""
+    fee = money(DRIVEWAY_FEE).replace(".00", "")
+    f = Form(path, "Driveway Permit Application", "driveway", "https://winchesterwi.com/permits",
+             "Permit fee", fee, total)
+    f.header()
+    f.before_box([f"The {fee} non-refundable fee is enclosed, or you'll pay online at winchesterwi.com/permits. "
+                  f"Make checks payable to {PAYEE}.",
+                  "All five statements in part 5 are checked, and the form is signed and dated."],
+                 extra="Applications must be received before the Board meeting where they'll be considered. "
+                       "Driveways on County Highways W, J, K and O need a Vilas County permit instead.")
+    f.heading(1, "Applicant information", keep=4 * CELL_H)
+    f.row([{"label": "Full name", "name": "name"}])
+    f.row([{"label": "Mailing address", "name": "address"}])
+    f.row([{"label": "City", "w": 1.4, "name": "city"}, {"label": "State", "w": 0.6, "name": "state", "maxlen": 2},
+           {"label": "ZIP", "kind": "comb", "spec": [5], "w": 0.8, "name": "zip"}])
+    f.row([{"label": "Phone", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "phone"},
+           {"label": "Email", "w": 1.75, "name": "email"}])
+    f.heading(2, "Location information", keep=3 * CELL_H)
+    f.row([{"label": "Address or Parcel ID of property", "name": "parcel",
+            "hint": "Vilas County parcel IDs look like 28-XXXX"}])
+    f.row([{"label": "Road the driveway will access", "name": "road", "hint": "Town road name"}])
+    f.row([{"label": "Driveway will provide access to", "name": "access_to", "hint": "Home, cabin, garage, etc."},
+           {"label": "Current zoning of property", "mark": OPT, "name": "zoning",
+            "hint": "Residential, etc."}])
+    f.heading(3, "Description of proposed work", keep=4 * CELL_H)
+    f.row([{"label": "Surface material", "name": "surface", "hint": "Gravel, paved, etc."},
+           {"label": "Driveway width at property line", "name": "width", "hint": "In feet"}])
+    f.simple_choice("Does a drainage structure (culvert) currently exist?", ["Yes", "No"], name="culvert_exists")
+    f.row([{"label": "Culvert diameter", "mark": "if yes", "name": "culvert_diameter"},
+           {"label": "Culvert length", "mark": "if yes", "name": "culvert_length"},
+           {"label": "Culvert material", "mark": "if yes", "name": "culvert_material",
+            "hint": "Steel, plastic, etc."}])
+    f.row([{"label": "Contractor performing work", "mark": OPT, "w": 1.75, "name": "contractor"},
+           {"label": "Contractor phone", "mark": OPT, "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25,
+            "name": "contractor_phone"}])
+    f.heading(4, "Driveway location", keep=150,
+              intro="Mark where the driveway meets the road. Sketch it below, or describe it, "
+                    "such as the distance and direction from the nearest address or crossroad.")
+    f.row([{"label": "Where the driveway meets the road", "name": "location"}], h=120)
+    f.heading(5, "Certification", keep=5 * 24 + 20, intro="Check each statement (required).")
+    for i, t in enumerate(["I certify the information provided is accurate and complete.",
+                           "I understand work may not begin until the permit is approved by the Town Board.",
+                           "I understand the driveway should be staked out prior to inspection.",
+                           f"I understand a non-refundable {fee} fee is required with this application.",
+                           "I understand the Town reserves the right to final inspection after completion."], 1):
+        f.row([{"label": t, "kind": "check", "name": f"dw_ack{i}"}], h=24)
+    f.heading(6, "Signature", keep=130)
+    f.signature("Sign and date after checking the statements in part 5.")
+    f.office_box("Entered in Driveway register")
+    return f.finish()
+
+
 FORMS = [("Dog-License-Application.pdf", build_dog),
          ("Operator-License-Application.pdf", build_operator),
          ("Accommodations-Permit-Application.pdf", build_accommodations),
-         ("Accommodations-Tax-Quarterly-Return.pdf", build_quarterly)]
+         ("Accommodations-Tax-Quarterly-Return.pdf", build_quarterly),
+         ("Driveway-Permit-Application.pdf", build_driveway)]
 
 
 def main():
