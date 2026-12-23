@@ -3,13 +3,14 @@
    (it does nothing where the box isn't). Same script as public/hours-block.html. */
 (function(){
   var URL = "https://records.winchesterwi.com/public/hours.json";
-  var NOTICE_DAYS = 7;   // show the box when a closure, holiday or change of hours is within this many days
+  var NOTICE_DAYS = 2;   // show the box this many days before a closure, holiday or change of hours (the window sign's notice_days_before)
   var DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var box = document.getElementById("whx"); if(!box) return;
   var rows = document.getElementById("whx-rows"), range = document.getElementById("whx-range");
   var soon = document.getElementById("whx-soon"), usualP = document.getElementById("whx-usual");
   var bThis = document.getElementById("whx-this"), bNext = document.getElementById("whx-next");
+  var alertBox = document.getElementById("whx-alert"), alertMain = document.getElementById("whx-alert-main"), alertSub = document.getElementById("whx-alert-sub");
   var data = null, offset = null;
 
   function pad(n){ return (n < 10 ? "0" : "") + n; }
@@ -31,31 +32,70 @@
   function span(s){ return s && s.from && s.to ? clock(s.from) + " \u2013 " + clock(s.to) : ""; }
 
   function dayInfo(d){
-    var k = iso(d), u = data.usual || {}, name = DAYS[wd(d)];
+    var k = iso(d);
     var hol = data.holidays && data.holidays[k], ch = data.changes && data.changes[k];
     var closedWhy = data.closed && data.closed[k];
-    if(closedWhy) return { office:"", phone:"", why: closedWhy === "weather" ? "Closed due to weather" : "Closed" + (closedWhy ? ": " + closedWhy : ""), changed:true };
+    if(data.closed && Object.prototype.hasOwnProperty.call(data.closed, k)) return { office:"", phone:"", why: closedWhy === "weather" ? "Closed due to weather" : "Closed" + (closedWhy ? ": " + closedWhy : ""), changed:true };
     if(ch) return { office: span(ch.office), phone: span(ch.phone), why: !ch.office && !ch.phone ? "Closed" + (ch.note ? ": " + ch.note : hol ? ": " + hol : "") : "", note: ch.note || "", changed:true };
     if(hol) return { office:"", phone:"", why:"Closed: " + hol, holiday:true };
-    var o = u.office && (u.office.days || []).indexOf(name) >= 0 ? span(u.office) : "";
-    var p = u.phone && (u.phone.days || []).indexOf(name) >= 0 ? span(u.phone) : "";
-    return { office:o, phone:p, why:"" };
+    var us = usualOf(d);
+    return { office:us.office, phone:us.phone, why:"" };
+  }
+  function usualOf(d){
+    var u = data.usual || {}, name = DAYS[wd(d)];
+    return { office: u.office && (u.office.days || []).indexOf(name) >= 0 ? span(u.office) : "",
+             phone: u.phone && (u.phone.days || []).indexOf(name) >= 0 ? span(u.phone) : "" };
   }
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function cell(cls, label, text){ var c = el("span", cls); c.setAttribute("role", "cell"); c.appendChild(el("span", "whx-lab", label + ": ")); c.appendChild(document.createTextNode(text)); return c; }
 
   function special(d){ var i = dayInfo(d); return !!(i.changed || i.holiday); }
-  function firstNotice(today){   // the first day from today on, within NOTICE_DAYS, that isn't the usual hours
-    for(var n = 0; n <= NOTICE_DAYS; n++){ var d = add(today, n); if(special(d)) return d; }
+  function closedDay(d){ var i = dayInfo(d); return !!((i.changed || i.holiday) && !i.office && !i.phone && i.why); }
+  function reason(d){   // the banner's reason, worded like the sign's
+    var k = iso(d), hol = data.holidays && data.holidays[k], ch = data.changes && data.changes[k];
+    if(data.closed && Object.prototype.hasOwnProperty.call(data.closed, k)){ var c = data.closed[k]; return c === "weather" ? " due to weather" : c ? ": " + c : ""; }
+    if(ch) return ch.note ? ": " + ch.note : hol ? ": " + hol : "";
+    return hol ? ": " + hol : "";
+  }
+  function changeText(d){   // "Office closed \u00b7 Phone 9 AM \u2013 noon", like the sign
+    var i = dayInfo(d), u = usualOf(d), parts = [];
+    if(i.office || u.office) parts.push(i.office ? "Office " + i.office : "Office closed");
+    if(i.phone || u.phone) parts.push(i.phone ? "Phone " + i.phone : "Phone not answered");
+    return parts.join(" \u00b7 ");
+  }
+  function lastClosed(d){ while(closedDay(add(d, 1))) d = add(d, 1); return d; }
+  function reopen(last){   // when the office reopens and the phones are answered again
+    var o = null, p = null;
+    for(var n = 1; n <= 60 && !(o && p); n++){ var x = add(last, n), i = dayInfo(x); if(!o && i.office) o = x; if(!p && i.phone) p = x; }
+    if(o && p && iso(o) === iso(p)) return "Reopens " + longDate(o) + ": Office " + dayInfo(o).office + " \u00b7 Phone " + dayInfo(p).phone;
+    var out = [];
+    if(p) out.push("Phone answered " + longDate(p) + ": " + dayInfo(p).phone);
+    if(o) out.push("Office reopens " + longDate(o) + ": " + dayInfo(o).office);
+    return out.join(" \u00b7 ");
+  }
+  function notice(today){   // today's banner, or the heads-up on the NOTICE_DAYS days before, as on the sign
+    for(var n = 0; n <= NOTICE_DAYS; n++){
+      var d = add(today, n); if(!special(d)) continue;
+      var when = n === 0 ? "today" : (n === 1 ? "tomorrow, " : "") + longDate(d);
+      if(closedDay(d)){
+        var last = lastClosed(d);
+        if(n > 0 && iso(last) !== iso(d)) when += " through " + longDate(last);
+        return { day:d, kind:"closed", main:"Town Hall office closed " + when + reason(d), sub: reopen(last) };
+      }
+      return { day:d, kind:"hours", main:"Town Hall hours " + when + ": " + changeText(d), sub: dayInfo(d).note || "" };
+    }
     return null;
   }
   function draw(){
     if(!data) return;
     var today = todayCentral(), start = add(today, -wd(today));
-    var first = firstNotice(today);
-    box.hidden = !first;                                        // nothing coming up: no box
-    if(!first) return;
-    if(offset === null) offset = first >= add(start, 7) ? 1 : 0;  // open on the week that has it
+    var note = notice(today);
+    box.hidden = !note;                                         // nothing coming up: no box
+    if(!note) return;
+    alertBox.className = "whx-alert" + (note.kind === "hours" ? " whx-a-hours" : "");
+    alertMain.textContent = note.main;
+    alertSub.textContent = note.sub; alertSub.hidden = !note.sub;
+    if(offset === null) offset = note.day >= add(start, 7) ? 1 : 0;  // open on the week that has it
     start = add(start, 7 * offset);
     bThis.setAttribute("aria-pressed", offset === 0 ? "true" : "false");
     bNext.setAttribute("aria-pressed", offset === 1 ? "true" : "false");
