@@ -1,0 +1,44 @@
+name: Website hours
+
+# Publishes public/hours.json (Town Hall hours for the winchesterwi.com hours box) from the
+# Clerk Hub's "This week's hours" and Close office notes in the System Status SharePoint site.
+# Runs after every portal sync, plus an hourly backup timer (GitHub skips many scheduled runs).
+# Commits only when the hours change. See public/public_hours.py.
+on:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: public-hours
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Publish the website hours
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GH_PAT:              ${{ secrets.GH_PAT }}   # commits public/hours.json
+        run: python public/public_hours.py

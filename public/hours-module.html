@@ -1,0 +1,68 @@
+<!-- Town of Winchester Town Hall hours, Beaver Builder version: paste this into an HTML module.
+     Beaver Builder removes <script> tags, so the script is hours-box.js, added once as a JavaScript
+     file in Simple Custom CSS and JS (it does nothing on pages without this box).
+     It reads https://records.winchesterwi.com/public/hours.json, which follows the Clerk Hub's
+     "This week's hours" (Communication tab) and Close office, the same hours as the window sign.
+     The file updates after each portal sync (about once an hour in business hours). -->
+<div class="whx" id="whx">
+  <div class="whx-head">
+    <h2 class="whx-title">Town Hall hours</h2>
+    <div class="whx-weeks" role="group" aria-label="Which week">
+      <button type="button" class="whx-wk" id="whx-this" aria-pressed="true">This week</button>
+      <button type="button" class="whx-wk" id="whx-next" aria-pressed="false">Next week</button>
+    </div>
+  </div>
+  <p class="whx-range" id="whx-range" aria-live="polite">Loading the hours&hellip;</p>
+  <div class="whx-table" role="table" aria-labelledby="whx-range">
+    <div class="whx-row whx-th" role="row"><span role="columnheader">Day</span><span role="columnheader">Office</span><span role="columnheader">Phone</span></div>
+    <div id="whx-rows" role="rowgroup"></div>
+  </div>
+  <div class="whx-soon" id="whx-soon" hidden></div>
+  <p class="whx-usual" id="whx-usual"></p>
+  <p class="whx-call">Questions? Call the Town Clerk at <a id="whx-tel" href="tel:+17156862123">(715) 686-2123</a>.</p>
+</div>
+<style>
+.whx{--whx-teal:#00505A;--whx-deep:#193C3C;--whx-gold:#A59664;--whx-ink:#1E2B2B;--whx-muted:#55625F;--whx-line:#D9E1DF;--whx-tint:#E6F0F1;--whx-tan:#F5F2EC;
+  box-sizing:border-box;max-width:720px;margin:0 auto;border:1px solid var(--whx-line);border-radius:8px;overflow:hidden;background:#fff;color:var(--whx-ink);
+  font-family:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif !important;font-size:16px !important;line-height:1.45 !important;text-align:left}
+.whx *{box-sizing:border-box}
+.whx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;background:var(--whx-deep);color:#F2F5F4}
+.whx .whx-title{margin:0 !important;padding:0 !important;font-family:"Electrolize","Segoe UI",system-ui,sans-serif !important;font-weight:400 !important;font-size:24px !important;line-height:1.2 !important;color:#F2F5F4 !important;letter-spacing:.01em}
+.whx-weeks{display:flex;gap:6px}
+.whx .whx-wk{min-height:44px;padding:8px 14px !important;border:1px solid rgba(255,255,255,.45) !important;border-radius:8px !important;background:transparent !important;color:#F2F5F4 !important;font:600 14px/1.2 "Noto Sans","Segoe UI",system-ui,sans-serif !important;cursor:pointer;text-transform:none !important;letter-spacing:0 !important;box-shadow:none !important}
+.whx .whx-wk[aria-pressed="true"]{background:#F2F5F4 !important;color:var(--whx-deep) !important;border-color:#F2F5F4 !important}
+.whx .whx-wk:focus-visible{outline:3px solid var(--whx-gold);outline-offset:2px}
+.whx .whx-range{margin:0 !important;padding:12px 18px 6px !important;font-weight:600;font-size:16px !important}
+.whx-table{margin:0 18px;border:1px solid var(--whx-line);border-radius:8px;overflow:hidden}
+.whx-row{display:grid;grid-template-columns:minmax(120px,30%) minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--whx-line)}
+.whx-th{border-top:0;background:var(--whx-tint);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--whx-deep)}
+.whx-day b{display:block;font-size:16px}
+.whx-day small{display:block;font-size:13px;color:var(--whx-muted)}
+.whx-open{font-weight:700}
+.whx-off{color:var(--whx-muted)}
+.whx-lab{display:none}
+.whx-closed{grid-column:2 / span 2;font-weight:700}
+.whx-tag{grid-column:2 / span 2;justify-self:start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:#F1E6C4;color:#5B4A12}
+.whx-row.whx-today{background:var(--whx-tint)}
+.whx-row.whx-hol{background:#F6E3E3;color:#6E1A1E}
+.whx-row.whx-hol .whx-day small,.whx-row.whx-hol .whx-off{color:#6E1A1E}
+.whx-now{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--whx-teal);color:#fff;font-size:11px;font-weight:700;vertical-align:2px}
+.whx-soon{margin:12px 18px 0;padding:10px 14px;border:1px solid var(--whx-line);border-radius:8px;background:var(--whx-tan)}
+.whx-soon p{margin:0 0 4px !important;font-size:13px !important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--whx-deep)}
+.whx-soon ul{margin:0 !important;padding:0 0 0 18px !important}
+.whx-soon li{margin:2px 0 !important;font-size:15px}
+.whx .whx-usual,.whx .whx-call{margin:0 !important;padding:10px 18px 0 !important;font-size:14px !important;color:var(--whx-muted)}
+.whx .whx-call{padding-bottom:16px !important}
+.whx .whx-call a{color:var(--whx-teal) !important;font-weight:600;text-decoration:underline}
+@media (max-width:560px){
+  .whx-head{padding:12px 14px}
+  .whx-table{margin:0 12px}
+  .whx .whx-range,.whx .whx-usual,.whx .whx-call{padding-left:14px !important;padding-right:14px !important}
+  .whx-soon{margin:12px 12px 0}
+  .whx-th{display:none}
+  .whx-row{grid-template-columns:1fr;gap:2px;padding:10px 12px}
+  .whx-row:nth-child(1){border-top:0}
+  .whx-lab{display:inline;font-weight:400;color:inherit}
+  .whx-closed,.whx-tag{grid-column:1}
+}
+</style>
