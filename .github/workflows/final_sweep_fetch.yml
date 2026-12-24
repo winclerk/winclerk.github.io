@@ -1,0 +1,24 @@
+name: Final sweep - save website pages (read-only)
+on:
+  push:
+    branches: [final-sweep-scan]
+    paths: [tools/final_sweep_fetch.py, .github/workflows/final_sweep_fetch.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          python3 -u tools/final_sweep_fetch.py
+          /your-government/agendas-minutes/ /your-government/code-of-ordinances/
+          /your-government/board-agendas-minutes/ /your-government/planning-commission/
+          /your-government/lakes-committee/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-raw
+          path: out/
+          retention-days: 3
