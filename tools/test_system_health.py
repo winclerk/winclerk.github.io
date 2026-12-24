@@ -98,7 +98,7 @@ with mock.patch.dict(os.environ, env, clear=False):
         check(H.check_app_secret("tok")["state"] == "not_set_up", "no Application.Read.All and no variable: not set up")
         with mock.patch.dict(os.environ, {"AZURE_SECRET_EXPIRES": "2027-06-30"}):
             s = H.check_app_secret("tok")
-        check(s.get("source") == "variable" and s.get("expires") == "2027-06-30T00:00:00Z", "falls back to the repo variable")
+        check(s.get("source") == "variable" and s.get("expires") == "2027-06-30T05:00:00Z", "falls back to the repo variable")
         with mock.patch.dict(os.environ, {"AZURE_SECRET_EXPIRES": "June 30"}):
             check(H.check_app_secret("tok")["state"] == "bad_variable", "a mistyped variable is reported")
 

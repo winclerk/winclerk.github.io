@@ -221,7 +221,7 @@ def _secret_from_variable():
         return {"state": "bad_variable", "checked": now_iso(),
                 "message": "AZURE_SECRET_EXPIRES isn't a date like 2027-06-30"}
     if d.tzinfo is None:
-        d = d.replace(tzinfo=timezone.utc)
+        d = d.replace(tzinfo=CENTRAL)       # a plain date means the start of that day in Winchester
     return {"state": "ok", "checked": now_iso(), "source": "variable",
             "expires": d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
