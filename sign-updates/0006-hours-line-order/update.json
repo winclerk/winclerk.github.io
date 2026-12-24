@@ -1,0 +1,6 @@
+{
+  "title": "Phone number under the hours, note last (sign 1.18)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}
