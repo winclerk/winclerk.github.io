@@ -1,6 +1,6 @@
 {
  "_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). Don't edit: change the hours in the Clerk Hub.",
- "generated": "2026-12-24T06:20:09+00:00",
+ "generated": "2026-12-24T23:05:31+00:00",
  "usual": {
   "office": {
    "days": [
@@ -55,8 +55,8 @@
     "Town Hall hours change",
     "Thursday, December 24",
     "Phone 9 AM – noon",
-    "Merry Christmas Eve!",
-    "(715) 686-2123"
+    "(715) 686-2123",
+    "Merry Christmas Eve!"
    ],
    "big": 1,
    "more": [
