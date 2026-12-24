@@ -1,0 +1,14 @@
+name: Final sweep - fetch one website file (read-only)
+on:
+  push:
+    branches: [final-sweep-scan]
+    paths: [tools/final_sweep_fetch3.py]
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u tools/final_sweep_fetch3.py
