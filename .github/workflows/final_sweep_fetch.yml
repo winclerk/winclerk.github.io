@@ -2,7 +2,7 @@ name: Final sweep - save website pages (read-only)
 on:
   push:
     branches: [final-sweep-scan]
-    paths: [tools/final_sweep_fetch.py, .github/workflows/final_sweep_fetch.yml]
+    paths: [tools/final_sweep_compare.py, tools/final_sweep_pairs.json, .github/workflows/final_sweep_fetch.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,14 +12,5 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: >
-          python3 -u tools/final_sweep_fetch.py
-          /your-government/agendas-minutes/ /your-government/code-of-ordinances/
-          /your-government/board-agendas-minutes/ /your-government/planning-commission/
-          /your-government/lakes-committee/
-      - run: tar czf out.tgz out && base64 -w 1000 out.tgz | sed 's/^/B64 /'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: website-raw
-          path: out/
-          retention-days: 3
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null 2>&1 || true
+      - run: python3 -u tools/final_sweep_compare.py
