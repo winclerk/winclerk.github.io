@@ -17,6 +17,7 @@ jobs:
           /your-government/agendas-minutes/ /your-government/code-of-ordinances/
           /your-government/board-agendas-minutes/ /your-government/planning-commission/
           /your-government/lakes-committee/
+      - run: tar czf out.tgz out && base64 -w 1000 out.tgz | sed 's/^/B64 /'
       - uses: actions/upload-artifact@v4
         with:
           name: website-raw
