@@ -209,7 +209,22 @@
 // New files appear automatically after each sync.
 
 // showAll: false shows the 5 most recent meetings, true shows every one.
-const state = { items: [], type: 'all', body: 'all', showAll: false };
+const state = { items: [], archive: [], type: 'all', body: 'all', showAll: false };
+
+// Records Archive › Meeting Minutes Archive folders, and the meeting body
+// each one belongs to on this page.
+const ARCHIVE_BODIES = [
+  ['Town Board', 'Town Board'],
+  ['Planning Commission', 'Planning Commission'],
+  ['Lakes Committee', 'Winchester Town Lakes Committee (WTLC)'],
+  ['Broadband Committee', 'Broadband Committee']
+];
+
+// Yearly minutes compilations for the current filters (minutes only).
+function archiveFor() {
+  if (state.type !== 'all' && state.type !== 'minutes') return [];
+  return state.archive.filter(d => state.body === 'all' || d.body === state.body);
+}
 
 // Which meeting a row belongs to: the same body on the same date.
 const meetingKey = it => it.body + '|' + (it.date || '');
@@ -320,6 +335,24 @@ function collectItems(data) {
     });
   });
 
+  // Records Archive › Meeting Minutes Archive: single older meetings
+  // (e.g. Broadband Committee, WTLC 2020) join the list; the yearly
+  // compilations go in "Older meetings" (see archiveFor below). These were
+  // rows in the website's agendas table, so they're listed here too.
+  ARCHIVE_BODIES.forEach(([folder, body]) => {
+    archiveDocsFor(data, folder).forEach(doc => {
+      if (/_\d{4}\.[a-z0-9]+$/i.test(doc.filename || '')) {
+        state.archive.push(Object.assign({ body }, doc));
+        return;
+      }
+      raw.push({
+        doc, type: getDocTag(doc.filename) === 'agenda' ? 'agenda' : 'minutes',
+        date: dateFromFilename(doc.filename) || doc.date || '',
+        body, label: body, meetingId: null, inThisMeeting: true
+      });
+    });
+  });
+
   // Meeting recordings. Town Board recordings link to the meeting page when
   // that meeting is in the portal.
   getRecordings(data).forEach(rec => {
@@ -424,7 +457,7 @@ function renderList() {
   if (nRec) parts.push(`${nRec} recording${nRec !== 1 ? 's' : ''}`);
   count.textContent = parts.join(' · ');
 
-  if (!shown.length) {
+  if (!shown.length && !archiveFor().length) {
     list.innerHTML = '<div class="no-docs">No documents match these filters yet.</div>';
     return;
   }
@@ -451,7 +484,7 @@ function renderList() {
 
   list.innerHTML = (recent.length ? byYearHtml(visible) : '<div class="no-docs">No meetings in the last three years match these filters.</div>')
     + seeAllHtml(totalMeetings, state.showAll)
-    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), []);
+    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), archiveFor());
 }
 
 function renderStats(allItems) {
@@ -459,7 +492,7 @@ function renderStats(allItems) {
   const latest = t => items.find(it => it.type === t);
   const a = latest('agenda');
   const m = items.find(it => it.type === 'minutes' && !isDraft(it.doc.filename));
-  const bodies = new Set(items.map(it => it.body));
+  const bodies = new Set(items.map(it => it.body).concat(state.archive.map(d => d.body)));
   return `
     <div class="stat-tiles">
       <div class="stat-tile stat-tile-accent">
@@ -474,7 +507,7 @@ function renderStats(allItems) {
       </div>
       <div class="stat-tile">
         <div class="stat-label">Documents on file</div>
-        <div class="stat-value">${items.length}</div>
+        <div class="stat-value">${items.length + state.archive.length}</div>
         <div class="stat-sub">Across ${bodies.size} meeting ${bodies.size !== 1 ? 'bodies' : 'body'}</div>
       </div>
     </div>`;
@@ -483,7 +516,7 @@ function renderStats(allItems) {
 function setupFilters(items) {
   const bodyBar = document.getElementById('body-filter');
   const order = ['Town Board'];
-  const bodies = Array.from(new Set(items.map(it => it.body)))
+  const bodies = Array.from(new Set(items.map(it => it.body).concat(state.archive.map(d => d.body))))
     .sort((x, y) => {
       const ix = order.indexOf(x), iy = order.indexOf(y);
       if (ix !== -1 || iy !== -1) return (ix === -1 ? 99 : ix) - (iy === -1 ? 99 : iy);
@@ -517,6 +550,7 @@ async function init() {
     const data = await loadData();
     // Soonest upcoming meeting of any body that has its agenda posted
     renderNextBar(data, 'all');
+    state.archive = [];
     state.items = collectItems(data);
     document.getElementById('stat-tiles-container').innerHTML = renderStats(state.items);
     setupFilters(state.items);
