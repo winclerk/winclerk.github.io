@@ -1,0 +1,15 @@
+name: Final sweep - save website listings (read-only)
+on:
+  push:
+    branches: [final-sweep-scan]
+    paths: [tools/final_sweep_fetch2.py, .github/workflows/final_sweep_fetch2.yml]
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u tools/final_sweep_fetch2.py
+      - run: tar czf out2.tgz out2 && base64 -w 1000 out2.tgz | sed 's/^/B64 /'
