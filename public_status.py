@@ -66,14 +66,17 @@ def sync_allowance(now):
 
 # ---------------------------------------------------------------- Microsoft 365
 def _service_verdict(sv, issues):
-    """Microsoft calls a service 'degraded' even for minor advisories; only incidents count."""
-    if sv.get("status") in OK_STATUSES:
+    """Only a real outage counts: Microsoft marks the service interrupted AND has an open
+    incident for it. Microsoft nearly always has some "degraded" notices posted for its
+    worldwide services (an incident or advisory it's working on); those don't change the light."""
+    if sv.get("status") != "serviceInterruption":
         return "green"
-    mine = [i for i in issues if i.get("service") == sv.get("name")]
-    incidents = [i for i in mine if str(i.get("classification", "")).lower() == "incident"]
-    if mine and not incidents:
-        return "green"                  # advisories only
-    return "red" if sv.get("status") == "serviceInterruption" else "yellow"
+    incidents = [i for i in issues if i.get("service") == sv.get("name")
+                 and str(i.get("classification", "")).lower() == "incident"]
+    return "red" if incidents else "green"
+
+
+PERMISSION_CODES = (401, 403, 404)
 
 
 def microsoft(report):
@@ -81,23 +84,18 @@ def microsoft(report):
     gt, sp = report.get("graph_token") or {}, report.get("sharepoint_read") or {}
     if not gt.get("ok"):
         checks.append({"level": "red", "note": "The records portal can't sign in to Microsoft"})
-    elif sp and not sp.get("ok"):
+    elif sp and not sp.get("ok") and sp.get("http_status") in PERMISSION_CODES:
         checks.append({"level": "yellow", "note": "The records portal can't read SharePoint"})
     else:
         checks.append({"level": "green", "note": "Running normally"})
     mh = report.get("m365_health") or {}
     if mh.get("state") == "ok" and mh.get("services"):
         issues = mh.get("issues") or []
-        bad = [(sv.get("name", "A service"), _service_verdict(sv, issues)) for sv in mh["services"]]
-        bad = [(n, lv) for n, lv in bad if lv != "green"]
+        bad = [sv.get("name", "A service") for sv in mh["services"] if _service_verdict(sv, issues) == "red"]
         if bad:
-            lv = "red" if any(l == "red" for _, l in bad) else "yellow"
-            word = "outage" if lv == "red" else "having problems"
-            checks.append({"level": lv, "note": ", ".join(n for n, _ in bad) + " " + word})
+            checks.append({"level": "red", "note": ", ".join(bad) + " outage"})
         else:
             checks.append({"level": "green", "note": "Email, SharePoint, OneDrive and Teams running normally"})
-    elif mh.get("state") == "error":
-        checks.append({"level": "yellow", "note": "Couldn't read Microsoft's service status"})
     w = _worst(checks)
     return {"id": "microsoft", "name": "Microsoft 365", "level": w["level"], "note": w["note"]}
 

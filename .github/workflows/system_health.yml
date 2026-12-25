@@ -44,5 +44,6 @@ jobs:
           GITHUB_TOKEN:        ${{ secrets.GITHUB_TOKEN }}
           GH_PAT:              ${{ secrets.GH_PAT }}   # commits public/status.json for winchesterwi.com
           HC_API_KEY:          ${{ secrets.HC_API_KEY }}   # Healthchecks.io read-write key (records kiosk); optional
+          AZURE_SECRET_EXPIRES: ${{ vars.AZURE_SECRET_EXPIRES }}   # optional: client secret expiry (YYYY-MM-DD) if the app can't read it from Entra
           RUN_URL:             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python system_health.py

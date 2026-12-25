@@ -1,0 +1,57 @@
+name: Public records requests
+
+# Public records requests (see records_requests.py): website requests, the Clerk Hub's Records notes,
+# received emails, the day-3 "need more time?" email, overdue reminders and the Hub's view file.
+#  - Make.com starts it right after each website request and each answer on the day-3 confirm page.
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started, running alongside
+#    it (workflow_run, requested). That covers the Clerk Hub's buttons (they run Make's "Portal sync"
+#    scenario) and Make's hourly Portal sync schedule (6:45 AM-11:45 PM Central, every day).
+#  - It also runs every 30 minutes on weekdays during the work day (12:00-23:30 UTC), so the day-3
+#    email goes out soon after 9 AM Central even when GitHub skips other runs.
+#  - Anyone with repo access can run it now: Actions > this workflow > Run workflow. Check "Copy the
+#    Microsoft Form's log in" once to copy the old responses into the new log (it skips rows it has).
+# Runs never overlap (concurrency below). Nothing is committed and logs show request numbers only
+# (public repo). No Claude and no credits.
+
+on:
+  workflow_dispatch:
+    inputs:
+      import_old_log:
+        description: "Copy the Microsoft Form's log into Records Request Log.xlsx (rows already there are skipped)"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '5,35 12-23 * * 1-5'
+
+concurrency:
+  group: records-requests
+  cancel-in-progress: false
+
+jobs:
+  records_requests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl
+
+      - name: Run records_requests.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          IMPORT_OLD_LOG:      ${{ inputs.import_old_log && '1' || '' }}
+          PYTHONUNBUFFERED:    "1"
+        run: python records_requests.py

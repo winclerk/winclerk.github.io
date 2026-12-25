@@ -1,0 +1,72 @@
+name: Document intake
+
+# Reads the scans in the Clerk's INBOUND-SCANS folder, suggests a town-format name and folder for
+# each, and files the ones the Clerk approves in the Clerk Hub's Documents section (see doc_intake.py).
+# No Claude and no API credits.
+#  - every 30 minutes on weekdays, 7 AM to 6 PM Central (new scans show up in the hub on their own)
+#  - right after every "Dog license emails and certificates" run (the hub starts that through Make
+#    when you press File it, so approvals are done in a minute or two)
+#  - on demand: Actions > this workflow > Run workflow (tick "Dry run" to read and suggest
+#    without saving, renaming or moving anything)
+# Nothing is committed and logs show counts only (public repo).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read and suggest, but save, rename and move nothing"
+        type: boolean
+        default: false
+      read_all:
+        description: "Read up to 400 new files this run (normally 40)"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Dog license emails and certificates"]
+    types: [completed]
+  schedule:
+    - cron: '5,35 12-23 * * 1-5'
+
+concurrency:
+  group: doc-intake
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr > /dev/null
+          pip install -q requests pymupdf pytesseract pillow
+
+      - name: Offline checks
+        run: python tools/test_doc_intake.py
+
+      - name: Run doc_intake.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
+          MAX_NEW:             ${{ inputs.read_all && '400' || '' }}
+        run: python doc_intake.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Document intake" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

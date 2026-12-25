@@ -1,10 +1,20 @@
 {
   "meetings": [
     {
+      "id": "regular-2027-01-11",
+      "title": "Regular Town Board Meeting - January 11, 2027",
+      "type": "regular",
+      "status": "upcoming",
+      "date": "2027-01-11",
+      "time": "6:00 PM",
+      "location": "Winchester Town Hall",
+      "documents": []
+    },
+    {
       "id": "special-2026-12-23",
       "title": "Special Town Board Meeting - December 23, 2026",
       "type": "special",
-      "status": "upcoming",
+      "status": "complete",
       "date": "2026-12-23",
       "time": "10:00 AM",
       "location": "Winchester Town Hall",
@@ -15,6 +25,13 @@
           "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBmiw5z_n9_SrRg_UI-1b-lAZfwHPxYsQ19H_PHz6wNN8w",
           "date": "2026-12-23",
           "posted": "2026-12-22"
+        },
+        {
+          "label": "2026-08 Accommodations Tax 20261109 1 Ordinance",
+          "filename": "Ordinance_2026-08_Accommodations-Tax_20261109-1.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQC3A9u3B5rITLRwd24dnQQ-AdwSCmVHcpj33LfiVX2hS-4",
+          "date": "2026-11-09",
+          "posted": "2026-12-23"
         }
       ]
     },
@@ -371,6 +388,14 @@
       "status": "complete",
       "date": "2026-12-02",
       "documents": [
+        {
+          "label": "Special Meeting Agenda",
+          "filename": "Agenda_STBM_20261202.pdf",
+          "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBNylzCS4wdQrCopE6xRP05ATrjAI8LKXQPFHTxUHbcs-U",
+          "date": "2026-12-02",
+          "posted": "2026-12-24",
+          "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/g/IgDKBDVNm-2AT7Rp6o9yjPUgAaBHu5Q7DIX-8wuqKUUxnCc"
+        },
         {
           "label": "Minutes - December 2, 2026",
           "filename": "Minutes_STBM_20261202.pdf",
@@ -5056,6 +5081,14 @@
           "name": "Planning Commission",
           "documents": [
             {
+              "label": "Planning Commission Agenda",
+              "filename": "Agenda_PC_20261228.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQDQYP_zzsW1SIddnvxBeyWkAfJ68EPrFJVQF-T5CoMisFE",
+              "date": "2026-12-28",
+              "posted": "2026-12-24",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgD6imyAp1fZRr79pITij3BKAT2gN6te3g8JzaZl8lxR8f8"
+            },
+            {
               "label": "Guide Plan Commission Handbook 2012",
               "filename": "Guide_Plan-Commission-Handbook_2012.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQCB4S8RqpfhSKzhF0vLsVBtAR4_xVbg492N3AKAz30p0mY",
@@ -7492,6 +7525,13 @@
         {
           "name": "Taxes",
           "documents": [
+            {
+              "label": "Handout 2026 Tax Collection Information",
+              "filename": "Handout_2026-Tax-Collection-Information_202612.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/RecordsArchive/IQAFQVL6zu52TL8ZIF3kLVwdAQNqZL-4zk1jl0xyhHD3-ww",
+              "date": "2026-12-23",
+              "posted": "2026-12-23"
+            },
             {
               "label": "Certification North Lakeland Tax Levy 26 27",
               "filename": "Certification_North-Lakeland-Tax-Levy-26-27_20261030.pdf",

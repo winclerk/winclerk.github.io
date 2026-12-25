@@ -8,6 +8,9 @@ It checks, as the Winchester Sync app:
   * Microsoft's own service health for Exchange, SharePoint, OneDrive, Teams,
     Entra and the Microsoft 365 suite (needs ServiceHealth.Read.All; until
     that is granted it reports "no_permission" instead of failing),
+  * when the Winchester Sync app's client secret expires (read from Entra if the
+    app has Application.Read.All, otherwise from the AZURE_SECRET_EXPIRES repo
+    variable; if neither is there it reports "not_set_up"),
   * the last 10 runs of the "Sync SharePoint to data.json" workflow, and when
     data.json last changed,
   * the Town Hall records kiosk(s): their Healthchecks.io check (tagged "kiosk")
@@ -19,19 +22,24 @@ System Status SharePoint site's Documents library. The Clerk Hub decides red/yel
 this script only reports facts, so thresholds live in one place (the hub).
 
 Then it emails Luke if anything is down or out of sync (portal sync, a window
-sign, a Microsoft outage), once when it breaks and once when it's fixed.
+sign, a Microsoft outage, lost Microsoft permissions, an app secret about to
+expire), once when it breaks and once when it's fixed. Microsoft's routine
+"degraded" notices are reported but never alarm: Microsoft nearly always has
+some posted for its worldwide services.
 
 It never fails the workflow: whatever it can't check is reported as an error
 in the file. If it can't sign in at all, it can't write the file either, and
 the hub shows the report as overdue, which is the warning.
 
 Env: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, GITHUB_TOKEN,
-     GITHUB_REPOSITORY (set by Actions), HC_API_KEY (Healthchecks.io, optional).
+     GITHUB_REPOSITORY (set by Actions), HC_API_KEY (Healthchecks.io, optional),
+     AZURE_SECRET_EXPIRES (optional, the secret's expiry date as YYYY-MM-DD).
 """
 
 import html
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -51,6 +59,11 @@ STATUS_FILE = "winchester-status-portal.json"
 SYNC_WORKFLOW_FILE = "sync.yml"
 WATCH_SERVICES = ("exchange", "sharepoint", "onedrive", "teams", "entra", "microsoft 365 suite")
 TIMEOUT = 20
+# HTTP answers that mean the app isn't allowed (or can't find what it was set up for),
+# as opposed to Microsoft not answering. Only these count as permission problems.
+PERMISSION_CODES = (401, 403, 404)
+SECRET_WARN_DAYS = 30      # hub turns yellow
+SECRET_ALERT_DAYS = 14     # hub turns red and Luke gets an email
 
 # Records kiosk (the Town Hall iMac). It pings a Healthchecks.io check every minute with a short
 # status in the ping body; this script reads the check and that body. HC_API_KEY must be a
@@ -83,18 +96,59 @@ def short_error(e):
     return f"{type(e).__name__}: {str(e)[:200]}"
 
 
+def http_status(e):
+    resp = getattr(e, "response", None)
+    return resp.status_code if resp is not None else 0
+
+
+# What a failed Microsoft sign-in means, from the AADSTS code in Microsoft's answer.
+SIGNIN_KINDS = {
+    "7000222": "secret_expired",     # client secret keys are expired
+    "7000215": "secret_invalid",     # wrong secret value
+    "7000216": "secret_invalid",
+    "700016": "app_missing",         # app not found in the tenant
+    "7000112": "app_disabled",       # app is disabled
+    "65001": "consent",              # admin consent missing
+    "90002": "tenant",               # tenant not found
+    "900023": "tenant",
+}
+
+
+class SignInError(Exception):
+    def __init__(self, message, kind="", code=""):
+        super().__init__(message)
+        self.kind, self.code = kind, code
+
+
+def signin_error(text):
+    m = re.search(r"AADSTS(\d+)", text or "")
+    code = m.group(1) if m else ""
+    return code, SIGNIN_KINDS.get(code, "")
+
+
 def get_token():
     tenant = os.environ.get("AZURE_TENANT_ID", "")
     client = os.environ.get("AZURE_CLIENT_ID", "")
     secret = os.environ.get("AZURE_CLIENT_SECRET", "")
     if not all([tenant, client, secret]):
-        raise RuntimeError("missing AZURE_* secrets")
-    r = requests.post(
-        f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
-        data={"client_id": client, "client_secret": secret,
-              "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"},
-        timeout=TIMEOUT)
-    r.raise_for_status()
+        raise SignInError("missing AZURE_* secrets in GitHub", "missing_secrets")
+    try:
+        r = requests.post(
+            f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+            data={"client_id": client, "client_secret": secret,
+                  "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"},
+            timeout=TIMEOUT)
+    except requests.RequestException as e:
+        raise SignInError(short_error(e), "unreachable") from e
+    if r.status_code >= 400:
+        try:
+            desc = r.json().get("error_description", "") or r.text
+        except ValueError:
+            desc = r.text
+        code, kind = signin_error(desc)
+        if not kind:
+            kind = "unreachable" if r.status_code >= 500 else "other"
+        raise SignInError(f"HTTP {r.status_code}: " + (desc or "").split("\r\n")[0][:200], kind, code)
     return r.json()["access_token"]
 
 
@@ -155,6 +209,51 @@ def check_service_health(token):
         print(f"issues list unavailable: {short_error(e)}", file=sys.stderr)
     return {"state": "ok", "checked": now_iso(), "services": services,
             "issues": issues[:40], "issues_complete": complete and len(issues) <= 40}
+
+
+def _secret_from_variable():
+    raw = (os.environ.get("AZURE_SECRET_EXPIRES") or "").strip()
+    if not raw:
+        return None
+    try:
+        d = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return {"state": "bad_variable", "checked": now_iso(),
+                "message": "AZURE_SECRET_EXPIRES isn't a date like 2027-06-30"}
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=CENTRAL)       # a plain date means the start of that day in Winchester
+    return {"state": "ok", "checked": now_iso(), "source": "variable",
+            "expires": d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def check_app_secret(token):
+    """When the client secret this workflow uses stops working. Entra gives it to the app only
+    with Application.Read.All; without that, the AZURE_SECRET_EXPIRES repo variable is used.
+    Only the date goes in the report, never anything about the secret itself."""
+    client = os.environ.get("AZURE_CLIENT_ID", "")
+    secret = os.environ.get("AZURE_CLIENT_SECRET", "")
+    entra_error = None
+    try:
+        app = graph_get(token, f"/applications(appId='{client}')", {"$select": "passwordCredentials"})
+        creds = [c for c in app.get("passwordCredentials") or [] if c.get("endDateTime")]
+        # Entra keeps the first 3 characters of each secret as its "hint"; use it to find ours.
+        mine = [c for c in creds if secret and c.get("hint") and secret.startswith(c["hint"])]
+        pick = mine or creds
+        if pick:
+            end = max(c["endDateTime"] for c in pick)
+            return {"state": "ok", "checked": now_iso(), "source": "entra",
+                    "expires": str(end)[:19] + "Z", "matched": bool(mine)}
+        entra_error = "no secrets listed"
+    except requests.HTTPError as e:
+        entra_error = "no_permission" if http_status(e) in (401, 403) else short_error(e)
+    except Exception as e:  # noqa: BLE001
+        entra_error = short_error(e)
+    v = _secret_from_variable()
+    if v:
+        return v
+    if entra_error == "no_permission":
+        return {"state": "not_set_up", "checked": now_iso()}
+    return {"state": "error", "checked": now_iso(), "message": entra_error}
 
 
 def github_get(path, params=None):
@@ -354,9 +453,15 @@ def kiosk_problem(k):
 def microsoft_problems(report):
     out = {}
     sp = report.get("sharepoint_read") or {}
-    if sp and not sp.get("ok"):
-        out["sharepoint"] = ("Microsoft 365", "The Winchester Sync app can't read SharePoint: "
-                             + str(sp.get("error", "unknown error")) + ". Portal syncs will fail.")
+    # Only a refused or missing site counts; Microsoft not answering for a minute is not a
+    # permission problem (and a sync that keeps failing is already its own alert).
+    if sp and not sp.get("ok") and sp.get("http_status") in PERMISSION_CODES:
+        out["sharepoint"] = ("Microsoft 365", "The Winchester Sync app is no longer allowed to read SharePoint ("
+                             + str(sp.get("error", "unknown error")) + "). Portal syncs will fail until "
+                             "its SharePoint permission is granted again in Entra.")
+    sec = secret_problem(report.get("app_secret"))
+    if sec:
+        out["secret"] = ("Microsoft 365", sec)
     mh = report.get("m365_health") or {}
     if mh.get("state") == "ok":
         for sv in mh.get("services") or []:
@@ -368,6 +473,31 @@ def microsoft_problems(report):
                 out["ms:" + sv.get("name", "")] = ("Microsoft 365", f"Microsoft reports an outage in {sv.get('name')}: "
                                                     + incidents[0].get("title", "") + ".")
     return out
+
+
+def secret_days_left(sec, now=None):
+    if not sec or sec.get("state") != "ok":
+        return None
+    end = _parse(sec.get("expires"))
+    if not end:
+        return None
+    now = now or datetime.now(timezone.utc)
+    return (end - now).total_seconds() / 86400
+
+
+def secret_problem(sec, now=None):
+    days = secret_days_left(sec, now)
+    if days is None or days > SECRET_ALERT_DAYS:
+        return None
+    end = _parse(sec.get("expires")).astimezone(CENTRAL).strftime("%B %d, %Y").replace(" 0", " ")
+    if days <= 0:
+        return (f"The Winchester Sync app's client secret expired on {end}. Make a new secret in Entra "
+                "(App registrations > Winchester Sync > Certificates & secrets) and paste it into the "
+                "AZURE_CLIENT_SECRET secret in GitHub.")
+    return (f"The Winchester Sync app's client secret expires on {end}. Before then, make a new secret in "
+            "Entra (App registrations > Winchester Sync > Certificates & secrets) and paste it into the "
+            "AZURE_CLIENT_SECRET secret in GitHub" + (", then update the AZURE_SECRET_EXPIRES variable"
+                                                     if sec.get("source") == "variable" else "") + ".")
 
 
 def _drive_id(token):
@@ -464,6 +594,7 @@ def check_alerts(token, report, now=None):
         return "none"
     subject, body = alert_email(new, still, fixed)
     send_mail(token, subject, body)          # only remember it once the email went out
+    report["alert_mail"] = {"ok": True, "checked": now_iso()}
     active = {k: {"title": t, "message": m, "since": (before.get(k) or {}).get("since") or now.strftime("%Y-%m-%dT%H:%M:%SZ")}
               for k, (t, m) in probs.items()}
     new_state = {"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "active": active}
@@ -480,17 +611,26 @@ def build_report(token, token_error, repo):
               "run_url": os.environ.get("RUN_URL", "")}
     report["graph_token"] = {"ok": token is not None, "checked": now_iso()}
     if token_error:
-        report["graph_token"]["error"] = token_error
+        report["graph_token"]["error"] = str(token_error)
+        report["graph_token"]["kind"] = getattr(token_error, "kind", "") or "other"
+        if getattr(token_error, "code", ""):
+            report["graph_token"]["aadsts"] = token_error.code
 
     if token:
         try:
             report["sharepoint_read"] = check_sharepoint_read(token)
         except Exception as e:  # noqa: BLE001
-            report["sharepoint_read"] = {"ok": False, "checked": now_iso(), "error": short_error(e)}
+            report["sharepoint_read"] = {"ok": False, "checked": now_iso(), "error": short_error(e),
+                                         "http_status": http_status(e)}
         try:
             report["m365_health"] = check_service_health(token)
         except Exception as e:  # noqa: BLE001
-            report["m365_health"] = {"state": "error", "checked": now_iso(), "message": short_error(e)}
+            report["m365_health"] = {"state": "error", "checked": now_iso(), "message": short_error(e),
+                                     "http_status": http_status(e)}
+        try:
+            report["app_secret"] = check_app_secret(token)
+        except Exception as e:  # noqa: BLE001
+            report["app_secret"] = {"state": "error", "checked": now_iso(), "message": short_error(e)}
 
     try:
         report["sync"] = check_sync(repo)
@@ -509,8 +649,10 @@ def main():
     token, token_error = None, None
     try:
         token = get_token()
+    except SignInError as e:
+        token_error = e
     except Exception as e:  # noqa: BLE001
-        token_error = short_error(e)
+        token_error = SignInError(short_error(e), "other")
 
     report = build_report(token, token_error, repo)
     print(json.dumps(report, indent=1))
@@ -519,15 +661,18 @@ def main():
         print(f"Can't sign in to Microsoft ({token_error}), so the report can't be saved. "
               "The hub will show the report as overdue.", file=sys.stderr)
         return 0
+    # Alerts first, so a failed alert email (say, a lost Mail.Send permission) is in this report.
+    try:
+        check_alerts(token, report)
+    except Exception as e:  # noqa: BLE001 - alerts must never break the report
+        report["alert_mail"] = {"ok": False, "checked": now_iso(), "error": short_error(e),
+                                "http_status": http_status(e)}
+        print(f"Alerts not checked: {short_error(e)}", file=sys.stderr)
     try:
         write_report(token, report)
         print(f"Saved {STATUS_FILE} to {STATUS_SITE}")
     except Exception as e:  # noqa: BLE001
         print(f"Couldn't save {STATUS_FILE} to {STATUS_SITE}: {short_error(e)}", file=sys.stderr)
-    try:
-        check_alerts(token, report)
-    except Exception as e:  # noqa: BLE001 - alerts must never break the report
-        print(f"Alerts not checked: {short_error(e)}", file=sys.stderr)
     try:
         publish_public_status(token, report)
     except Exception as e:  # noqa: BLE001 - the public file must never break the report

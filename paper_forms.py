@@ -2,12 +2,13 @@
 """
 paper_forms.py: builds the Town's printable license and permit applications.
 
-Makes five fillable PDFs in forms/paper/:
+Makes six fillable PDFs in forms/paper/:
   - Dog-License-Application.pdf
   - Operator-License-Application.pdf
   - Accommodations-Permit-Application.pdf
   - Accommodations-Tax-Quarterly-Return.pdf (has no online form yet, so no QR code)
   - Driveway-Permit-Application.pdf (same questions as the Driveway tab at winchesterwi.com/permits)
+  - Public-Records-Request.pdf (same questions as the online records request form)
 
 They ask everything the online forms ask, in the paper design Luke picked on
 December 19, 2026 (Claude Doc "Paper application design choices"):
@@ -242,12 +243,9 @@ class Form:
         c.rect(bx, top - bh, bw, bh, stroke=1, fill=1)
         self.font("Helvetica-Bold", FS, SUB)
         c.drawCentredString(bx + bw / 2, top - 13, self.year_label)
-        if self.year_text:
-            size = 18 if len(self.year_text) <= 4 else 15
-            self.font("Helvetica-Bold", size, TEAL)
-            c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
-        else:                            # the filer writes the year in four boxes
-            self.comb(bx + (bw - 4 * 13.5 + 2) / 2, top - 42, [4], "year", self.year_label)
+        size = 18 if len(self.year_text) <= 4 else 15
+        self.font("Helvetica-Bold", size, TEAL)
+        c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
         self.y = top - bh - 12
 
     def before_box(self, items, extra=None, send_to="the Town Clerk"):
@@ -942,11 +940,79 @@ def build_driveway(path, d, total=None):
     return f.finish()
 
 
+RECORDS_URL = "https://records.winchesterwi.com"   # the portal's "Submit a records request" button opens the online form
+
+
+def build_records_request(path, d, total=None):
+    """The paper version of the online public records request form (Luke, Dec 24, 2026): the same
+       questions, nothing required in part 1, and an office-use box for the request number. No
+       signature: requesters don't have to identify themselves (Wis. Stat. 19.35(1)(i))."""
+    f = Form(path, "Public Records Request", "records", RECORDS_URL, "Request number", "", total)
+    f.header()
+    f.before_box(["Part 2 describes the records as specifically as you can, with a time period.",
+                  "Part 1 is optional. Without a way to reach you, we can't tell you when your records are ready.",
+                  "No payment is due with this form. If copies cost anything, you'll be told the amount first."],
+                 extra="You can also request records by email, by phone or in person. This form is encouraged, not required.")
+    f.heading(1, "Contact information (optional)", keep=4 * CELL_H,
+              intro="You don't have to give your name or contact information to request public records "
+                    "(Wis. Stat. \u00a7 19.35(1)(i)). It lets us tell you if your request needs more time, "
+                    "involves a fee, or is ready.")
+    f.row([{"label": "Name", "mark": OPT, "name": "contact_name", "hint": 'Left blank, you\'re "Requestor".'}])
+    f.row([{"label": "How should we contact you?", "kind": "choices", "mark": OPT, "name": "contact_method",
+            "options": ["Email", "Phone", "Mail"]}])
+    f.row([{"label": "Email", "mark": OPT, "w": 1.7, "name": "email"},
+           {"label": "Phone", "mark": OPT, "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.3, "name": "phone"}])
+    f.row([{"label": "Mailing address", "mark": OPT, "name": "mailing_address", "hint": "Street, city, state and ZIP"}])
+    f.heading(2, "Records requested", keep=5 * CELL_H,
+              intro="Describe the records as specifically as possible. A request without a reasonable limit on its "
+                    "subject or time period may be denied (Wis. Stat. \u00a7 19.35(1)(h)). Check all that apply.")
+    f.row([{"label": "Meeting minutes", "kind": "check", "name": "t_minutes"},
+           {"label": "Financial reports", "kind": "check", "name": "t_financial"},
+           {"label": "Permits and licenses", "kind": "check", "name": "t_permits"}], h=26)
+    f.row([{"label": "Tax roll and assessments", "kind": "check", "name": "t_tax"},
+           {"label": "Election records", "kind": "check", "name": "t_elections"},
+           {"label": "Other (describe below)", "kind": "check", "name": "t_other"}], h=26)
+    f.row([{"label": "Date range: from", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.05, "name": "date_start", "mark": None},
+           {"label": "to", "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.05, "name": "date_end", "mark": None},
+           {"label": "Not date-specific (describe below)", "kind": "check", "w": 0.9, "name": "not_dated"}])
+    f.row([{"label": "Additional info pertaining to this request", "mark": OPT, "name": "additional_info",
+            "hint": "Which meeting, report, parcel or permit, and anything else that helps"}], h=96)
+    f.heading(3, "Departments (optional)", keep=60, intro="Check any department the records may come from, if you know.")
+    f.row([{"label": x, "kind": "check", "name": "dept"} for x in ("Clerk", "Treasurer", "Supervisor", "Chairman", "Fire")], h=24)
+    f.row([{"label": x, "kind": "check", "name": "dept"} for x in ("Planning and Zoning", "Town Crew", "EMS", "Other", "Not sure")], h=24)
+    f.heading(4, "How you'd like the records", keep=80, intro="Check one or more.")
+    f.row([{"label": "Digital (PDF), emailed", "kind": "check", "name": "d_email"},
+           {"label": "Printed copy, mailed (printing and postage fees may apply)", "kind": "check", "name": "d_mail"}], h=30)
+    f.row([{"label": "Printed copy, pickup (printing fees may apply)", "kind": "check", "name": "d_pickup"},
+           {"label": "View in person at Town Hall", "kind": "check", "name": "d_view"}], h=30)
+    f.row([{"label": "Needed by", "mark": OPT, "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.1, "name": "needed_by"},
+           {"label": "We'll do our best to meet it.", "kind": "note", "w": 1.9}])
+    f.heading(5, "Fees", keep=80)
+    f.para("Black and white copies are $0.25 a page and color copies $0.50 a page. Electronic copies are free where "
+           "practicable. Certified copies are $1.00 a page plus the copy fee. Staff time over 30 minutes to locate, "
+           "compile or redact records is $15.00 an hour. Postage and other media cost what they cost the Town "
+           "(Ordinance 2026-03). There's no fee to look at records without copies.", gap=4)
+    f.row([{"label": "I understand that fees may apply for copies, and that I'll be told the amount before anything is charged.",
+            "kind": "check", "name": "fee_ack"}], h=28)
+    f.office_box("Entered in Hub as RR-")
+    f.back_page()
+    f.heading(6, "Good to know", keep=60)
+    for t in ["Requests are typically filled within 3 to 5 business days. If yours needs more time, you'll be told "
+              "and given a date, if you left a way to reach you.",
+              "Records are presumed open. If any part of a request is denied, you'll get the reasons in writing "
+              "(Wis. Stat. \u00a7\u00a7 19.35 and 19.37).",
+              "Records can be looked at during the Clerk's regular access hours, or by appointment.",
+              f"Bring or mail this form to the Town Clerk, {OFFICE}, or email it to {EMAIL}."]:
+        f.para(t, gap=3)
+    return f.finish()
+
+
 FORMS = [("Dog-License-Application.pdf", build_dog),
          ("Operator-License-Application.pdf", build_operator),
          ("Accommodations-Permit-Application.pdf", build_accommodations),
          ("Accommodations-Tax-Quarterly-Return.pdf", build_quarterly),
-         ("Driveway-Permit-Application.pdf", build_driveway)]
+         ("Driveway-Permit-Application.pdf", build_driveway),
+         ("Public-Records-Request.pdf", build_records_request)]
 
 
 def main():

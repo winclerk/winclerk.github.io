@@ -2041,12 +2041,30 @@ function initFolderView(opts) {
   const GC_CODE = 'winchester';
   const host = location.hostname;
   if (!host || host === 'localhost' || host === '127.0.0.1') return;
+  // The clerk's Portal Traffic page (traffic.html, served at /traffic) is not counted.
+  // A browser left out there (localStorage "skipgc" = "t") is skipped by count.js itself.
+  if (/^\/traffic(\.html)?\/?$/.test(location.pathname)) return;
+  // The records request confirm page (request-check.html) isn't counted either: its links carry
+  // a one-time code that shouldn't end up in the visit counts.
+  if (/^\/request-check(\.html)?\/?$/.test(location.pathname)) return;
+
+  // Town Hall kiosk: the kiosk shows the portal inside winchesterwi.com, and GoatCounter
+  // skips pages shown inside another page unless allow_frame is set. Kiosk visits are
+  // real use, so they are always counted, with "Town Hall kiosk" as the referrer so
+  // the dashboard's Referrers list shows how often the kiosk is used.
+  const inKiosk = (function () {
+    if (window.top === window.self) return false;
+    const a = window.location.ancestorOrigins;
+    const top = a && a.length ? a[a.length - 1] : '';
+    return /^https:\/\/(www\.)?winchesterwi\.com$/.test(top);
+  })();
 
   if (!document.querySelector('script[data-goatcounter]')) {
     const s = document.createElement('script');
     s.async = true;
     s.src = 'https://gc.zgo.at/count.js';
     s.setAttribute('data-goatcounter', `https://${GC_CODE}.goatcounter.com/count`);
+    if (inKiosk) s.setAttribute('data-goatcounter-settings', JSON.stringify({ allow_frame: true, referrer: 'Town Hall kiosk' }));
     document.head.appendChild(s);
   }
 

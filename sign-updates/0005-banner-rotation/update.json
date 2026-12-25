@@ -1,0 +1,6 @@
+{
+  "title": "Two or more notices take turns on the banner (sign 1.17)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}

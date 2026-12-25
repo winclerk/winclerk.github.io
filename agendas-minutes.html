@@ -23,6 +23,51 @@
     .breadcrumb span { color: rgba(25,60,60,0.35); }
     .breadcrumb .crumb-current { color: var(--td); }
 
+    /* "View the current postings": live view of the Town Hall window sign,
+       at the bottom right of the header */
+    .hero-foot {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+    }
+    /* Outline button, drawn like the three-dot button in the header */
+    .postings-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 14px 0 12px;
+      margin-left: auto;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--tm);
+      background: transparent;
+      border: 1px solid var(--tm);
+      border-radius: 4px;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 150ms ease, color 150ms ease, transform 120ms ease-out;
+    }
+    .postings-btn-icon { display: inline-flex; flex-shrink: 0; }
+    .postings-btn-icon svg { display: block; }
+    .postings-btn:active { transform: scale(0.97); }
+    .postings-btn:focus-visible { outline: 2px solid var(--tm); outline-offset: 2px; }
+    @media (hover: hover) and (pointer: fine) {
+      .postings-btn:hover { background: var(--tm); color: #fff; }
+    }
+    /* Bigger area to tap on touch screens, without changing how it looks */
+    @media (pointer: coarse) {
+      .postings-btn::before { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
+    }
+    @media (max-width: 600px) {
+      .hero-foot { flex-direction: column; align-items: stretch; }
+      .postings-btn { margin-left: 0; justify-content: center; }
+    }
+
     .filter-group { margin-bottom: 4px; }
     .filter-group-label {
       font-size: 10px;
@@ -99,11 +144,19 @@
   <div class="hero-label">Public records</div>
   <h1>All Agendas &amp; Minutes</h1>
   <p>Every agenda, set of minutes, and meeting recording from the Town Board and the Town's committees and commissions, newest first.</p>
-  <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="index.html">Home</a>
-    <span>/</span>
-    <span class="crumb-current">All Agendas &amp; Minutes</span>
-  </nav>
+  <div class="hero-foot">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="index.html">Home</a>
+      <span>/</span>
+      <span class="crumb-current">All Agendas &amp; Minutes</span>
+    </nav>
+    <a class="postings-btn" href="current-postings.html">
+      <span class="postings-btn-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.2"/><path d="M6 5h4M6 7.5h4M6 10h2.5"/></svg>
+      </span>
+      View the current postings
+    </a>
+  </div>
 </div>
 
 <div class="next-bar" id="next-bar" style="display:none;">
@@ -156,7 +209,22 @@
 // New files appear automatically after each sync.
 
 // showAll: false shows the 5 most recent meetings, true shows every one.
-const state = { items: [], type: 'all', body: 'all', showAll: false };
+const state = { items: [], archive: [], type: 'all', body: 'all', showAll: false };
+
+// Records Archive › Meeting Minutes Archive folders, and the meeting body
+// each one belongs to on this page.
+const ARCHIVE_BODIES = [
+  ['Town Board', 'Town Board'],
+  ['Planning Commission', 'Planning Commission'],
+  ['Lakes Committee', 'Winchester Town Lakes Committee (WTLC)'],
+  ['Broadband Committee', 'Broadband Committee']
+];
+
+// Yearly minutes compilations for the current filters (minutes only).
+function archiveFor() {
+  if (state.type !== 'all' && state.type !== 'minutes') return [];
+  return state.archive.filter(d => state.body === 'all' || d.body === state.body);
+}
 
 // Which meeting a row belongs to: the same body on the same date.
 const meetingKey = it => it.body + '|' + (it.date || '');
@@ -203,6 +271,13 @@ function baseKey(filename) {
   return (filename || '').toLowerCase().replace(/[_\-\s]*draft/g, '').replace(/\s+\(\d+\)/g, '');
 }
 
+// Lower-case filenames filed with a meeting, in its own documents and subfolders.
+function meetingFiles(m) {
+  const names = new Set((m.documents || []).map(d => (d.filename || '').toLowerCase()));
+  (m.subfolders || []).forEach(sf => (sf.documents || []).forEach(d => names.add((d.filename || '').toLowerCase())));
+  return names;
+}
+
 function collectItems(data) {
   const meetings = data.meetings || [];
   const byDate = {};
@@ -223,7 +298,12 @@ function collectItems(data) {
       if (kind.body === 'Town Board' && byDate[date]) {
         const wantSpecial = /Special/.test(kind.label);
         const wantRegular = /Regular/.test(kind.label);
-        meeting = byDate[date].find(x => (wantSpecial && x.type === 'special') || (wantRegular && x.type === 'regular'))
+        // Several meetings can share a date (e.g. a morning special meeting
+        // and an evening budget hearing). A meeting that has this very file
+        // filed with it is the one it belongs to; otherwise match by type.
+        const fname = (doc.filename || '').toLowerCase();
+        meeting = byDate[date].find(x => meetingFiles(x).has(fname))
+               || byDate[date].find(x => (wantSpecial && x.type === 'special') || (wantRegular && x.type === 'regular'))
                || byDate[date][0];
       }
       raw.push({
@@ -251,6 +331,24 @@ function collectItems(data) {
         label: lib.name + (doc.folder && doc.folder !== 'General' ? ' · ' + doc.folder : ''),
         meetingId: null,
         inThisMeeting: true
+      });
+    });
+  });
+
+  // Records Archive › Meeting Minutes Archive: single older meetings
+  // (e.g. Broadband Committee, WTLC 2020) join the list; the yearly
+  // compilations go in "Older meetings" (see archiveFor below). These were
+  // rows in the website's agendas table, so they're listed here too.
+  ARCHIVE_BODIES.forEach(([folder, body]) => {
+    archiveDocsFor(data, folder).forEach(doc => {
+      if (/_\d{4}\.[a-z0-9]+$/i.test(doc.filename || '')) {
+        state.archive.push(Object.assign({ body }, doc));
+        return;
+      }
+      raw.push({
+        doc, type: getDocTag(doc.filename) === 'agenda' ? 'agenda' : 'minutes',
+        date: dateFromFilename(doc.filename) || doc.date || '',
+        body, label: body, meetingId: null, inThisMeeting: true
       });
     });
   });
@@ -359,7 +457,7 @@ function renderList() {
   if (nRec) parts.push(`${nRec} recording${nRec !== 1 ? 's' : ''}`);
   count.textContent = parts.join(' · ');
 
-  if (!shown.length) {
+  if (!shown.length && !archiveFor().length) {
     list.innerHTML = '<div class="no-docs">No documents match these filters yet.</div>';
     return;
   }
@@ -386,7 +484,7 @@ function renderList() {
 
   list.innerHTML = (recent.length ? byYearHtml(visible) : '<div class="no-docs">No meetings in the last three years match these filters.</div>')
     + seeAllHtml(totalMeetings, state.showAll)
-    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), []);
+    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), archiveFor());
 }
 
 function renderStats(allItems) {
@@ -394,7 +492,7 @@ function renderStats(allItems) {
   const latest = t => items.find(it => it.type === t);
   const a = latest('agenda');
   const m = items.find(it => it.type === 'minutes' && !isDraft(it.doc.filename));
-  const bodies = new Set(items.map(it => it.body));
+  const bodies = new Set(items.map(it => it.body).concat(state.archive.map(d => d.body)));
   return `
     <div class="stat-tiles">
       <div class="stat-tile stat-tile-accent">
@@ -409,7 +507,7 @@ function renderStats(allItems) {
       </div>
       <div class="stat-tile">
         <div class="stat-label">Documents on file</div>
-        <div class="stat-value">${items.length}</div>
+        <div class="stat-value">${items.length + state.archive.length}</div>
         <div class="stat-sub">Across ${bodies.size} meeting ${bodies.size !== 1 ? 'bodies' : 'body'}</div>
       </div>
     </div>`;
@@ -418,7 +516,7 @@ function renderStats(allItems) {
 function setupFilters(items) {
   const bodyBar = document.getElementById('body-filter');
   const order = ['Town Board'];
-  const bodies = Array.from(new Set(items.map(it => it.body)))
+  const bodies = Array.from(new Set(items.map(it => it.body).concat(state.archive.map(d => d.body))))
     .sort((x, y) => {
       const ix = order.indexOf(x), iy = order.indexOf(y);
       if (ix !== -1 || iy !== -1) return (ix === -1 ? 99 : ix) - (iy === -1 ? 99 : iy);
@@ -452,6 +550,7 @@ async function init() {
     const data = await loadData();
     // Soonest upcoming meeting of any body that has its agenda posted
     renderNextBar(data, 'all');
+    state.archive = [];
     state.items = collectItems(data);
     document.getElementById('stat-tiles-container').innerHTML = renderStats(state.items);
     setupFilters(state.items);
