@@ -1,0 +1,66 @@
+<!-- Town of Winchester, Transfer Station page: electronics recycling banner, and the Bulk Dumpster notice
+     beside it when "Bulk Dumpster closed for the season" is ticked in the Clerk Hub (Luke, Dec 25 2026).
+     Paste this whole file into ONE Beaver Builder HTML module, in place of the old "Now Accepting
+     Electronics" heading. transfer-box.js (Simple Custom CSS and JS, footer) shows the Bulk Dumpster block.
+     The words are plain text below: change them here in Beaver Builder. -->
+<div class="wts-wrap" id="wts"><div class="wts wts-a">
+  <section class="wts-blk wts-bulk" id="wts-bulk" aria-labelledby="wts-bulk-h" hidden>
+    <span class="wts-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></svg></span>
+    <span class="wts-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></svg></span>
+    <div class="wts-txt">
+      <h2 class="wts-h" id="wts-bulk-h"><span class="wts-k">Bulk Dumpster</span><span class="wts-t">Closed for the season</span></h2>
+      <p class="wts-p">It&rsquo;s expected to reopen this spring, after the snow is gone.</p>
+    </div>
+  </section>
+  <section class="wts-blk wts-elec" aria-labelledby="wts-elec-h">
+    <span class="wts-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3 3 3 3"/><path d="M8.293 13.596 7.196 9.5 3.1 10.598"/><path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843"/><path d="m13.378 9.633 4.096 1.098 1.097-4.096"/></svg></span>
+    <span class="wts-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg></span>
+    <div class="wts-txt">
+      <h2 class="wts-h" id="wts-elec-h"><span class="wts-k">Transfer Station</span><span class="wts-t">Now accepting electronics for recycling</span></h2>
+      <p class="wts-p">Lithium-ion batteries are not accepted.</p>
+    </div>
+  </section>
+</div></div>
+<style>
+/* ---- layout: electronics alone fills the row; with the Bulk Dumpster block, two halves (Bulk left) ---- */
+.wts-wrap{container:wts/inline-size}
+.wts{display:flex;align-items:stretch;gap:24px 40px;max-width:1260px;margin:0 auto;box-sizing:border-box}
+.wts>.wts-blk{flex:1 1 0;min-width:0;margin:0 !important}
+.wts-blk[hidden]{display:none !important}
+.wts-blk{container-type:inline-size;position:relative;overflow:hidden;box-sizing:border-box;display:flex;align-items:center;gap:24px;
+  min-height:240px;padding:28px 34px;border-radius:8px;font-family:"Noto Sans","Segoe UI",system-ui,sans-serif;text-align:left}
+.wts-ic{position:relative;z-index:1;flex:none;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.wts-ic svg{width:38px;height:38px;display:block}
+/* the large, faded, still icon past the words on the right, as on the Town Hall hours banner */
+.wts-art{position:absolute;right:-2%;top:50%;height:150%;aspect-ratio:1;transform:translateY(-50%) rotate(-8deg);pointer-events:none;z-index:0}
+.wts-art svg{display:block;width:100%;height:100%}
+.wts-txt{position:relative;z-index:1;min-width:0;max-width:74%}
+/* a half-width block: the faded icon smaller and further right, so it stays clear of the words */
+@container (min-width:421px) and (max-width:720px){.wts-art{height:120%;right:-9%}}
+.wts .wts-h{margin:0 !important;padding:0 !important;font-weight:400 !important;line-height:1.15 !important;letter-spacing:normal !important;text-transform:none !important}
+.wts .wts-k{display:block;margin:0 0 8px;font-family:"Noto Sans","Segoe UI",system-ui,sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3}
+.wts .wts-t{display:block;font-family:Electrolize,"Noto Sans",sans-serif;font-size:clamp(26px,4.4cqw,40px);line-height:1.15}
+.wts .wts-p{margin:12px 0 0 !important;padding:0 !important;font-size:clamp(16px,2.3cqw,19px) !important;line-height:1.45 !important}
+/* narrow: the blocks stack, Bulk Dumpster first */
+@container wts (max-width:799px){
+  .wts{flex-direction:column}
+  .wts>.wts-blk{flex:0 0 auto;width:100%}
+  .wts-blk{min-height:0;padding:22px 20px;gap:16px}
+  .wts-ic{width:56px;height:56px} .wts-ic svg{width:28px;height:28px}
+  .wts-art{height:130%;right:-6%}
+  .wts-txt{max-width:80%}
+}
+@container wts (max-width:420px){.wts-blk{align-items:flex-start;flex-direction:column}.wts-txt{max-width:100%}.wts-art{height:90%;top:auto;bottom:-25%;transform:rotate(-8deg)}}
+/* look A: warm tan electronics, dark teal Bulk Dumpster; every border the same all the way around */
+.wts-a .wts-elec{background:#F5F2EC;border:1px solid #DDD5C3;color:#193C3C}
+.wts-a .wts-elec .wts-ic{background:#7F7245;color:#fff}
+.wts-a .wts-elec .wts-k{color:#6B5F38}
+.wts-a .wts-elec .wts-t,.wts-a .wts-elec .wts-p{color:#193C3C !important}
+.wts-a .wts-elec .wts-art{color:#7F7245;opacity:.13}
+.wts-a .wts-bulk{background:#193C3C;border:1px solid #193C3C;color:#fff}
+.wts-a .wts-bulk .wts-ic{background:rgba(255,255,255,.14);color:#fff}
+.wts-a .wts-bulk .wts-k{color:#E3D9B5}
+.wts-a .wts-bulk .wts-t{color:#fff !important}
+.wts-a .wts-bulk .wts-p{color:#E8EFEF !important}
+.wts-a .wts-bulk .wts-art{color:#fff;opacity:.11}
+</style>
