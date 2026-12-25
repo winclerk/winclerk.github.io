@@ -5,7 +5,8 @@
      Dec 23 2026): a closure or holiday (dark red) or a change of hours (teal), from 2 days before
      through the day itself, with the same words, the beating dot, the gold edge, the light sweep and
      the faded holiday icon. When two or more notices apply, they take turns, 10 seconds each,
-     rolling up (Dec 23 2026). On any other day it stays hidden.
+     rolling up (Dec 23 2026). On any other day it stays hidden, or, with data-usual on the
+     box (<div class="whx" id="whx" data-usual hidden>), shows the usual Town Hall hours (Dec 24 2026).
      It reads https://records.winchesterwi.com/public/hours.json, which works the banners out with the
      sign's own code from the Clerk Hub's This week's hours and Close office (public_hours.py). The file
      updates about once an hour. -->
@@ -48,5 +49,11 @@
 .whx-ban.whx-wait .whx-text{transform:translateY(110%);opacity:0;transition:none}
 .whx-ban.whx-wait .whx-art{translate:0 30%;opacity:0;transition:none}
 .whx-sr{position:absolute !important;width:1px !important;height:1px !important;overflow:hidden !important;clip:rect(0 0 0 0) !important;white-space:nowrap !important}
+/* usual hours, on days with no notice, where the box has data-usual (Luke, Dec 24 2026): calm and still */
+.whx-ban.whx-usual{background:#193C3C;border-top-color:#193C3C;animation:none}
+.whx-ban.whx-usual::after,.whx-ban.whx-usual .whx-dot{display:none}
+.whx .whx-usual .whx-main{margin-bottom:calc(var(--u)*1.2) !important}
+.whx .whx-usual .whx-l{font-weight:400 !important;line-height:1.45 !important}
+.whx .whx-k{font-weight:700}
 @media (prefers-reduced-motion:reduce){.whx-ban,.whx-ban::after,.whx-dot{animation:none !important}.whx-ban::after{display:none}.whx-ban,.whx-text,.whx-art{transition:none !important}}
 </style>

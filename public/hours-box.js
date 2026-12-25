@@ -73,7 +73,11 @@
   function draw(){
     if(rolling) return;
     var ls = list();
-    if(!ls.length){ box.hidden = true; shown = ""; shownList = ""; return; }
+    if(!ls.length){
+      var uk = box.hasAttribute("data-usual") && usualLines() ? "usual:" + JSON.stringify([usualLines(), data.phone]) : "";
+      if(uk){ if(shown !== uk || box.hidden){ paintUsual(); shown = uk; } return; }
+      box.hidden = true; shown = ""; shownList = ""; return;
+    }
     var b = ls[Math.floor(Date.now() / TURN_MS) % ls.length];
     var key = JSON.stringify(b), lkey = JSON.stringify(ls);
     if(key === shown && !box.hidden) return;
@@ -106,6 +110,56 @@
       art.setAttribute("data-icon", ic);
       art.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[ic] + "</svg>";
     }
+    box.hidden = false;
+    fit();
+  }
+  // Dec 24 2026 (Luke): where the box has data-usual, a day with no notice shows the usual Town Hall
+  // hours from the Clerk Hub instead of nothing: calm and still, with no dot, sweep or gold edge.
+  var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  function clock(t){
+    var m = /^(\d{1,2}):(\d{2})/.exec(t || ""); if(!m) return "";
+    var h = +m[1], mi = m[2];
+    if(h === 12 && mi === "00") return "noon";
+    if(h === 0 && mi === "00") return "midnight";
+    return (h % 12 || 12) + (mi === "00" ? "" : ":" + mi) + (h < 12 ? " AM" : " PM");
+  }
+  function dayList(days){   // Monday, Wednesday – Friday
+    var idx = (days || []).map(function(d){ return DAYS.indexOf(d); }).filter(function(i){ return i >= 0; }).sort();
+    var runs = [], i = 0;
+    while(i < idx.length){ var j = i; while(j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++; runs.push([idx[i], idx[j]]); i = j + 1; }
+    return runs.map(function(r){
+      return r[0] === r[1] ? DAYS[r[0]] : r[1] === r[0] + 1 ? DAYS[r[0]] + ", " + DAYS[r[1]] : DAYS[r[0]] + " \u2013 " + DAYS[r[1]];
+    }).join(", ");
+  }
+  function usualLines(){
+    var u = data && data.usual; if(!u || typeof u !== "object") return null;
+    var out = [];
+    [["office", "Office"], ["phone", "Phone"]].forEach(function(k){
+      var h = u[k[0]]; if(!h || !Array.isArray(h.days) || !h.days.length) return;
+      var d = dayList(h.days), a = clock(h.from), b = clock(h.to);
+      if(d && a && b) out.push([k[1], d + ", " + a + " \u2013 " + b]);
+    });
+    return out.length ? out : null;
+  }
+  function paintUsual(){
+    var rows = usualLines();
+    ban.className = "whx-ban whx-teal whx-usual";
+    ban.setAttribute("aria-live", "off");
+    text.setAttribute("aria-hidden", "false");
+    all.textContent = "";
+    text.textContent = "";
+    var h = document.createElement("p"); h.className = "whx-main"; h.textContent = "Town Hall hours"; text.appendChild(h);
+    rows.forEach(function(r){
+      var l = document.createElement("p"), k = document.createElement("span");
+      l.className = "whx-l"; k.className = "whx-k"; k.textContent = r[0] + ": ";
+      l.appendChild(k); l.appendChild(document.createTextNode(r[1])); text.appendChild(l);
+    });
+    if(typeof data.phone === "string" && data.phone){ var p = document.createElement("p"); p.className = "whx-l"; p.textContent = data.phone; text.appendChild(p); }
+    if(art.getAttribute("data-icon") !== "clock"){
+      art.setAttribute("data-icon", "clock");
+      art.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS.clock + "</svg>";
+    }
+    shownList = "";
     box.hidden = false;
     fit();
   }

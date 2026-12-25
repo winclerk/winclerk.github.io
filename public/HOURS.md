@@ -19,6 +19,12 @@ notes in the System Status SharePoint site (`ClerkHubStatus/sign-hours.json` and
      add `public/hours-box.js` once in Simple Custom CSS and JS (JavaScript, footer, front end).
    - Page not built with Beaver Builder: paste `public/hours-block.html` into a Custom HTML block.
 
+Usual hours instead of nothing (Luke, Dec 24 2026): add `data-usual` to the box
+(`<div class="whx" id="whx" data-usual hidden>`) and, on days with no notice, it shows "Town Hall hours" with the
+usual office and phone hours from the Clerk Hub's This week's hours (`usual` in hours.json) and the phone
+number, in a calm dark-teal box with no dot, sweep or gold edge. Without `data-usual` it stays hidden as before.
+The Town Officials & Contacts page uses this in its combined "To contact the Town Board" + banner module.
+
 The banner looks and moves like the sign's: dark red with the gold edge for a closure or holiday,
 teal for changed hours, a band of light sweeping across every 5 seconds, the pulsing gold edge, the
 beating dot and the large, faded, still holiday icon on the right (Luke's picks, layout B). It holds
