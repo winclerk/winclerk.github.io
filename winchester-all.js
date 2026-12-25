@@ -2484,7 +2484,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // in the URL and rewrite to the current version. This lets us bump ordinance
     // links from JS without touching BB modules.
     (function updateOrdinanceLinks() {
-      var NEW_URL = 'https://winchesterwi.com/wp-content/uploads/2026/08/Ordinance_2026-01_Driveway_20260820.pdf';
+      // Portal copy (Governance › Ordinances), so the WordPress file can be deleted.
+      var NEW_URL = 'https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAwJYJ3xa3ySpeQoYhTUMESAdLMBcYcjj5_Qs6pEMNyxwQ';
       document.querySelectorAll('a[href]').forEach(function (a) {
         var href = a.getAttribute('href') || '';
         // Match anything that looks like a driveway ordinance PDF hosted on the site
