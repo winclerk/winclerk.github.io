@@ -1,0 +1,254 @@
+<!-- PUBLIC RECORDS REQUEST (Town form design guidelines, December 19, 2026; built December 24, 2026)
+     Replaces the Microsoft Form "Town of Winchester Public Records Request Form". Paste into ONE
+     Beaver Builder HTML module. Needs two snippets from Simple Custom CSS and JS that the license
+     forms already use: "Town forms CSS" and "Town forms JS". This module's own script is at the
+     bottom, so there's no new snippet. No title is built in: add the page heading in Beaver Builder.
+     Same questions as the Microsoft Form, plus "Additional info pertaining to this request"
+     (Luke, Dec 23), a "Not date-specific" choice and an optional "needed by" date in place of the
+     urgency stars. The satisfaction question moved to the email sent when a request is filled.
+     Sends to Make ("Permit email workflow", route "Records request"), which saves it in SharePoint
+     for records_requests.py on GitHub. Nothing here is secret: the webhook address is already
+     public on the license forms. Save, then clear the Beaver Builder cache. -->
+<style>#wf-rr-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px}</style>
+<div class="wf" id="wf-rr-app">
+<form class="wf-box wf-form" id="wf-rr-form" novalidate>
+
+  <div class="wf-start">
+    <h3>Before you start</h3>
+    <ul>
+      <li>You <strong>don&#8217;t have to give your name</strong> or say why you want the records (Wis. Stat. &#167; 19.35(1)(i)). Without a way to reach you, we can&#8217;t tell you when your records are ready.</li>
+      <li>Describe the records as specifically as you can, with a time period. A request without a reasonable limit on its subject or time period may be denied (Wis. Stat. &#167; 19.35(1)(h)).</li>
+      <li>Requests are typically filled within <strong>3 to 5 business days</strong>. Electronic copies are free where practicable; you&#8217;re told about any fee before it&#8217;s charged.</li>
+    </ul>
+    <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Public-Records-Request.pdf" target="_blank" rel="noopener">Print the request form (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and bring or mail it to the Town Clerk, 7228 County Hwy W, Winchester, WI 54557. You can also request records by email at clerk@winchester.wi.gov, by phone at 715-686-2123, or in person.</p>
+    <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
+  </div>
+  <p class="wf-req-note">Fields marked <span class="wf-req" aria-hidden="true">*</span> are required.</p>
+
+  <fieldset class="wf-sec">
+    <legend>1. Contact information<span class="wf-opt">(optional)</span></legend>
+    <div class="wf-field"><label for="rr-name">Name<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="rr-name-hint">Left blank, you&#8217;re called &#8220;Requestor&#8221;.</span>
+      <input type="text" id="rr-name" name="contact_name" maxlength="120" autocomplete="name" aria-describedby="rr-name-hint"></div>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">How should we contact you?<span class="wf-opt">(optional)</span></legend>
+      <span class="wf-hint">So we can tell you if your request needs more time, involves a fee, or is ready.</span>
+      <label class="wf-card"><input type="radio" name="contact_method" value="Email"><span class="wf-card-text"><span class="wf-card-main">Email</span><span class="wf-card-desc">You get a confirmation now and the records by email.</span></span></label>
+      <label class="wf-card"><input type="radio" name="contact_method" value="Phone"><span class="wf-card-text"><span class="wf-card-main">Phone</span><span class="wf-card-desc">The Clerk calls you.</span></span></label>
+      <label class="wf-card"><input type="radio" name="contact_method" value="Mail"><span class="wf-card-text"><span class="wf-card-main">Mail</span><span class="wf-card-desc">The Clerk writes to your mailing address.</span></span></label>
+      <label class="wf-card"><input type="radio" name="contact_method" value="None"><span class="wf-card-text"><span class="wf-card-main">Don&#8217;t contact me</span><span class="wf-card-desc">You&#8217;ll check back with the Clerk&#8217;s office yourself.</span></span></label>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="contact_method=Email" hidden><label for="rr-email">Email<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="email" id="rr-email" name="email" maxlength="120" required autocomplete="email" data-wf-msg="Please enter your email address, or choose another way to be contacted."></div>
+    <div class="wf-field" data-wf-show-if="contact_method=Phone" hidden><label for="rr-phone">Phone<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="tel" id="rr-phone" name="phone" class="wf-w-phone" maxlength="30" required autocomplete="tel" data-wf-msg="Please enter your phone number, or choose another way to be contacted."></div>
+    <div class="wf-field" data-wf-show-if="contact_method=Mail" hidden><label for="rr-addr">Mailing address<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="rr-addr-hint">Street or PO box, city, state and ZIP.</span>
+      <textarea id="rr-addr" name="mailing_address" maxlength="300" rows="3" required autocomplete="street-address" aria-describedby="rr-addr-hint" data-wf-msg="Please enter your mailing address, or choose another way to be contacted."></textarea></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>2. Records requested</legend>
+    <fieldset class="wf-field wf-choices" data-wf-many id="rr-types">
+      <legend class="wf-label">Type of records requested&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <span class="wf-hint">Check all that apply.</span>
+      <input type="hidden" name="record_types_text" data-wf-label="Type of records requested">
+      <div data-wf-no-review>
+        <label class="wf-card"><input type="checkbox" name="t_minutes" value="Meeting minutes"><span class="wf-card-text"><span class="wf-card-main">Meeting minutes</span><span class="wf-card-desc">Town Board, Planning Commission and other meetings.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_financial" value="Financial reports"><span class="wf-card-text"><span class="wf-card-main">Financial reports</span><span class="wf-card-desc">Budgets, budget vs. actual, check registers and similar.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_permits" value="Permits and licenses"><span class="wf-card-text"><span class="wf-card-main">Permits and licenses</span><span class="wf-card-desc">Driveway, right-of-way and road permits, and licenses.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_tax" value="Tax roll and assessments"><span class="wf-card-text"><span class="wf-card-main">Tax roll and assessments</span><span class="wf-card-desc">Tax rolls, assessed values and Board of Review records.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_elections" value="Election records"><span class="wf-card-text"><span class="wf-card-main">Election records</span><span class="wf-card-desc">Results, poll lists and other election documents.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span><span class="wf-card-desc">Something not listed. Say what below.</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="t_other=Other" data-wf-no-review hidden><label for="rr-other">Other kind of record<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="rr-other" name="record_other" maxlength="120" required data-wf-msg="Please say what kind of record, or uncheck Other."></div>
+    <div class="wf-row" data-wf-show-if="not_date_specific=">
+      <div class="wf-field"><label for="rr-from">Date range: from<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="rr-from-hint">MM/DD/YYYY</span>
+        <div class="wf-date"><input type="text" id="rr-from" name="date_start" data-wf-date required aria-describedby="rr-from-hint" data-wf-msg="Please enter the first date, or check Not date-specific."></div></div>
+      <div class="wf-field"><label for="rr-to">to<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="rr-to-hint">MM/DD/YYYY</span>
+        <div class="wf-date"><input type="text" id="rr-to" name="date_end" data-wf-date required aria-describedby="rr-to-hint" data-wf-msg="Please enter the last date, or check Not date-specific."></div></div>
+    </div>
+    <div class="wf-field">
+      <label class="wf-card"><input type="checkbox" name="not_date_specific" value="Yes"><span class="wf-card-text"><span class="wf-card-main">Not date-specific</span><span class="wf-card-desc">The records aren&#8217;t tied to dates. Describe them in the box below instead.</span></span></label>
+    </div>
+    <div class="wf-field"><label for="rr-info">Additional info pertaining to this request<span class="wf-opt" data-rr-info-opt>(optional)</span><span class="wf-req" aria-hidden="true" data-rr-info-req hidden>*</span></label>
+      <span class="wf-hint" id="rr-info-hint">Which meeting, report, parcel or permit, names or subjects, and anything else that helps find the records.</span>
+      <textarea id="rr-info" name="additional_info" maxlength="2000" rows="5" aria-describedby="rr-info-hint"></textarea></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>3. Departments</legend>
+    <fieldset class="wf-field wf-choices" data-wf-many id="rr-depts">
+      <legend class="wf-label">Select all departments relevant to your request&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <span class="wf-hint">Not sure? Check Not sure.</span>
+      <input type="hidden" name="departments_text" data-wf-label="Departments">
+      <div class="wf-grid2" data-wf-no-review>
+        <label class="wf-card"><input type="checkbox" name="d_clerk" value="Clerk"><span class="wf-card-text"><span class="wf-card-main">Clerk</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_treasurer" value="Treasurer"><span class="wf-card-text"><span class="wf-card-main">Treasurer</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_supervisor" value="Supervisor"><span class="wf-card-text"><span class="wf-card-main">Supervisor</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_chairman" value="Chairman"><span class="wf-card-text"><span class="wf-card-main">Chairman</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_pz" value="Planning and Zoning"><span class="wf-card-text"><span class="wf-card-main">Planning and Zoning</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_crew" value="Town Crew"><span class="wf-card-text"><span class="wf-card-main">Town Crew</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_fire" value="Fire"><span class="wf-card-text"><span class="wf-card-main">Fire</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_ems" value="EMS"><span class="wf-card-text"><span class="wf-card-main">EMS</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="d_notsure" value="Not sure"><span class="wf-card-text"><span class="wf-card-main">Not sure</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="d_other=Other" hidden><label for="rr-dother">Other department<span class="wf-opt">(optional)</span></label>
+      <input type="text" id="rr-dother" name="dept_other" maxlength="120"></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>4. Delivery</legend>
+    <fieldset class="wf-field wf-choices" data-wf-many id="rr-delivery">
+      <legend class="wf-label">Delivery preference and format&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <span class="wf-hint">Check one or more.</span>
+      <input type="hidden" name="delivery_text" data-wf-label="Delivery preference and format">
+      <div data-wf-no-review>
+        <label class="wf-card"><input type="checkbox" name="v_email" value="Digital (PDF), emailed"><span class="wf-card-text"><span class="wf-card-main">Digital (PDF), emailed</span><span class="wf-card-desc">Free where practicable. Needs an email address in part 1.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="v_mail" value="Printed copy, mailed"><span class="wf-card-text"><span class="wf-card-main">Printed copy, mailed</span><span class="wf-card-desc">Printing and postage fees may apply. Needs a mailing address in part 1.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="v_pickup" value="Printed copy, pickup"><span class="wf-card-text"><span class="wf-card-main">Printed copy, pickup</span><span class="wf-card-desc">Printing fees may apply. Pick up at Town Hall, 7228 County Hwy W.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="v_view" value="View in person"><span class="wf-card-text"><span class="wf-card-main">View in person</span><span class="wf-card-desc">Look at the records at Town Hall. No fee without copies.</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field"><label for="rr-needed">Do you need the records by a certain date?<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="rr-needed-hint">MM/DD/YYYY. We&#8217;ll do our best to meet it.</span>
+      <div class="wf-date"><input type="text" id="rr-needed" name="needed_by" data-wf-date data-wf-min="today" aria-describedby="rr-needed-hint"></div></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>5. Fees</legend>
+    <p>Black and white copies are $0.25 a page and color copies $0.50 a page. Electronic copies are free where practicable. Certified copies are $1.00 a page plus the copy fee. Staff time over 30 minutes to locate, compile or redact records is $15.00 an hour. Postage and other media cost what they cost the Town (Ordinance 2026-03). There&#8217;s no fee to look at records without copies.</p>
+    <div class="wf-field">
+      <label class="wf-card"><input type="checkbox" name="fee_ack" required data-wf-msg="Please check the statement about fees."><span class="wf-card-text"><span class="wf-card-main">I understand that fees may apply for copies of records, and that I&#8217;ll be told the amount before anything is charged.<span class="wf-req" aria-hidden="true">*</span></span></span></label>
+    </div>
+  </fieldset>
+
+  <p class="wf-public">Requests are logged by the Clerk&#8217;s office as required by Ordinance 2026-03.</p>
+  <div class="wf-actions"><button type="submit" class="wf-btn">Review my request</button></div>
+  <div class="wf-hp" aria-hidden="true"><label for="rr-web">Leave this empty</label><input id="rr-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+</form>
+
+<section class="wf-box wf-done" data-wf-for="wf-rr-form" tabindex="-1" hidden>
+  <h3>Request received</h3>
+  <p>Your reference number is</p>
+  <p class="wf-num" data-wf-num></p>
+  <p><strong>What happens next</strong></p>
+  <ol>
+    <li data-rr-next-email>We email you a confirmation with your reference number. If it isn&#8217;t in your inbox in a few minutes, check your junk mail.</li>
+    <li>Requests are typically filled within 3 to 5 business days. If yours needs more time, we let you know, with a date.</li>
+    <li data-rr-next-none hidden>You chose not to be contacted, so keep your reference number and call 715-686-2123 to ask about your request.</li>
+  </ol>
+  <p>Questions? Call 715-686-2123 or email <a href="mailto:clerk@winchester.wi.gov">clerk@winchester.wi.gov</a> and give your reference number.</p>
+  <div class="wf-actions"><button type="button" class="wf-btn2" data-wf-print="receipt">Print or save a receipt</button></div>
+</section>
+<noscript><p>This form needs JavaScript. Please email clerk@winchester.wi.gov or call the Town Clerk at 715-686-2123.</p></noscript>
+</div>
+<script>
+/* Records request form: what this form adds to "Town forms JS". Checks that at least one record
+   type, department and delivery choice is checked, that the date range is in order (or Not
+   date-specific with a description), that emailed or mailed copies have an email or mailing
+   address, and sends the request to Make. */
+(function () {
+  'use strict';
+  var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';
+  var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1 (same as records_requests.py)
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function newId() {
+    var d = new Date(), r = new Uint8Array(4), out = '';
+    (window.crypto || window.msCrypto).getRandomValues(r);
+    for (var i = 0; i < 4; i++) out += LETTERS[r[i] % LETTERS.length];
+    return 'RR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + out;
+  }
+  function stamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  function setup(WF, form) {
+    function picked(group) { return $$('#' + group + ' input[type=checkbox]', form).filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+    // the hidden text boxes show each group's choices as one line in the Review list
+    function syncProxies() {
+      var a = WF.values(form);
+      var types = picked('rr-types').map(function (t) { return t === 'Other' && a.record_other ? 'Other: ' + a.record_other : t; });
+      form.elements.record_types_text.value = types.join(', ');
+      form.elements.departments_text.value = picked('rr-depts').join(', ');
+      form.elements.delivery_text.value = picked('rr-delivery').join(', ');
+      // Not date-specific: the description becomes required
+      var nd = form.elements.not_date_specific.checked;
+      form.querySelector('[data-rr-info-opt]').hidden = nd;
+      form.querySelector('[data-rr-info-req]').hidden = !nd;
+    }
+    form.addEventListener('change', syncProxies);
+    form.addEventListener('input', syncProxies);
+    syncProxies();
+
+    function checks() {
+      var errs = [], a = WF.values(form);
+      var first = function (id) { return form.querySelector('#' + id + ' input[type=checkbox]'); };
+      if (!picked('rr-types').length) errs.push({ el: first('rr-types'), msg: 'Please check at least one type of record.' });
+      if (!picked('rr-depts').length) errs.push({ el: first('rr-depts'), msg: 'Please check at least one department, or Not sure.' });
+      var deliv = picked('rr-delivery');
+      if (!deliv.length) errs.push({ el: first('rr-delivery'), msg: 'Please check how you\u2019d like the records.' });
+      if (!a.not_date_specific && a.date_start && a.date_end && a.date_end < a.date_start)
+        errs.push({ el: form.elements.date_end, msg: 'The last date is before the first date.' });
+      if (a.not_date_specific && !a.additional_info)
+        errs.push({ el: form.elements.additional_info, msg: 'Please describe the records here, since they aren\u2019t date-specific.' });
+      if (deliv.indexOf('Digital (PDF), emailed') >= 0 && a.contact_method !== 'Email')
+        errs.push({ el: form.querySelector('input[name=contact_method]'), msg: 'To get the records by email, choose Email here and enter your address.' });
+      if (deliv.indexOf('Printed copy, mailed') >= 0 && a.contact_method !== 'Mail' && a.contact_method !== 'Email' && a.contact_method !== 'Phone')
+        errs.push({ el: form.querySelector('input[name=contact_method]'), msg: 'To get printed copies by mail, choose a way to reach you and give your mailing address.' });
+      return errs;
+    }
+
+    function submit(ctx) {
+      var a = ctx.values, deliv = picked('rr-delivery');
+      ctx.status('Sending your request\u2026');
+      var fields = {
+        contact_name: a.contact_name || '', contact_method: a.contact_method || 'None',
+        email: a.contact_method === 'Email' ? (a.email || '') : '', phone: a.contact_method === 'Phone' ? (a.phone || '') : '',
+        mailing_address: a.contact_method === 'Mail' ? (a.mailing_address || '') : '',
+        record_types: picked('rr-types'), record_other: a.record_other || '',
+        not_date_specific: !!a.not_date_specific, date_start: a.not_date_specific ? '' : (a.date_start || ''), date_end: a.not_date_specific ? '' : (a.date_end || ''),
+        additional_info: a.additional_info || '', departments: picked('rr-depts'), dept_other: a.dept_other || '',
+        delivery: deliv, needed_by: a.needed_by || '', fee_ack: !!a.fee_ack, website: a.website || ''
+      };
+      var id = newId(), payload = { request_id: id, submitted: stamp(), fields: fields };
+      return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ form_type: 'records_request', request_id: id, email: fields.email, payload: JSON.stringify(payload) }) })
+        .then(function (r) {
+          return r.text().then(function (t) {
+            var j = {}; try { j = JSON.parse(t); } catch (e) {}
+            if (!r.ok || !j.ok) throw { user: '' };
+            var done = form.parentNode.querySelector('.wf-done[data-wf-for="' + form.id + '"]');
+            if (done) {
+              done.querySelector('[data-rr-next-email]').hidden = fields.contact_method !== 'Email';
+              done.querySelector('[data-rr-next-none]').hidden = fields.contact_method !== 'None';
+            }
+            return { number: id };
+          });
+        }).catch(function (e) { if (e && e.user) throw e; throw {}; });
+    }
+
+    WF.setup(form, { checks: checks, submit: submit });
+    // the shared Review screen says "Submit application"; this one is a request
+    function words() {
+      var rev = form.wfReview; if (!rev) return;
+      $$('[data-wf-send], p, .wf-status', rev).forEach(function (n) {
+        if (n.children.length) return;
+        var t = n.textContent, u = t.replace(/Submit application/g, 'Submit request').replace(/your application/g, 'your request');
+        if (u !== t) n.textContent = u;
+      });
+    }
+    new MutationObserver(words).observe(form.parentNode, { childList: true, subtree: true, characterData: true });
+  }
+
+  (window.wfQueue = window.wfQueue || []).push(function (WF) {
+    var form = document.getElementById('wf-rr-form');
+    if (form) setup(WF, form);
+  });
+})();
+</script>

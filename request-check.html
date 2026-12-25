@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Records Request — Town of Winchester, WI</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="records-portal-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    /* request-check.html: the one-click page behind the buttons in records request emails
+       (records_requests.py). Email security scanners open links in emails by themselves, so a link
+       never acts on its own: this page shows what the button does and acts only when its confirm
+       button is pressed. It sends the answer to Make ("Permit email workflow", route "Records
+       request answer"), which saves it in SharePoint for records_requests.py. The link's code is
+       checked there against the log, so a made-up link does nothing.
+         ?a=yes&id=RR-...&c=CODE&d=YYYY-MM-DD   the Clerk: more time needed (date can be changed)
+         ?a=no&id=RR-...&c=CODE                 the Clerk: no more time needed
+         ?a=rate&id=RR-...&c=CODE&r=1..5        the requester: how did we do?
+       Shows the request number only, never names or details. Not counted in the visit counts. */
+    .rc-wrap { max-width: 620px; }
+    .rc-card { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; }
+    .rc-card h2 { font-size: 18px; font-weight: 600; color: var(--td); margin: 0 0 8px; }
+    .rc-card p { font-size: 15px; line-height: 1.55; color: var(--text); margin: 0 0 14px; }
+    .rc-num { font-family: "Electrolize", var(--font, sans-serif); font-size: 20px; letter-spacing: .5px; color: var(--td); margin: 0 0 14px; }
+    .rc-field { display: grid; gap: 6px; margin: 0 0 16px; }
+    .rc-field label { font-weight: 600; font-size: 14px; color: var(--td); }
+    .rc-field input { font: inherit; font-size: 16px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; max-width: 240px; }
+    .rc-hint { font-size: 13px; color: var(--text-muted); }
+    .rc-stars { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; border: 0; padding: 0; }
+    .rc-stars legend { font-weight: 600; font-size: 14px; color: var(--td); margin-bottom: 8px; }
+    .rc-star { position: relative; }
+    .rc-star input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .rc-star span { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; font-size: 17px; font-weight: 600;
+                    color: var(--td); background: var(--white); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+    .rc-star input:checked + span { color: var(--white); background: var(--tm); border-color: var(--tm); }
+    .rc-star input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .rc-scale { display: flex; justify-content: space-between; max-width: 290px; font-size: 13px; color: var(--text-muted); margin: -8px 0 16px; }
+    .rc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600;
+              color: var(--white); background: var(--tm); border: 1px solid var(--tm); border-radius: 8px; cursor: pointer; }
+    .rc-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .rc-btn[disabled] { opacity: .6; cursor: default; }
+    @media (hover: hover) and (pointer: fine) { .rc-btn:not([disabled]):hover { background: var(--td); border-color: var(--td); } }
+    .rc-msg { margin-top: 16px; padding: 12px 14px; border-radius: 8px; font-size: 15px; line-height: 1.5; border: 1px solid var(--border); }
+    .rc-msg.ok { background: #EEF6F1; border-color: #9CC5AE; }
+    .rc-msg.bad { background: #FBEFEF; border-color: #D9A3A3; }
+    @media (max-width: 600px) { .rc-card { padding: 18px 16px; } .rc-btn { width: 100%; } }
+  </style>
+</head>
+<body>
+
+<div class="topbar topbar-portal">
+  <a class="portal-brand" href="index.html" aria-label="Records Portal home">
+    <img src="records-portal-icon.svg" class="portal-brand-icon" alt="" width="36" height="36">
+    <span class="portal-brand-text">
+      <span class="portal-brand-name">Records Portal</span>
+      <span class="portal-brand-sub">Town of Winchester</span>
+    </span>
+  </a>
+</div>
+
+<div class="hero">
+  <div class="hero-label">Records Portal</div>
+  <h1>Public Records Request</h1>
+</div>
+
+<main>
+  <div class="page-body">
+    <div class="rc-wrap">
+      <section class="rc-card" id="rc-card" aria-live="polite">
+        <h2 id="rc-head">One moment</h2>
+        <p id="rc-text">Loading&#8230;</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Town of Winchester</span>
+  <span>Winchester, WI 54557</span>
+  <a href="tel:+17156862123">(715) 686-2123</a>
+</footer>
+
+<script src="shared.js"></script>
+<script>
+(function () {
+  'use strict';
+  var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';   // already public on the website forms
+  var q = new URLSearchParams(location.search);
+  var id = q.get('id') || '', code = q.get('c') || '', act = q.get('a') || '', d = q.get('d') || '', r = q.get('r') || '';
+  var card = document.getElementById('rc-card');
+  function h(tag, attrs, text) { var e = document.createElement(tag); for (var k in attrs || {}) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  function iso(dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  function longDate(s) { var p = s.split('-'); var dt = new Date(+p[0], +p[1] - 1, +p[2]); return dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); }
+  function page(head, paras) {
+    card.textContent = '';
+    card.appendChild(h('h2', {}, head));
+    (paras || []).forEach(function (p) { card.appendChild(typeof p === 'string' ? h('p', {}, p) : p); });
+  }
+  var okId = /^RR-\d{8}-[A-Z0-9]{4}$/.test(id), okCode = /^[A-Za-z0-9]{20,40}$/.test(code);
+  if (!okId || !okCode || ['yes', 'no', 'rate'].indexOf(act) < 0) {
+    page('This link isn\u2019t complete', ['Please use the button in the email again. If it still doesn\u2019t work, call the Clerk\u2019s office at (715) 686-2123.']);
+    return;
+  }
+  var num = h('p', { 'class': 'rc-num' }, id);
+  var btn = h('button', { type: 'button', 'class': 'rc-btn' });
+  var msg = h('div', { 'class': 'rc-msg', role: 'status', hidden: '' });
+
+  function send(body, done) {
+    btn.disabled = true; btn.textContent = 'Sending\u2026';
+    fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (res) { return res.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (e) {} if (!res.ok || !j.ok) throw 0; }); })
+      .then(function () { btn.hidden = true; msg.className = 'rc-msg ok'; msg.textContent = done; msg.hidden = false; })
+      .catch(function () { btn.disabled = false; btn.textContent = 'Try again'; msg.className = 'rc-msg bad';
+        msg.textContent = 'That didn\u2019t go through. Check your connection and press the button again.'; msg.hidden = false; });
+  }
+  var base = { form_type: 'records_choice', request_id: id, code: code, new_date: '', rating: '' };
+
+  if (act === 'yes') {
+    var min = new Date(); min.setDate(min.getDate() + 1);
+    var max = new Date(); max.setDate(max.getDate() + 90);
+    var start = /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= iso(min) ? d : '';
+    var f = h('div', { 'class': 'rc-field' });
+    var lab = h('label', { 'for': 'rc-date' }, 'New date for the records');
+    var inp = h('input', { type: 'date', id: 'rc-date', min: iso(min), max: iso(max), 'aria-describedby': 'rc-date-hint' });
+    if (start) inp.value = start;
+    var hint = h('span', { 'class': 'rc-hint', id: 'rc-date-hint' }, 'It goes in the email to the requester. The suggested date is business day 10, the standard in Ordinance 2026-03.');
+    f.appendChild(lab); f.appendChild(inp); f.appendChild(hint);
+    btn.textContent = 'Yes, send the update';
+    page('Do you need more time?', [num, 'Pressing the button emails the requester that it\u2019s taking a little longer than usual to locate the documents, with the date below. If they gave no email address, it\u2019s only recorded.', f, btn, msg]);
+    btn.addEventListener('click', function () {
+      var v = inp.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < iso(min) || v > iso(max)) { msg.className = 'rc-msg bad'; msg.textContent = 'Pick a date between tomorrow and 90 days from now.'; msg.hidden = false; inp.focus(); return; }
+      send(Object.assign({}, base, { choice: 'more_time', new_date: v }),
+        'Done. The update goes to the requester within a few minutes, with ' + longDate(v) + ' as the new date. The Clerk Hub shows it once it\u2019s sent.');
+    });
+  } else if (act === 'no') {
+    btn.textContent = 'Confirm: no more time needed';
+    page('No more time needed?', [num, 'Nothing is sent to the requester. This only records your answer, so you won\u2019t be asked again for this request.', btn, msg]);
+    btn.addEventListener('click', function () { send(Object.assign({}, base, { choice: 'no_more_time' }), 'Done. Your answer is recorded. Nothing was sent to the requester.'); });
+  } else {
+    var fs = h('fieldset', { 'class': 'rc-stars' });
+    fs.appendChild(h('legend', {}, 'How satisfied are you with how we handled your request?'));
+    for (var n = 1; n <= 5; n++) {
+      var l = h('label', { 'class': 'rc-star' });
+      var i = h('input', { type: 'radio', name: 'rate', value: String(n) });
+      if (String(n) === r) i.checked = true;
+      l.appendChild(i); l.appendChild(h('span', {}, String(n))); fs.appendChild(l);
+    }
+    var scale = h('div', { 'class': 'rc-scale', 'aria-hidden': 'true' }); scale.appendChild(h('span', {}, '1 Not satisfied')); scale.appendChild(h('span', {}, '5 Very satisfied'));
+    btn.textContent = 'Send my rating';
+    page('How did we do?', [num, fs, scale, btn, msg, h('p', { 'class': 'rc-hint' }, 'It\u2019s optional, and only the number is kept with your request.')]);
+    btn.addEventListener('click', function () {
+      var pick = fs.querySelector('input:checked');
+      if (!pick) { msg.className = 'rc-msg bad'; msg.textContent = 'Choose a number from 1 to 5 first.'; msg.hidden = false; return; }
+      send(Object.assign({}, base, { choice: 'rate', rating: pick.value }), 'Thank you. Your rating was sent.');
+    });
+  }
+})();
+</script>
+</body>
+</html>

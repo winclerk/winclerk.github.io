@@ -2044,6 +2044,9 @@ function initFolderView(opts) {
   // The clerk's Portal Traffic page (traffic.html, served at /traffic) is not counted.
   // A browser left out there (localStorage "skipgc" = "t") is skipped by count.js itself.
   if (/^\/traffic(\.html)?\/?$/.test(location.pathname)) return;
+  // The records request confirm page (request-check.html) isn't counted either: its links carry
+  // a one-time code that shouldn't end up in the visit counts.
+  if (/^\/request-check(\.html)?\/?$/.test(location.pathname)) return;
 
   // Town Hall kiosk: the kiosk shows the portal inside winchesterwi.com, and GoatCounter
   // skips pages shown inside another page unless allow_frame is set. Kiosk visits are
