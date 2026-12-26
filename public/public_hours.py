@@ -23,7 +23,13 @@ else; the file only needs committing when something in it changes. Only what the
 goes in. Runs after every portal sync and on an hourly backup timer (public_hours.yml).
 No Claude and no credits.
 
-  python public/public_hours.py            read SharePoint, commit public/hours.json if it changed
+It also publishes public/website-notices.json, the website's on/off notices that the Clerk Hub's
+"Website notices" box saves in website-notices.json (same folder). For now that's one switch:
+bulk_dumpster_closed, which shows the Bulk Dumpster notice beside the electronics banner on the
+Transfer Station page (Luke, Dec 25 2026; public/transfer-module.html + public/transfer-box.js).
+
+  python public/public_hours.py            read SharePoint, commit public/hours.json (and
+                                           public/website-notices.json) if either changed
   python public/public_hours.py --print    show what it would publish, commit nothing
 """
 
@@ -41,7 +47,9 @@ STATUS_SITE = "/sites/SystemStatus"
 STATUS_FOLDER = "ClerkHubStatus"
 HOURS_NOTE = "sign-hours.json"
 CLOSURE_NOTE = "sign-closure.json"
+NOTICES_NOTE = "website-notices.json"
 OUT_PATH = "public/hours.json"
+NOTICES_PATH = "public/website-notices.json"
 PHONE = "(715) 686-2123"
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 # the window sign's own defaults (config.json office_status), used until the hub saves its usual hours
@@ -201,6 +209,13 @@ def needs_commit(new, old):
     return strip(new) != strip(old)
 
 
+def build_notices(note):
+    """The website's on/off notices from the hub's website-notices.json. Anything missing or not
+    exactly true reads as off, so a broken note can never put a notice up by mistake."""
+    note = note if isinstance(note, dict) and note.get("kind") == "website-notices" else {}
+    return {"bulk_dumpster_closed": note.get("bulk_dumpster_closed") is True}
+
+
 # ---------------------------------------------------------------- SharePoint and GitHub
 
 def graph_token():
@@ -215,14 +230,14 @@ def graph_token():
 
 
 def read_notes(token):
-    """(hours note, closure note); None for a note that isn't there."""
+    """(hours note, closure note, website notices note); None for a note that isn't there."""
     import requests
     h = {"Authorization": "Bearer " + token}
     r = requests.get("{}/sites/{}:{}:/drive".format(GRAPH, HOST, STATUS_SITE), headers=h, params={"$select": "id"}, timeout=60)
     r.raise_for_status()
     drive = r.json()["id"]
     out = []
-    for name in (HOURS_NOTE, CLOSURE_NOTE):
+    for name in (HOURS_NOTE, CLOSURE_NOTE, NOTICES_NOTE):
         url = "{}/drives/{}/root:/{}/{}:/content".format(GRAPH, drive, STATUS_FOLDER, urllib.parse.quote(name))
         r = requests.get(url, headers=h, timeout=60)
         if r.status_code == 404:
@@ -246,29 +261,40 @@ def main(argv):
         today = dt.datetime.now(ZoneInfo("America/Chicago")).date()
     except Exception:  # noqa: BLE001
         pass
-    hours_note, closure_note = read_notes(graph_token())
+    hours_note, closure_note, notices_note = read_notes(graph_token())
     body = build(hours_note, closure_note, today)
+    stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     new = dict({"_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). "
                           "Don't edit: change the hours in the Clerk Hub.",
-                "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}, **body)
+                "generated": stamp}, **body)
+    notices = dict({"_about": "On/off notices for winchesterwi.com, from the Clerk Hub's Website notices box "
+                              "(public_hours.py). Don't edit: change them in the Clerk Hub.",
+                    "generated": stamp}, **build_notices(notices_note))
     if "--print" in argv:
         print(json.dumps(new, indent=1, ensure_ascii=False))
+        print(json.dumps(notices, indent=1, ensure_ascii=False))
         return 0
-    try:
-        with open(os.path.join(here, OUT_PATH), encoding="utf-8") as f:
-            old = json.load(f)
-    except (OSError, ValueError):
-        old = None
-    if not needs_commit(new, old):
-        print("Public hours: unchanged, not committed")
+    batch = None
+    for path, data, label in ((OUT_PATH, new, "hours"), (NOTICES_PATH, notices, "website notices")):
+        try:
+            with open(os.path.join(here, path), encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = None
+        if not needs_commit(data, old):
+            print("Public {}: unchanged, not committed".format(label))
+            continue
+        if batch is None:
+            from github_batch import GitHubBatch
+            batch = GitHubBatch(os.environ.get("GITHUB_REPOSITORY", "winclerk/winclerk.github.io"), os.environ["GH_PAT"])
+        batch.add(path, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+        print("Public {}: changed".format(label))
+    if batch is None:
         return 0
-    from github_batch import GitHubBatch
-    batch = GitHubBatch(os.environ.get("GITHUB_REPOSITORY", "winclerk/winclerk.github.io"), os.environ["GH_PAT"])
-    batch.add(OUT_PATH, json.dumps(new, indent=1, ensure_ascii=False) + "\n")
-    batch.flush("Public hours update [{}]".format(new["generated"]))
-    print("Public hours: {} changed day(s), {} Close office day(s)".format(len(body["changes"]), len(body["closed"])))
+    batch.flush("Public hours update [{}]".format(stamp))
+    print("Public hours: {} changed day(s), {} Close office day(s); Bulk Dumpster closed: {}".format(
+        len(body["changes"]), len(body["closed"]), notices["bulk_dumpster_closed"]))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
