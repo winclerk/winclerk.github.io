@@ -11,3 +11,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0004-banner-icons`: holiday icons and line limits on the closure and hours banners (sign 1.16).
 - `0005-banner-rotation`: two or more notices take turns on the banner, 10 seconds each, rolling up (sign 1.17).
 - `0006-hours-line-order`: on a change of hours, the phone number right under the hours and the note last (sign 1.18).
+- `0007-hours-page-zoom`: the hours page redrawn to fill the screen (Luke's design A), documents zoomed to their printed part, "Town Hall Hours" in the footer, hours page 15 seconds (sign 1.19).
