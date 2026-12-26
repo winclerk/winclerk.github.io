@@ -1,0 +1,6 @@
+{
+  "title": "Hours page redrawn to fill the screen, documents zoomed to the printed part (sign 1.19)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}
