@@ -1,0 +1,6 @@
+{
+  "title": "Zoomed documents centered on the screen (sign 1.20)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}

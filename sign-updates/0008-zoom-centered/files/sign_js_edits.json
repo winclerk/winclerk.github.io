@@ -1,0 +1,13 @@
+{
+ "from": "sign 1.19 sign.js",
+ "edits": [
+  [
+   "window.SIGN_VERSION = \"1.19 hours page redrawn, documents zoomed to the printed part, after 1.18",
+   "window.SIGN_VERSION = \"1.20 zoomed documents centered, after 1.19 hours page redrawn, documents zoomed to the printed part, after 1.18"
+  ],
+  [
+   "      var W = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);",
+   "      // 1.20: the width comes from the slide, never from the page area itself: the page area\n      // widens to fit what is in it, so measuring it made the zoomed page grow past the right edge\n      var W = Math.min(wrap.clientWidth, wrap.parentNode ? wrap.parentNode.clientWidth : wrap.clientWidth) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);"
+  ]
+ ]
+}

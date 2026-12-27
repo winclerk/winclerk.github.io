@@ -12,3 +12,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0005-banner-rotation`: two or more notices take turns on the banner, 10 seconds each, rolling up (sign 1.17).
 - `0006-hours-line-order`: on a change of hours, the phone number right under the hours and the note last (sign 1.18).
 - `0007-hours-page-zoom`: the hours page redrawn to fill the screen (Luke's design A), documents zoomed to their printed part, "Town Hall Hours" in the footer, hours page 15 seconds (sign 1.19).
+- `0008-zoom-centered`: zoomed documents centered on the screen; in 1.19 they ran off the right edge (sign 1.20).
