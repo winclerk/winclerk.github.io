@@ -1,0 +1,9 @@
+{
+ "from": "sign 1.20 sign.js",
+ "edits": [
+  [
+   "window.SIGN_VERSION = \"1.20 zoomed documents centered, after 1.19",
+   "window.SIGN_VERSION = \"1.21 hours page 20 seconds, after 1.20 zoomed documents centered, after 1.19"
+  ]
+ ]
+}

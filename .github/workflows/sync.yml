@@ -13,6 +13,11 @@ on:
     # drift twice a year doesn't matter.
     - cron: '0 13-23,0-1 * * *'
   workflow_dispatch:
+    inputs:
+      full_links:
+        description: "Ask SharePoint for every sharing link again (normally only the first sync each day does)"
+        type: boolean
+        default: false
 
 # Only one sync at a time. If a second run is triggered while one is going
 # (Make + GitHub timer, or Sync Portal.bat), it waits instead of colliding
@@ -40,13 +45,32 @@ jobs:
       - name: Install dependencies
         run: pip install requests pypdf openpyxl reportlab staticmap Pillow
 
+      # Sharing links remembered from earlier syncs today (see link_cache.py).
+      # Kept in GitHub's Actions cache, never committed. A missing cache only
+      # means this run asks SharePoint for every link, as before.
+      - name: Restore remembered sharing links
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/sync-links.json
+          key: sync-links-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sync-links-
+
       - name: Run SharePoint sync
         env:
           AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GH_PAT:              ${{ secrets.GH_PAT }}
+          SYNC_FULL_LINKS:     ${{ inputs.full_links && 'true' || '' }}
+          PYTHONUNBUFFERED:    "1"    # log lines appear as they happen, with real times
           # Mailbox whose Outlook calendar gives meeting times (e.g. clerk@).
           # Not set: the website's Events Calendar, as before. See sync.py.
           MEETING_CALENDAR:    ${{ vars.MEETING_CALENDAR }}
         run: python sync.py
+
+      - name: Remember sharing links for the next sync
+        if: always() && hashFiles('.cache/sync-links.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/sync-links.json
+          key: sync-links-${{ github.run_id }}-${{ github.run_attempt }}

@@ -28,8 +28,16 @@ It also publishes public/website-notices.json, the website's on/off notices that
 bulk_dumpster_closed, which shows the Bulk Dumpster notice beside the electronics banner on the
 Transfer Station page (Luke, Dec 25 2026; public/transfer-module.html + public/transfer-box.js).
 
+And public/homepage-buttons.json, the quick-link buttons at the top of the winchesterwi.com homepage,
+from the Clerk Hub's "Homepage buttons" screen (homepage-buttons.json, same folder). Only buttons on the
+homepage row go out, in order, up to 4; buttons on the Hub's shelf stay in the Hub. Dates are checked by
+public/homepage-buttons.js in the visitor's browser, so a dated button appears and goes away on the day
+without another run. Until the Hub saves its first list, the three buttons from Dec 26 2026 go out
+(Luke, Dec 26 2026; public/homepage-buttons-module.html + public/homepage-buttons.js).
+
   python public/public_hours.py            read SharePoint, commit public/hours.json (and
-                                           public/website-notices.json) if either changed
+                                           public/website-notices.json, public/homepage-buttons.json)
+                                           if any changed
   python public/public_hours.py --print    show what it would publish, commit nothing
 """
 
@@ -50,6 +58,17 @@ CLOSURE_NOTE = "sign-closure.json"
 NOTICES_NOTE = "website-notices.json"
 OUT_PATH = "public/hours.json"
 NOTICES_PATH = "public/website-notices.json"
+BUTTONS_NOTE = "homepage-buttons.json"
+BUTTONS_PATH = "public/homepage-buttons.json"
+BUTTON_ICONS = ("chat", "house", "dollar", "road", "spark", "cal", "mega", "file", "vote", "snow", "hall", "info")
+MAX_BUTTONS = 4
+TITLE_MAX, LINE_MAX = 40, 48
+# the homepage buttons as they were on Dec 26 2026, used until the hub saves its first list
+DEFAULT_BUTTONS = [
+    {"title": "Text the Town of Winchester", "line": "Text 'Winchester' to 91896", "link": "/textmygov/", "icon": "chat", "when": "always"},
+    {"title": "Tax Season Hub", "line": "2026 taxes, payable in 2027", "link": "https://winchesterwi.com/tax", "icon": "house", "when": "always"},
+    {"title": "View 2027 Budget", "line": "See the full budget details", "link": "/27bh", "icon": "dollar", "when": "always"},
+]
 PHONE = "(715) 686-2123"
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 # the window sign's own defaults (config.json office_status), used until the hub saves its usual hours
@@ -216,6 +235,55 @@ def build_notices(note):
     return {"bulk_dumpster_closed": note.get("bulk_dumpster_closed") is True}
 
 
+def _text(v, most):
+    s = " ".join(str(v if isinstance(v, (str, int, float)) else "").split())
+    s = "".join(ch for ch in s if ch.isprintable())
+    return s[:most].strip()
+
+
+def _link(v):
+    """A homepage button's link: a page on this site (/...) or a full https:// address. Anything else
+    (javascript:, mailto:, spaces, quotes) is refused, and the button is left out."""
+    s = str(v or "").strip() if isinstance(v, str) else ""
+    if not s or len(s) > 500 or any(ch.isspace() or ch in "\"'<>`\\" or not ch.isprintable() for ch in s):
+        return None
+    if s.startswith("/") and not s.startswith("//"):
+        return s
+    p = urllib.parse.urlsplit(s)
+    return s if p.scheme == "https" and p.netloc and "@" not in p.netloc else None
+
+
+def _date(v):
+    try:
+        return dt.date.fromisoformat(v).isoformat() if isinstance(v, str) and len(v) == 10 else None
+    except ValueError:
+        return None
+
+
+def build_buttons(note):
+    """The homepage buttons from the hub's homepage-buttons.json: the ones on the homepage row, in
+    order, up to 4. A button without a title or a usable link is left out. Dated buttons keep their
+    dates and "every year" flag; the website checks them on the day. No note yet: the Dec 26 buttons."""
+    if not (isinstance(note, dict) and note.get("kind") == "homepage-buttons" and isinstance(note.get("buttons"), list)):
+        return {"buttons": [dict(b) for b in DEFAULT_BUTTONS]}
+    out = []
+    for b in note["buttons"]:
+        if not isinstance(b, dict) or b.get("show") is not True:
+            continue
+        title, link = _text(b.get("title"), TITLE_MAX), _link(b.get("link"))
+        if not title or not link:
+            continue
+        one = {"title": title, "line": _text(b.get("line"), LINE_MAX), "link": link,
+               "icon": b.get("icon") if b.get("icon") in BUTTON_ICONS else "info", "when": "always"}
+        frm, until = _date(b.get("from")), _date(b.get("until"))
+        if b.get("when") == "dates" and frm and until:
+            one.update(when="dates", **{"from": frm, "until": until, "yearly": b.get("yearly") is True})
+        out.append(one)
+        if len(out) == MAX_BUTTONS:
+            break
+    return {"buttons": out}
+
+
 # ---------------------------------------------------------------- SharePoint and GitHub
 
 def graph_token():
@@ -230,14 +298,14 @@ def graph_token():
 
 
 def read_notes(token):
-    """(hours note, closure note, website notices note); None for a note that isn't there."""
+    """(hours note, closure note, website notices note, homepage buttons note); None for a note that isn't there."""
     import requests
     h = {"Authorization": "Bearer " + token}
     r = requests.get("{}/sites/{}:{}:/drive".format(GRAPH, HOST, STATUS_SITE), headers=h, params={"$select": "id"}, timeout=60)
     r.raise_for_status()
     drive = r.json()["id"]
     out = []
-    for name in (HOURS_NOTE, CLOSURE_NOTE, NOTICES_NOTE):
+    for name in (HOURS_NOTE, CLOSURE_NOTE, NOTICES_NOTE, BUTTONS_NOTE):
         url = "{}/drives/{}/root:/{}/{}:/content".format(GRAPH, drive, STATUS_FOLDER, urllib.parse.quote(name))
         r = requests.get(url, headers=h, timeout=60)
         if r.status_code == 404:
@@ -261,7 +329,7 @@ def main(argv):
         today = dt.datetime.now(ZoneInfo("America/Chicago")).date()
     except Exception:  # noqa: BLE001
         pass
-    hours_note, closure_note, notices_note = read_notes(graph_token())
+    hours_note, closure_note, notices_note, buttons_note = read_notes(graph_token())
     body = build(hours_note, closure_note, today)
     stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     new = dict({"_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). "
@@ -270,12 +338,17 @@ def main(argv):
     notices = dict({"_about": "On/off notices for winchesterwi.com, from the Clerk Hub's Website notices box "
                               "(public_hours.py). Don't edit: change them in the Clerk Hub.",
                     "generated": stamp}, **build_notices(notices_note))
+    buttons = dict({"_about": "The quick-link buttons at the top of the winchesterwi.com homepage, from the Clerk Hub's "
+                              "Homepage buttons screen (public_hours.py). Don't edit: change them in the Clerk Hub.",
+                    "generated": stamp}, **build_buttons(buttons_note))
     if "--print" in argv:
         print(json.dumps(new, indent=1, ensure_ascii=False))
         print(json.dumps(notices, indent=1, ensure_ascii=False))
+        print(json.dumps(buttons, indent=1, ensure_ascii=False))
         return 0
     batch = None
-    for path, data, label in ((OUT_PATH, new, "hours"), (NOTICES_PATH, notices, "website notices")):
+    for path, data, label in ((OUT_PATH, new, "hours"), (NOTICES_PATH, notices, "website notices"),
+                              (BUTTONS_PATH, buttons, "homepage buttons")):
         try:
             with open(os.path.join(here, path), encoding="utf-8") as f:
                 old = json.load(f)
@@ -292,8 +365,8 @@ def main(argv):
     if batch is None:
         return 0
     batch.flush("Public hours update [{}]".format(stamp))
-    print("Public hours: {} changed day(s), {} Close office day(s); Bulk Dumpster closed: {}".format(
-        len(body["changes"]), len(body["closed"]), notices["bulk_dumpster_closed"]))
+    print("Public hours: {} changed day(s), {} Close office day(s); Bulk Dumpster closed: {}; {} homepage button(s)".format(
+        len(body["changes"]), len(body["closed"]), notices["bulk_dumpster_closed"], len(buttons["buttons"])))
     return 0
 
 if __name__ == "__main__":

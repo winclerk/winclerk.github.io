@@ -2,13 +2,16 @@ name: Website hours
 
 # Publishes public/hours.json (Town Hall hours for the winchesterwi.com hours box) from the
 # Clerk Hub's "This week's hours" and Close office notes in the System Status SharePoint site.
-# Runs after every portal sync, plus an hourly backup timer (GitHub skips many scheduled runs).
+# Runs as soon as every portal sync starts (alongside it: it reads only the Hub's notes, not
+# data.json, so it need not wait the sync's minutes), plus an hourly backup timer (GitHub skips
+# many scheduled runs).
 # Also publishes public/website-notices.json (the Hub's Website notices box, e.g. the Bulk Dumpster
-# switch for the Transfer Station page). Commits only when something changes. See public/public_hours.py.
+# switch for the Transfer Station page) and public/homepage-buttons.json (the Hub's Homepage buttons, the
+# quick links at the top of the winchesterwi.com homepage). Commits only when something changes. See public/public_hours.py.
 on:
   workflow_run:
     workflows: ["Sync SharePoint to data.json"]
-    types: [completed]
+    types: [requested]
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
