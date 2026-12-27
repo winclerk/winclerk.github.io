@@ -21,6 +21,7 @@ Usage (see sync.py):
 """
 
 import base64
+import time
 import requests
 
 
@@ -55,16 +56,7 @@ class GitHubBatch:
 
         api = f"https://api.github.com/repos/{self.repo}"
 
-        # 1. Current branch head + its tree, to build on top of.
-        ref = requests.get(f"{api}/git/ref/heads/{self.branch}", headers=self.headers, timeout=30)
-        ref.raise_for_status()
-        base_commit_sha = ref.json()["object"]["sha"]
-
-        base_commit = requests.get(f"{api}/git/commits/{base_commit_sha}", headers=self.headers, timeout=30)
-        base_commit.raise_for_status()
-        base_tree_sha = base_commit.json()["tree"]["sha"]
-
-        # 2. One blob per queued file.
+        # 1. One blob per queued file (these don't depend on the branch head).
         tree_entries = []
         for path, content in self._files.items():
             blob = requests.post(
@@ -81,7 +73,41 @@ class GitHubBatch:
                 "sha": blob.json()["sha"],
             })
 
-        # 3. New tree layered on the current tree (untouched files are kept as-is).
+        # 2-4. Build a commit on the current head and fast-forward the branch.
+        #      force=False, so nothing that landed meanwhile is ever overwritten.
+        #      If another job (for example the website hours, which now runs
+        #      alongside the portal sync) committed in between, the update is
+        #      refused (422): build again on the new head, which keeps that
+        #      job's files and adds these. Up to 4 tries.
+        for attempt in range(1, 5):
+            new_commit_sha = self._commit_on_head(api, tree_entries, message)
+            update = requests.patch(
+                f"{api}/git/refs/heads/{self.branch}",
+                headers=self.headers,
+                json={"sha": new_commit_sha, "force": False},
+                timeout=30,
+            )
+            if update.status_code != 422 or attempt == 4:
+                break
+            print(f"GitHubBatch: {self.branch} moved while committing; trying again on the new head ({attempt}).")
+            time.sleep(2 * attempt)
+        update.raise_for_status()
+
+        print(f"GitHubBatch: committed {len(self._files)} file(s) in one commit ({new_commit_sha[:7]}).")
+        self._files.clear()
+        return new_commit_sha
+
+    def _commit_on_head(self, api, tree_entries, message):
+        """A new commit with tree_entries layered on the branch's current head."""
+        ref = requests.get(f"{api}/git/ref/heads/{self.branch}", headers=self.headers, timeout=30)
+        ref.raise_for_status()
+        base_commit_sha = ref.json()["object"]["sha"]
+
+        base_commit = requests.get(f"{api}/git/commits/{base_commit_sha}", headers=self.headers, timeout=30)
+        base_commit.raise_for_status()
+        base_tree_sha = base_commit.json()["tree"]["sha"]
+
+        # New tree layered on the current tree (untouched files are kept as-is).
         tree = requests.post(
             f"{api}/git/trees",
             headers=self.headers,
@@ -89,29 +115,12 @@ class GitHubBatch:
             timeout=60,
         )
         tree.raise_for_status()
-        new_tree_sha = tree.json()["sha"]
 
-        # 4. New commit pointing at that tree, parented on the current head.
         new_commit = requests.post(
             f"{api}/git/commits",
             headers=self.headers,
-            json={"message": message, "tree": new_tree_sha, "parents": [base_commit_sha]},
+            json={"message": message, "tree": tree.json()["sha"], "parents": [base_commit_sha]},
             timeout=30,
         )
         new_commit.raise_for_status()
-        new_commit_sha = new_commit.json()["sha"]
-
-        # 5. Fast-forward the branch ref. force=False so if something else
-        #    pushed to main in between, this fails loudly instead of
-        #    silently overwriting it (the run will error and can be retried).
-        update = requests.patch(
-            f"{api}/git/refs/heads/{self.branch}",
-            headers=self.headers,
-            json={"sha": new_commit_sha, "force": False},
-            timeout=30,
-        )
-        update.raise_for_status()
-
-        print(f"GitHubBatch: committed {len(self._files)} file(s) in one commit ({new_commit_sha[:7]}).")
-        self._files.clear()
-        return new_commit_sha
+        return new_commit.json()["sha"]
