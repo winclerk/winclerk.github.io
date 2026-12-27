@@ -59,5 +59,27 @@ check(P.build_notices({"kind": "website-notices", "bulk_dumpster_closed": True})
 check(P.build_notices({"kind": "website-notices", "bulk_dumpster_closed": False})["bulk_dumpster_closed"] is False, "unticked: off")
 check(P.build_notices({"kind": "website-notices", "bulk_dumpster_closed": "yes"})["bulk_dumpster_closed"] is False, "anything but true reads as off")
 check(P.build_notices({"kind": "office-closure", "bulk_dumpster_closed": True})["bulk_dumpster_closed"] is False, "another kind of note is ignored")
+
+# homepage buttons (Luke, Dec 26 2026): the Hub's homepage row, in order, up to 4
+check(P.build_buttons(None)["buttons"] == P.DEFAULT_BUTTONS and len(P.DEFAULT_BUTTONS) == 3, "no note yet: the three Dec 26 buttons")
+check(P.build_buttons({"kind": "office-hours", "buttons": []})["buttons"] == P.DEFAULT_BUTTONS, "another kind of note: the Dec 26 buttons")
+row = [
+    {"show": True, "title": "  Text the   Town ", "line": "Text 91896", "link": "/textmygov/", "icon": "chat", "when": "always"},
+    {"show": False, "title": "Permits", "line": "", "link": "/permits/", "icon": "road", "when": "always"},
+    {"show": True, "title": "Tax Season Hub", "line": "2026 taxes", "link": "https://winchesterwi.com/tax", "icon": "house",
+     "when": "dates", "from": "2026-12-01", "until": "2027-07-31", "yearly": True},
+    {"show": True, "title": "Bad link", "line": "", "link": "javascript:alert(1)", "icon": "info", "when": "always"},
+    {"show": True, "title": "No dates", "line": "", "link": "https://example.org/x", "icon": "rocket", "when": "dates", "from": "nope", "until": ""},
+    {"show": True, "title": "", "line": "no title", "link": "/x/", "icon": "info", "when": "always"},
+    {"show": True, "title": "Four", "line": "", "link": "/four/", "icon": "cal", "when": "always"},
+    {"show": True, "title": "Five", "line": "", "link": "/five/", "icon": "cal", "when": "always"},
+]
+bb = P.build_buttons({"kind": "homepage-buttons", "buttons": row})["buttons"]
+check([b["title"] for b in bb] == ["Text the Town", "Tax Season Hub", "No dates", "Four"], "row order kept; shelf, bad link and no title left out; at most 4")
+check(bb[1]["when"] == "dates" and bb[1]["from"] == "2026-12-01" and bb[1]["until"] == "2027-07-31" and bb[1]["yearly"] is True, "dates and every year kept")
+check(bb[2]["when"] == "always" and "from" not in bb[2] and bb[2]["icon"] == "info", "bad dates read as always; unknown icon is the info icon")
+check(P._link("//evil.example/x") is None and P._link("http://x.org") is None and P._link("https://a.org/b c") is None and P._link('/a"b') is None, "only /pages and https:// links")
+check(P.build_buttons({"kind": "homepage-buttons", "buttons": [{"show": True, "title": "x" * 90, "line": "y" * 90, "link": "/a/"}]})["buttons"][0]["title"] == "x" * 40, "long words cut to the Hub's limits")
+check(P.build_buttons({"kind": "homepage-buttons", "buttons": []})["buttons"] == [], "an empty row stays empty")
 print("all passed" if not fails else "%d FAILED" % fails)
 sys.exit(1 if fails else 0)

@@ -1,0 +1,27 @@
+{
+ "_about": "The quick-link buttons at the top of the winchesterwi.com homepage, from the Clerk Hub's Homepage buttons screen (public_hours.py). Don't edit: change them in the Clerk Hub.",
+ "generated": "2026-12-27T00:00:00+00:00",
+ "buttons": [
+  {
+   "title": "Text the Town of Winchester",
+   "line": "Text 'Winchester' to 91896",
+   "link": "/textmygov/",
+   "icon": "chat",
+   "when": "always"
+  },
+  {
+   "title": "Tax Season Hub",
+   "line": "2026 taxes, payable in 2027",
+   "link": "https://winchesterwi.com/tax",
+   "icon": "house",
+   "when": "always"
+  },
+  {
+   "title": "View 2027 Budget",
+   "line": "See the full budget details",
+   "link": "/27bh",
+   "icon": "dollar",
+   "when": "always"
+  }
+ ]
+}

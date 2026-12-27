@@ -1,0 +1,44 @@
+<!-- Homepage quick-link buttons (winchesterwi.com homepage, top). Luke, Dec 26 2026.
+     Paste this whole file into ONE Beaver Builder HTML module, in place of the three old button modules
+     (Text the Town, Tax Season Hub, View 2027 Budget). homepage-buttons.js (Simple Custom CSS and JS,
+     footer) fills it from the Clerk Hub's Homepage buttons screen, by way of
+     https://records.winchesterwi.com/public/homepage-buttons.json. The three buttons below show only if
+     that file can't be read. One gap everywhere: 8px between the buttons and around them on a phone,
+     16px on a computer. Every button has the same layout, so icons and arrows line up. -->
+<nav class="whb-wrap" aria-label="Quick links">
+<div class="whb" id="whb" data-n="3">
+  <a class="whb-b" href="/textmygov/"><span class="whb-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></span><span class="whb-t"><strong>Text the Town of Winchester</strong><span>Text 'Winchester' to 91896</span></span><span class="whb-a" aria-hidden="true">&rarr;</span></a>
+  <a class="whb-b" href="https://winchesterwi.com/tax"><span class="whb-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="whb-t"><strong>Tax Season Hub</strong><span>2026 taxes, payable in 2027</span></span><span class="whb-a" aria-hidden="true">&rarr;</span></a>
+  <a class="whb-b" href="/27bh"><span class="whb-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg></span><span class="whb-t"><strong>View 2027 Budget</strong><span>See the full budget details</span></span><span class="whb-a" aria-hidden="true">&rarr;</span></a>
+</div>
+</nav>
+<style>
+/* one value for every gap: between the buttons and all the way around them */
+.whb-wrap{display:block;margin:0 !important;padding:0 !important}
+.whb{--whb-g:8px;display:grid !important;grid-template-columns:minmax(0,1fr);gap:var(--whb-g);padding:var(--whb-g);margin:0 auto;max-width:1290px;box-sizing:border-box}
+.whb[data-n="0"]{display:none !important}
+/* on a phone the row reaches the screen's edges, whatever padding the Beaver Builder row has */
+@media (max-width:767px){.whb-wrap{width:100vw;margin-left:calc(50% - 50vw) !important}}
+@media (min-width:768px){
+  .whb{--whb-g:16px}
+  .whb[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .whb[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .whb[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:1025px){.whb[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* every button the same: icon column, words, arrow column */
+.whb .whb-b{display:grid !important;grid-template-columns:32px minmax(0,1fr) 18px;align-items:center;column-gap:12px;
+  min-height:64px;padding:12px 16px;margin:0 !important;box-sizing:border-box;border:1px solid #193C3C;border-radius:6px;
+  background:#193C3C;text-decoration:none !important;font-family:"Noto Sans","Segoe UI",system-ui,sans-serif;
+  transition:background .2s ease,border-color .2s ease,transform .15s ease}
+.whb .whb-b:hover{background:#0e2a2a;border-color:#0e2a2a;transform:translateY(-1px)}
+.whb .whb-b:focus-visible{outline:3px solid #A59664;outline-offset:2px}
+.whb .whb-i{width:32px;height:32px;border-radius:50%;background:#A59664;display:flex;align-items:center;justify-content:center}
+.whb .whb-i svg{width:16px !important;height:16px !important;display:block}
+.whb .whb-t{display:block;min-width:0;text-align:center;color:#C8D9D9;font-size:14px !important;line-height:1.4 !important;overflow-wrap:anywhere}
+.whb .whb-t strong{display:block;color:#fff;font-weight:600}
+.whb .whb-t span{display:block}
+.whb .whb-a{color:#A59664;font-size:18px !important;line-height:1;text-align:right;transition:transform .15s ease}
+.whb .whb-b:hover .whb-a{transform:translateX(3px)}
+@media (prefers-reduced-motion:reduce){.whb .whb-b,.whb .whb-a{transition:none}.whb .whb-b:hover,.whb .whb-b:hover .whb-a{transform:none}}
+</style>
