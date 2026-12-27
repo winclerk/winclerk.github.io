@@ -1,0 +1,6 @@
+{
+  "title": "Hours page shows 20 seconds (sign 1.21)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}
