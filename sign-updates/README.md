@@ -14,3 +14,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0007-hours-page-zoom`: the hours page redrawn to fill the screen (Luke's design A), documents zoomed to their printed part, "Town Hall Hours" in the footer, hours page 15 seconds (sign 1.19).
 - `0008-zoom-centered`: zoomed documents centered on the screen; in 1.19 they ran off the right edge (sign 1.20).
 - `0009-hours-20-seconds`: the hours page shows 20 seconds each round again (sign 1.21).
+- `0010-version-in-hub`: each check-in tells the Clerk Hub which software version the sign runs, for the Window sign light; nothing on the screen changes (sign 1.22).

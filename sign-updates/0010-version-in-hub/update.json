@@ -1,0 +1,6 @@
+{
+  "title": "The sign tells the Clerk Hub which software version it runs (sign 1.22)",
+  "when": "anytime",
+  "restart": "none",
+  "timeout_minutes": 5
+}
