@@ -4,7 +4,7 @@
      footer) fills it from the Clerk Hub's Homepage buttons screen, by way of
      https://records.winchesterwi.com/public/homepage-buttons.json. The three buttons below show only if
      that file can't be read. One gap everywhere: 8px between the buttons and around them on a phone,
-     16px on a computer. Every button has the same layout, so icons and arrows line up. -->
+     16px on a computer (on a phone the Beaver Builder row adds no space above or below). Every button has the same layout, so icons and arrows line up. -->
 <nav class="whb-wrap" aria-label="Quick links">
 <div class="whb" id="whb" data-n="3">
   <a class="whb-b" href="/textmygov/"><span class="whb-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></span><span class="whb-t"><strong>Text the Town of Winchester</strong><span>Text 'Winchester' to 91896</span></span><span class="whb-a" aria-hidden="true">&rarr;</span></a>
@@ -18,7 +18,14 @@
 .whb{--whb-g:8px;display:grid !important;grid-template-columns:minmax(0,1fr);gap:var(--whb-g);padding:var(--whb-g);margin:0 auto;max-width:1290px;box-sizing:border-box}
 .whb[data-n="0"]{display:none !important}
 /* on a phone the row reaches the screen's edges, whatever padding the Beaver Builder row has */
-@media (max-width:767px){.whb-wrap{width:100vw;margin-left:calc(50% - 50vw) !important}}
+@media (max-width:767px){.whb-wrap{width:100vw;margin-left:calc(50% - 50vw) !important}
+  /* and the same 8px above and below as at the sides: the Beaver Builder row, column and module
+     around the buttons add no space of their own, and the header already leaves 8px under the
+     weather and fire danger boxes, so the buttons need no extra space on top */
+  .whb{padding-top:0}
+  .fl-row:has(.whb-wrap)>.fl-row-content-wrap,.fl-col:has(.whb-wrap)>.fl-col-content,
+  .fl-module:has(.whb-wrap),.fl-module:has(.whb-wrap)>.fl-module-content{
+    margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important}}
 @media (min-width:768px){
   .whb{--whb-g:16px}
   .whb[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -25,8 +25,9 @@ How it gets there (no Claude, no credits):
 
 Beaver Builder: paste `public/homepage-buttons-module.html` into one HTML module in place of the three
 old button modules (set those to Visibility: Never; setting them back is the undo). One gap everywhere:
-8px between the buttons and around them on a phone (the row reaches the screen's edges), 16px on a
-computer. Every button has the same layout (icon column, words, arrow column), so icons and arrows line
+8px between the buttons and around them on a phone (the row reaches the screen's edges, and the
+Beaver Builder row, column and module add no space above or below it; the header's own 8px sits above
+it), 16px on a computer. Every button has the same layout (icon column, words, arrow column), so icons and arrows line
 up. 2 or 3 buttons share one row on a computer; 4 share one row from 1025px, two rows of two below that.
 
 Tests: `python public/test_public_hours.py` (the publisher); the buttons are tested in a browser with
