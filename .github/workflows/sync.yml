@@ -46,4 +46,7 @@ jobs:
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GH_PAT:              ${{ secrets.GH_PAT }}
+          # Mailbox whose Outlook calendar gives meeting times (e.g. clerk@).
+          # Not set: the website's Events Calendar, as before. See sync.py.
+          MEETING_CALENDAR:    ${{ vars.MEETING_CALENDAR }}
         run: python sync.py
