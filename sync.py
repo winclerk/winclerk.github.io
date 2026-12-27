@@ -10,6 +10,10 @@ import urllib.parse
 from pypdf import PdfReader
 from github_batch import GitHubBatch
 import search_index
+import time
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+from link_cache import LinkCache
 
 
 TENANT_ID     = os.environ["AZURE_TENANT_ID"]
@@ -29,6 +33,24 @@ PREV_REGULAR_PATH = "All Town Board Files/Previous Regular Meetings"
 PREV_SPECIAL_PATH = "All Town Board Files/Previous Special Meetings"
 
 SKIP_FOLDER_NAME = "Internal Only"
+
+# One connection to Microsoft, kept open for the whole run, instead of a new
+# connection (and handshake) for each of the ~1,300 calls a sync makes.
+# Busy answers (429 Too Many Requests, 503) are retried after the wait
+# Microsoft asks for (Retry-After), instead of failing that file.
+_http = requests.Session()
+_http.mount("https://", HTTPAdapter(max_retries=Retry(
+    total=4, backoff_factor=2, status_forcelist=(429, 502, 503, 504),
+    allowed_methods=None, respect_retry_after_header=True, raise_on_status=False)))
+
+# Each file's and folder's Anyone link, remembered between runs (see
+# link_cache.py). Set up in main(); None means "ask SharePoint every time".
+_links = None
+_now = time.monotonic
+
+
+def _took(start):
+    return f"{_now() - start:.0f} s"
 
 # Non-meeting sites: flat document libraries, not meeting folders.
 # Each library is scanned recursively up to MAX_SCAN_DEPTH subfolder levels.
@@ -149,7 +171,7 @@ def get_token():
         "grant_type":    "client_credentials",
         "scope":         "https://graph.microsoft.com/.default",
     }
-    r = requests.post(url, data=data)
+    r = _http.post(url, data=data, timeout=30)
     if not r.ok:
         print(f"Token error: {r.text}")
     r.raise_for_status()
@@ -157,7 +179,7 @@ def get_token():
 
 
 def graph_get(token, url):
-    r = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+    r = _http.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=60)
     r.raise_for_status()
     return r.json()
 
@@ -267,7 +289,7 @@ def remove_anon_links(token, drive_id, item_id, label):
     for perm in perms:
         link = perm.get("link") or {}
         if link.get("scope") == "anonymous" and not perm.get("inheritedFrom"):
-            r = requests.delete(f"{url}/{perm['id']}", headers={"Authorization": f"Bearer {token}"})
+            r = _http.delete(f"{url}/{perm['id']}", headers={"Authorization": f"Bearer {token}"}, timeout=60)
             if r.ok:
                 print(f"    Removed Anyone link on '{label}' (it contains Internal Only files)")
             else:
@@ -305,9 +327,9 @@ LINK_REFRESH_DAYS = 30
 
 def _create_anon_link(token, drive_id, item_id):
     url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{item_id}/createLink"
-    r = requests.post(url,
+    r = _http.post(url,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        json={"type": "view", "scope": "anonymous"})
+        json={"type": "view", "scope": "anonymous"}, timeout=60)
     r.raise_for_status()
     return r.json()
 
@@ -325,17 +347,31 @@ def _link_expires_soon(perm):
 
 
 def make_link(token, drive_id, item_id):
+    if _links is not None:
+        remembered = _links.get(drive_id, item_id)
+        if remembered and not _link_expires_soon({"expirationDateTime": remembered.get("exp")}):
+            _links.keep(drive_id, item_id, remembered)
+            return remembered["url"]
+    perm = _ask_for_link(token, drive_id, item_id)
+    if _links is not None:
+        _links.put(drive_id, item_id, perm["link"]["webUrl"], perm.get("expirationDateTime"))
+    return perm["link"]["webUrl"]
+
+
+def _ask_for_link(token, drive_id, item_id):
+    """createLink, renewing a link that expires within LINK_REFRESH_DAYS.
+    Returns the permission (link + expirationDateTime)."""
     perm = _create_anon_link(token, drive_id, item_id)
     if _link_expires_soon(perm) and perm.get("id"):
         del_url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{item_id}/permissions/{perm['id']}"
-        r = requests.delete(del_url, headers={"Authorization": f"Bearer {token}"})
+        r = _http.delete(del_url, headers={"Authorization": f"Bearer {token}"}, timeout=60)
         if r.ok:
             print(f"    Refreshed expiring link (was set to expire {perm.get('expirationDateTime')})")
             perm = _create_anon_link(token, drive_id, item_id)
         else:
             # Keep the old link rather than fail the sync; it will be retried next run.
             print(f"    Warning: could not refresh expiring link ({r.status_code}); keeping existing link")
-    return perm["link"]["webUrl"]
+    return perm
 
 
 def download_file(token, drive_id, item_id):
@@ -343,7 +379,7 @@ def download_file(token, drive_id, item_id):
     Returns raw bytes, or None on failure."""
     url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{item_id}/content"
     try:
-        r = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+        r = _http.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=120)
         r.raise_for_status()
         return r.content
     except Exception as e:
@@ -1883,6 +1919,14 @@ def flush_github():
         print("No files changed this run — nothing committed, no Pages rebuild triggered.")
 
 def main():
+    global _links
+    started = _now()
+    _links = LinkCache(today=today_central(),
+                       force_full=os.environ.get("SYNC_FULL_LINKS", "").lower() in ("1", "true", "yes"))
+    if _links.full:
+        print("Link cache: asking SharePoint for every link this run (first sync of the day, or none remembered).")
+    else:
+        print(f"Link cache: {len(_links.old)} link(s) remembered from earlier today.")
     print("Authenticating with Microsoft Graph...")
     token = get_token()
     print("Locating SharePoint site and drive...")
@@ -1896,6 +1940,7 @@ def main():
         for m in data["meetings"]
     )
     print(f"Found {len(data['meetings'])} meetings, {total} documents + {sub_total} subfolder documents.")
+    print(f"  (Town Board done after {_took(started)})")
 
     print("Scanning additional sites...")
     sites_data = {}
@@ -1913,6 +1958,13 @@ def main():
         for lib in site["libraries"]
     )
     print(f"Found {sites_total} document(s) across {len(FLAT_SITES)} additional site(s).")
+
+    print(f"  (additional sites and recordings done after {_took(started)})")
+    print(_links.summary())
+    try:
+        _links.save()
+    except Exception as e:
+        print(f"  Link cache: could not save ({e}); the next run asks SharePoint for every link.")
 
     print("Writing to GitHub...")
     write_github(data)
@@ -1944,6 +1996,7 @@ def main():
         internal_only_audit.run(token, targets)
     except Exception as e:
         print(f"  Warning: Internal Only check failed: {e}")
+    print(f"  (Internal Only check done after {_took(started)})")
     # ── Full-text search index (search-index.json) ──
     # Only re-reads files that changed since the last run. A failure here is
     # logged and skipped so it can never block data.json or the permit sync.
@@ -1953,6 +2006,7 @@ def main():
         import traceback
         print(f"Search index build failed: {e}")
         traceback.print_exc()
+    print(f"  (search index done after {_took(started)})")
     # ── Permits (three-tracker sync) ──
     try:
         import sync_permits
@@ -1972,7 +2026,9 @@ def main():
 
     # Single commit / single push / single Pages rebuild for everything queued
     # above (data.json, permits.json, notify state, permit PDFs, PDF state).
+    print(f"  (permits done after {_took(started)})")
     flush_github()
+    print(f"Sync finished in {_took(started)}.")
 
 if __name__ == "__main__":
     main()
