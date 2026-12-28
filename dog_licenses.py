@@ -95,6 +95,8 @@ from html import escape
 import requests
 from openpyxl import load_workbook
 
+import hub_pieces   # files the Clerk Hub sends in pieces (attachments up to 3 MB)
+
 # ── Settings (successor-editable) ─────────────────────────────────────
 DRIVE_ID      = "b!c95LT9gy6kqiItDGFto7RFnHF7mxITJGsCZJt01CCvi1TQvoZoFtT7YMKBgrUG67"  # Records Archive > Permits
 REGISTER_ID   = "01UVO6XCVWJUVXVDDT6RDLT4IJZSLYJXH5"   # Dog License Register.xlsx (file ID)
@@ -626,6 +628,17 @@ def stock_alert(token, year, a, b, left, waiting):
 # ── Clerk Hub requests ────────────────────────────────────────────────
 REQUEST_NAME_RE = re.compile(r"^request-" + DOG_ID + r"-\d{1,15}\.json$")
 APP_ID_RE = re.compile(r"^" + DOG_ID + r"$")
+
+
+def join_hub_pieces(token):
+    """Put back together any rabies scan the Clerk Hub sent in pieces (over 1 MB), before the notes are read."""
+    try:
+        r = requests.get(item_url(FOLDER, REQUESTS_FOLDER) + "?$select=id",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        folder_id = r.json().get("id") if r.status_code == 200 else None
+        hub_pieces.join_pieces({"Authorization": f"Bearer {token}"}, DRIVE_ID, folder_id, dry_run=DRY_RUN)
+    except Exception as e:     # never let a piece stop the run; the scan waits for the next run
+        print(f" - attachment pieces: skipped this run ({type(e).__name__})")
 
 
 def list_requests(token):
@@ -1219,6 +1232,7 @@ def apply_other(token, headers, row, req, item, note):
 
 def process_requests(token, headers, rows):
     """Apply the Clerk Hub's mark-paid notes to the register. Returns how many rows were marked Paid."""
+    join_hub_pieces(token)
     try:
         items = list_requests(token)
     except requests.RequestException as e:

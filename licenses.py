@@ -66,6 +66,7 @@ from html import escape
 import requests
 
 from license_types import LICENSE_TYPES
+import hub_pieces   # files the Clerk Hub sends in pieces (attachments up to 3 MB)
 
 # ── Settings (successor-editable) ─────────────────────────────────────
 DRIVE_ID        = "b!c95LT9gy6kqiItDGFto7RFnHF7mxITJGsCZJt01CCvi1TQvoZoFtT7YMKBgrUG67"  # Records Archive > Permits
@@ -1557,6 +1558,13 @@ def paper_application(g, reg, key, cfg, app_id, note, items):
 def process_requests(g, reg):
     prefixes = {cfg["prefix"]: key for key, cfg in LICENSE_TYPES.items() if cfg.get("enabled")}
     notes = []
+    # scans the Clerk Hub sent in pieces (over 1 MB) are put back together before the notes are read
+    try:
+        folder = g.item(APPS_FOLDER, REQUESTS)
+        if folder:
+            hub_pieces.join_pieces(g.h, DRIVE_ID, folder.get("id"), dry_run=DRY_RUN)
+    except Exception as e:     # never let a piece stop the run; the scan waits for the next run
+        print(f" - attachment pieces: skipped this run ({type(e).__name__})")
     items = g.children(APPS_FOLDER, REQUESTS)
     for it in items:
         m = REQUEST_NAME_RE.match(it.get("name", "")) if "file" in it else None
