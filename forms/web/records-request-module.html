@@ -9,16 +9,18 @@
      Sends to Make ("Permit email workflow", route "Records request"), which saves it in SharePoint
      for records_requests.py on GitHub. Nothing here is secret: the webhook address is already
      public on the license forms. Save, then clear the Beaver Builder cache. -->
-<style>#wf-rr-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px}</style>
+<style>#wf-rr-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px}
+#wf-rr-app .wf-choices > div:not(.wf-grid2){display:flex;flex-direction:column;gap:10px}
+#wf-rr-app .wf-start u{text-decoration-thickness:1px;text-underline-offset:2px}</style>
 <div class="wf" id="wf-rr-app">
 <form class="wf-box wf-form" id="wf-rr-form" novalidate>
 
   <div class="wf-start">
     <h3>Before you start</h3>
     <ul>
-      <li>You <strong>don&#8217;t have to give your name</strong> or say why you want the records (Wis. Stat. &#167; 19.35(1)(i)). Without a way to reach you, we can&#8217;t tell you when your records are ready.</li>
+      <li>You aren&#8217;t required to provide your name or say why you&#8217;re requesting the records (Wis. Stat. &#167; 19.35(1)(i)). <strong><u>However, without a way to reach you, we can&#8217;t tell you when your records are ready.</u></strong></li>
       <li>Describe the records as specifically as you can, with a time period. A request without a reasonable limit on its subject or time period may be denied (Wis. Stat. &#167; 19.35(1)(h)).</li>
-      <li>Requests are typically filled within <strong>3 to 5 business days</strong>. Electronic copies are free where practicable; you&#8217;re told about any fee before it&#8217;s charged.</li>
+      <li>Requests are typically filled within 3 to 5 business days. Electronic copies are free where practicable; you&#8217;ll be notified of any fees before they&#8217;re assessed.</li>
     </ul>
     <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Public-Records-Request.pdf" target="_blank" rel="noopener">Print the request form (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and bring or mail it to the Town Clerk, 7228 County Hwy W, Winchester, WI 54557. You can also request records by email at clerk@winchester.wi.gov, by phone at 715-686-2123, or in person.</p>
     <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
@@ -54,12 +56,12 @@
       <span class="wf-hint">Check all that apply.</span>
       <input type="hidden" name="record_types_text" data-wf-label="Type of records requested">
       <div data-wf-no-review>
-        <label class="wf-card"><input type="checkbox" name="t_minutes" value="Meeting minutes"><span class="wf-card-text"><span class="wf-card-main">Meeting minutes</span><span class="wf-card-desc">Town Board, Planning Commission and other meetings.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_financial" value="Financial reports"><span class="wf-card-text"><span class="wf-card-main">Financial reports</span><span class="wf-card-desc">Budgets, budget vs. actual, check registers and similar.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_permits" value="Permits and licenses"><span class="wf-card-text"><span class="wf-card-main">Permits and licenses</span><span class="wf-card-desc">Driveway, right-of-way and road permits, and licenses.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_tax" value="Tax roll and assessments"><span class="wf-card-text"><span class="wf-card-main">Tax roll and assessments</span><span class="wf-card-desc">Tax rolls, assessed values and Board of Review records.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_elections" value="Election records"><span class="wf-card-text"><span class="wf-card-main">Election records</span><span class="wf-card-desc">Results, poll lists and other election documents.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span><span class="wf-card-desc">Something not listed. Say what below.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_minutes" value="Meeting minutes"><span class="wf-card-text"><span class="wf-card-main">Meeting minutes</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_financial" value="Financial reports"><span class="wf-card-text"><span class="wf-card-main">Financial reports</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_permits" value="Permits and licenses"><span class="wf-card-text"><span class="wf-card-main">Permits and licenses</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_tax" value="Tax roll and assessments"><span class="wf-card-text"><span class="wf-card-main">Tax roll and assessments</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_elections" value="Election records"><span class="wf-card-text"><span class="wf-card-main">Election records</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span></span></label>
       </div>
     </fieldset>
     <div class="wf-field" data-wf-show-if="t_other=Other" data-wf-no-review hidden><label for="rr-other">Other kind of record<span class="wf-req" aria-hidden="true">*</span></label>
