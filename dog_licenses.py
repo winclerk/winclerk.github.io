@@ -1511,6 +1511,32 @@ def as_float(v):
 
 
 # ── PDF certificate ───────────────────────────────────────────────────
+# Windowed #10 envelope (Luke, Dec 28, 2026). A certificate for a tag the owner asked to have mailed
+# ("Mail it to me") puts the address in the top third of the page, so the page folds in thirds
+# (bottom third up, top third down) and the address shows through a standard window #10 envelope:
+# window 4 1/2 x 1 1/8 in, 7/8 in from the left and 1/2 in from the bottom of the envelope.
+# With the folded page resting on the bottom of the envelope, that window sees the page from about
+# 2.04 to 3.17 in down from the top and 0.88 to 4.38 in from the left (the page can slide sideways).
+FOLD_IN = 11 / 3                        # each third of a letter page, in inches
+WINDOW_CENTER_X_IN = 2.625              # middle of the window, measured on the page
+WINDOW_RETURN_IN = 2.17                 # baseline of the small return address line, inches from the top
+WINDOW_TO_IN = 2.42                     # baseline of the first line of the To: address
+WINDOW_LEADING = 12.5                   # points between To: lines
+WINDOW_TOP_IN, WINDOW_BOTTOM_IN = 2.04, 3.17   # what the window shows (letter resting on the bottom)
+WINDOW_LEFT_IN, WINDOW_RIGHT_IN = 0.88, 4.38    # what the window shows wherever the page slides sideways
+WINDOW_TEXT_WIDTH_IN = 3.3              # widest a To: line may be
+
+
+def window_address_lines(r):
+    """Owner's name and the address the tag is mailed to (mailing address if there is one)."""
+    owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
+    return [x for x in [owner] + address_lines(r, "mail_" if has_mailing(r) else "") if x]   # 4 lines at most
+
+
+SIG_BOX_IN = {False: 0.82, True: 0.7}   # height of the signature picture's box, by layout (windowed: True)
+LAYOUT = {}                             # where the last certificate's parts landed (for tools/test_cert_window.py)
+
+
 def build_certificate(r):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import LETTER
@@ -1524,9 +1550,52 @@ def build_certificate(r):
     yr = s(r.get("license_year"))
     c.setTitle(f"{yr} Dog License - Tag {s(r.get('tag_number'))}")
     c.setAuthor("Town of Winchester")
+    windowed = s(r.get("tag_delivery")) == "Mail"
 
-    # Certificate panel (top of the page; full border, no single-edge accent)
-    x0, y0, w, h = 0.6 * inch, H - 8.0 * inch, W - 1.2 * inch, 7.4 * inch
+    if windowed:
+        # Top third: letterhead, then the address where the envelope window shows it
+        lx = 0.6 * inch
+        if os.path.exists(LOGO_PATH):
+            try:
+                from PIL import Image as PILImage
+                from reportlab.lib.utils import ImageReader
+                im = PILImage.open(LOGO_PATH).convert("RGBA")
+                im.thumbnail((240, 240))
+                c.drawImage(ImageReader(im), lx, H - 1.25 * inch, width=0.75 * inch, height=0.75 * inch,
+                            preserveAspectRatio=True, mask="auto")
+                lx += 0.9 * inch
+            except Exception:
+                pass
+        c.setFillColor(GOLD)
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(lx, H - 0.72 * inch, "TOWN OF WINCHESTER  ·  VILAS COUNTY, WISCONSIN")
+        c.setFillColor(colors.HexColor("#444444"))
+        c.setFont("Helvetica", 9)
+        c.drawString(lx, H - 0.92 * inch, f"{TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+        cx = WINDOW_CENTER_X_IN * inch               # every line centred in the window
+        c.setFillColor(colors.HexColor("#666666"))
+        c.setFont("Helvetica", 7)
+        c.drawCentredString(cx, H - WINDOW_RETURN_IN * inch, f"Town of Winchester  ·  {TOWN_ADDR}")
+        c.setFillColor(colors.black)
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        for i, line in enumerate(window_address_lines(r)):
+            size = max(7.5, min(10.5, 10.5 * WINDOW_TEXT_WIDTH_IN * inch / max(1, stringWidth(line, "Helvetica", 10.5))))
+            c.setFont("Helvetica", size)                 # a long line gets smaller to stay inside the window
+            c.drawCentredString(cx, H - WINDOW_TO_IN * inch - i * WINDOW_LEADING, line)
+        # Fold marks in the side margins
+        c.setStrokeColor(colors.HexColor("#BBBBBB"))
+        c.setLineWidth(0.5)
+        for k in (1, 2):
+            fy = H - k * FOLD_IN * inch
+            c.line(0, fy, 0.3 * inch, fy)
+            c.line(W - 0.3 * inch, fy, W, fy)
+
+    # Certificate panel (full border, no single-edge accent): top of the page, or the lower
+    # two thirds when the page goes in a window envelope
+    if windowed:
+        x0, y0, w, h = 0.6 * inch, 0.35 * inch, W - 1.2 * inch, H - FOLD_IN * inch - 0.47 * inch
+    else:
+        x0, y0, w, h = 0.6 * inch, H - 8.0 * inch, W - 1.2 * inch, 7.4 * inch
     c.setFillColor(colors.white)
     c.setStrokeColor(TD)
     c.setLineWidth(2)
@@ -1535,7 +1604,7 @@ def build_certificate(r):
     c.setLineWidth(0.75)
     c.roundRect(x0 + 6, y0 + 6, w - 12, h - 12, 7, stroke=1, fill=0)
 
-    top = y0 + h - 0.45 * inch
+    top = y0 + h - (0.32 if windowed else 0.45) * inch
     lx = x0 + 0.35 * inch
     if os.path.exists(LOGO_PATH):
         try:
@@ -1575,7 +1644,7 @@ def build_certificate(r):
         c.setStrokeColor(colors.HexColor("#D8D8D8"))
         c.setLineWidth(0.5)
         c.line(x, ytop - 5, x + colw, ytop - 5)
-        yy = ytop - 22
+        yy = ytop - (20 if windowed else 22)
         for k, v in pairs:
             if not v:
                 continue
@@ -1588,11 +1657,15 @@ def build_certificate(r):
             for line in wrap_text(v, 40 if colw < 3.4 * inch else 60):
                 yy -= 13
                 c.drawString(x, yy, line)
-            yy -= 15
+            yy -= 11 if windowed else 15
+        side = "left" if x < x0 + w / 2 else "right"
+        lowest[side] = min(lowest[side], yy + (11 if windowed else 15) - 3)
         return yy
 
+    lowest = {"left": H, "right": H}               # lowest text drawn in each column
+
     colw = (w - 0.9 * inch) / 2
-    ytop = top - 1.25 * inch
+    ytop = top - (0.98 if windowed else 1.25) * inch
     owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
     addr = "\n".join(x for x in [
         s(r.get("address1")), s(r.get("address2")),
@@ -1635,7 +1708,7 @@ def build_certificate(r):
             from PIL import Image as PILImage
             from reportlab.lib.utils import ImageReader
             im = PILImage.open(io.BytesIO(SIGNATURE["png"])).convert("RGBA")
-            bw, bh = (sx2 - sx1) - 12, 0.82 * inch            # box above the line
+            bw, bh = (sx2 - sx1) - 12, SIG_BOX_IN[windowed] * inch   # box above the line
             scale = min(bw / im.width, bh / im.height)
             iw, ih = im.width * scale, im.height * scale
             drop = 0.30 * ih                                   # about 30% of the signature sits below the line
@@ -1660,11 +1733,15 @@ def build_certificate(r):
     c.setFont("Helvetica", 8)
     c.drawString(x0 + 0.55 * inch + colw, ay, f"Application {s(r.get('application_id'))}")  # right column
 
-    # Below the certificate
-    c.setFillColor(colors.HexColor("#444444"))
-    c.setFont("Helvetica", 9)
-    c.drawCentredString(W / 2, y0 - 0.35 * inch,
-                        f"Town of Winchester  ·  {TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+    # Below the certificate (the windowed layout has this line in its letterhead instead)
+    if not windowed:
+        c.setFillColor(colors.HexColor("#444444"))
+        c.setFont("Helvetica", 9)
+        c.drawCentredString(W / 2, y0 - 0.35 * inch,
+                            f"Town of Winchester  ·  {TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+    LAYOUT.update(windowed=windowed, left_lowest=lowest["left"], right_lowest=lowest["right"],
+                  signature_top=sy + 0.7 * SIG_BOX_IN[windowed] * inch, application_top=ay + 8,
+                  panel=(x0, y0, w, h))
     c.showPage()
     c.save()
     return buf.getvalue()
