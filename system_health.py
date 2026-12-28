@@ -287,6 +287,24 @@ def check_sync(repo):
     return out
 
 
+# The newest window sign update and when it was committed (merged into main). The Clerk Hub shows
+# the sign's software version on its Window sign light for 24 hours after that, then only in the
+# light's hover summary (Luke, Dec 27 2026). Update folders are numbered: sign-updates/NNNN-name.
+SIGN_UPDATES_DIR = "sign-updates"
+
+
+def check_sign_updates(repo):
+    items = github_get(f"/repos/{repo}/contents/{SIGN_UPDATES_DIR}")
+    names = sorted(i["name"] for i in items if isinstance(i, dict) and i.get("type") == "dir"
+                   and re.match(r"^\d{4}-[A-Za-z0-9._-]+$", i.get("name", "")))
+    if not names:
+        return {"ok": True, "checked": now_iso(), "latest": None}
+    latest = names[-1]
+    commits = github_get(f"/repos/{repo}/commits", {"path": f"{SIGN_UPDATES_DIR}/{latest}", "per_page": "1"})
+    committed = commits[0]["commit"]["committer"]["date"] if commits else None
+    return {"ok": True, "checked": now_iso(), "latest": latest, "committed": committed}
+
+
 # Only these fields of the kiosk's ping body are kept (it sends nothing personal: no pages
 # beyond the site name, no typing, no IP addresses).
 KIOSK_TEXT = ("app", "problem", "problem_text", "page", "host", "started", "last_reset", "last_reload", "sent")
@@ -636,6 +654,11 @@ def build_report(token, token_error, repo):
         report["sync"] = check_sync(repo)
     except Exception as e:  # noqa: BLE001
         report["sync"] = {"ok": False, "checked": now_iso(), "error": short_error(e), "runs": []}
+
+    try:
+        report["sign_updates"] = check_sign_updates(repo)
+    except Exception as e:  # noqa: BLE001
+        report["sign_updates"] = {"ok": False, "checked": now_iso(), "error": short_error(e)}
 
     try:
         report["kiosks"] = check_kiosks()
