@@ -118,9 +118,35 @@ with mock.patch.dict(os.environ, env, clear=False):
     gt = {"ok": False}
     err = H.SignInError("HTTP 401", "secret_expired", "7000222")
     with mock.patch.object(H, "check_sync", return_value={"ok": True, "runs": []}), \
+         mock.patch.object(H, "check_sign_updates", return_value={"ok": True, "latest": None}), \
          mock.patch.object(H, "check_kiosks", return_value={"state": "not_set_up"}):
         gt = H.build_report(None, err, "x/y")["graph_token"]
     check(gt.get("kind") == "secret_expired" and gt.get("aadsts") == "7000222", "report keeps the sign-in error's meaning")
+
+# Newest window sign update and when it was committed (the Hub's Window sign light shows the
+# version for 24 hours after that).
+def fake_github(path, params=None):
+    if path.endswith("/contents/sign-updates"):
+        return [{"name": "README.md", "type": "file"}, {"name": "0009-hours-20-seconds", "type": "dir"},
+                {"name": "0011-week-hours-in-hub", "type": "dir"}, {"name": "0010-version-in-hub", "type": "dir"},
+                {"name": "notes", "type": "dir"}]
+    if path.endswith("/commits"):
+        check(params == {"path": "sign-updates/0011-week-hours-in-hub", "per_page": "1"}, "asks for the newest update folder's commit")
+        return [{"commit": {"committer": {"date": "2026-12-28T04:30:00Z"}}}]
+    raise AssertionError(path)
+
+
+with mock.patch.object(H, "github_get", side_effect=fake_github):
+    su = H.check_sign_updates("x/y")
+check(su.get("latest") == "0011-week-hours-in-hub" and su.get("committed") == "2026-12-28T04:30:00Z",
+      "newest sign update and its commit time are reported")
+with mock.patch.object(H, "github_get", return_value=[{"name": "README.md", "type": "file"}]):
+    check(H.check_sign_updates("x/y").get("latest") is None, "no update folders reports none")
+with mock.patch.object(H, "check_sync", return_value={"ok": True, "runs": []}), \
+     mock.patch.object(H, "check_sign_updates", side_effect=requests.HTTPError("HTTP 403")), \
+     mock.patch.object(H, "check_kiosks", return_value={"state": "not_set_up"}):
+    rep = H.build_report(None, H.SignInError("x", "other"), "x/y")
+check(rep["sign_updates"].get("ok") is False and rep.get("kiosks"), "a failed sign update check doesn't stop the report")
 
 print("\n" + ("All checks passed" if not fails else f"{fails} check(s) failed"))
 sys.exit(1 if fails else 0)
