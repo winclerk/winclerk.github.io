@@ -99,7 +99,7 @@
     card.appendChild(h('h2', {}, head));
     (paras || []).forEach(function (p) { card.appendChild(typeof p === 'string' ? h('p', {}, p) : p); });
   }
-  var okId = /^RR-\d{8}-[A-Z0-9]{4}$/.test(id), okCode = /^[A-Za-z0-9]{20,40}$/.test(code);
+  var okId = /^RR-\d{8}-(\d{2,3}|[A-Z0-9]{4})$/.test(id), okCode = /^[A-Za-z0-9]{20,40}$/.test(code);
   if (!okId || !okCode || ['yes', 'no', 'rate'].indexOf(act) < 0) {
     page('This link isn\u2019t complete', ['Please use the button in the email again. If it still doesn\u2019t work, call the Clerk\u2019s office at (715) 686-2123.']);
     return;

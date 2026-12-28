@@ -157,14 +157,14 @@
 (function () {
   'use strict';
   var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';
-  var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1 (same as records_requests.py)
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // RR-YYYYMMDD-NN: two digits at the end (Luke, Dec 27 2026). If another request that day
+  // already has the number, records_requests.py gives this one a free number and emails it.
   function newId() {
-    var d = new Date(), r = new Uint8Array(4), out = '';
+    var d = new Date(), r = new Uint16Array(1);
     (window.crypto || window.msCrypto).getRandomValues(r);
-    for (var i = 0; i < 4; i++) out += LETTERS[r[i] % LETTERS.length];
-    return 'RR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + out;
+    return 'RR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(r[0] % 100);
   }
   function stamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 

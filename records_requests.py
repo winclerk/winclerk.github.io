@@ -123,14 +123,16 @@ COLUMNS = ["request_id", "received", "source", "status", "contact_name", "contac
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
-ID_RE = re.compile(r"^RR-\d{8}-[A-Z0-9]{4}$")
-ANY_ID_RE = re.compile(r"^(RR-\d{8}-[A-Z0-9]{4}|MSF-\d{1,6})$")
-NOTE_RE = re.compile(r"^(note|choice)-(RR-\d{8}-[A-Z0-9]{4}|MSF-\d{1,6})-(\d{1,15})\.json$")
-PART_RE = re.compile(r"^upload-(RR-\d{8}-[A-Z0-9]{4}|MSF-\d{1,6})-\d{1,15}-\d{1,3}-\d{1,4}\.part$")
+# Reference numbers: RR-YYYYMMDD-NN, two digits at the end (Luke, Dec 27 2026). The older
+# RR-YYYYMMDD-XXXX (four letters and digits) stays valid for requests already logged.
+RR_ID = r"RR-\d{8}-(?:\d{2,3}|[A-Z0-9]{4})"
+ID_RE = re.compile(r"^" + RR_ID + r"$")
+ANY_ID_RE = re.compile(r"^(" + RR_ID + r"|MSF-\d{1,6})$")
+NOTE_RE = re.compile(r"^(note|choice)-(" + RR_ID + r"|MSF-\d{1,6})-(\d{1,15})\.json$")
+PART_RE = re.compile(r"^upload-(" + RR_ID + r"|MSF-\d{1,6})-\d{1,15}-\d{1,3}-\d{1,4}\.part$")
 CODE_RE = re.compile(r"^[A-Za-z0-9]{20,40}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-ID_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LIMITS = {"contact_name": 120, "email": 120, "phone": 40, "mailing_address": 300, "record_other": 120,
           "additional_info": 2000, "dept_other": 120}
 REPO = os.path.dirname(os.path.abspath(__file__))
@@ -601,10 +603,11 @@ class Register:
 def new_id(rows, on=None):
     on = on or today()
     used = {s(r.get("request_id")) for r in rows}
-    while True:
-        rid = "RR-" + on.strftime("%Y%m%d") + "-" + "".join(secrets.choice(ID_LETTERS) for _ in range(4))
-        if rid not in used:
-            return rid
+    head = "RR-" + on.strftime("%Y%m%d") + "-"
+    free = [f"{n:02d}" for n in range(100) if head + f"{n:02d}" not in used]
+    if not free:        # 100 requests in one day: three digits rather than none
+        free = [f"{n:03d}" for n in range(100, 1000) if head + f"{n:03d}" not in used]
+    return head + secrets.choice(free)
 
 
 def pick(values, allowed):
@@ -717,9 +720,18 @@ def button(href, label, bg="#00505A", fg="#ffffff"):
             f'border:2px solid #193C3C;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;">{escape(label)}</a>')
 
 
+# Luke's own Outlook signature, line for line (read from his sent mail, Dec 27 2026), in
+# Electrolize with teal links. His Outlook copy links the address to erin@; this links luke@.
+SIGNATURE_HTML = (
+    '<div style="font-family:Electrolize,Aptos,Calibri,Helvetica,sans-serif;font-size:12pt;color:#000;line-height:1.35;">'
+    '<b>Luke Huybrecht</b><br><b>Town Clerk</b><br>Town of Winchester<br>Vilas County, WI<br>(715) 686-2123<br>'
+    '<a href="mailto:luke@winchester.wi.gov" style="color:#00505A;text-decoration:none;">luke@winchester.wi.gov</a><br><br>'
+    '<a href="https://bookings.cloud.microsoft/bookwithme/user/583b9dbb86a14579a5db10ea5ee8d463%40winchester.wi.gov?anonymous&amp;ismsaljsauthenabled" '
+    'style="color:#00505A;"><b>Book an Appointment</b></a></div>')
+
+
 def signature():
-    return (f'<p style="margin-top:22px;">Sincerely,<br>{escape(CLERK_NAME)}<br>{escape(CLERK_TITLE)}<br>{escape(TOWN_ADDR)}<br>'
-            f'<a href="mailto:{CLERK_EMAIL}" style="color:#00505A;">{CLERK_EMAIL}</a><br>{escape(CLERK_PHONE)}<br>{escape(TOWN_SITE)}</p>')
+    return '<p style="margin-top:22px;margin-bottom:10px;">Sincerely,</p>' + SIGNATURE_HTML
 
 
 def dear(row):
@@ -770,22 +782,22 @@ def received_email(row):
     fee = ""
     if printed(row):
         fee = ("<p>Printed copies are $0.25 a page ($0.50 for color), plus postage if they&#8217;re mailed. "
-               "I&#8217;ll let you know the amount before anything is charged. Electronic copies are free where practicable.</p>")
+               "We&#8217;ll let you know the amount before anything is charged. Electronic copies are free where practicable.</p>")
     body = (dear(row) +
-            f"<p>Thank you for contacting the Town of Winchester. This confirms that I received your public records request on "
-            f"{escape(long_date(row.get('received')))}. Requests like yours are typically filled within 3 to 5 business days. "
-            "I&#8217;ll email you when the records are ready, or sooner if I need more time or more information.</p>"
+            f"<p>Thank you for contacting the Town of Winchester. This confirms that we received your public records request on "
+            f"{escape(long_date(row.get('received')))}. Requests are typically completed within 3 to 5 business days. "
+            "We&#8217;ll email you when the records are ready, or sooner if we need more time or more information.</p>"
             + summary_rows(row) + fee +
-            "<p>If you have a question about your request, reply to this email or call the Clerk&#8217;s office and give your reference number.</p>"
+            "<p>If you have a question about your request, reply to this email or call the Clerk&#8217;s office and provide your reference number.</p>"
             + signature())
-    return f"Public records request received ({s(row.get('request_id'))})", wrap("We received your request", body)
+    return f"Public records request received ({s(row.get('request_id'))})", wrap("Your records request has been received", body)
 
 
 def delay_email(row):
     body = (dear(row) +
-            f"<p>I&#8217;m writing with an update on your public records request received on {escape(long_date(row.get('received')))} "
+            f"<p>We&#8217;re writing with an update on your public records request received on {escape(long_date(row.get('received')))} "
             f"(reference number {escape(s(row.get('request_id')))}). It&#8217;s taking a little longer than usual to locate the requested documents. "
-            f"I expect to have them to you by {escape(long_date(row.get('promised_by')))}.</p>"
+            f"We expect to have them to you by {escape(long_date(row.get('promised_by')))}.</p>"
             "<p>Thank you for your patience.</p>" + signature())
     return f"Update on your public records request ({s(row.get('request_id'))})", wrap("Your request is taking a little longer", body)
 
@@ -1256,7 +1268,11 @@ def intake(g, reg, cal, alerts):
             problems.append("the hidden spam box was filled in")
         same = reg.find(rid) if not problems else None
         if same is not None:
-            if s(same.get("intake_file")) == f["name"] or s(same.get("email")).lower() == vals.get("email", "").lower():
+            # The same request sent twice is dropped. With two-digit numbers, a different request
+            # from the same person on the same day can draw the same number, so it gets a new one.
+            twice = s(same.get("email")).lower() == vals.get("email", "").lower() and all(
+                s(same.get(k)) == s(vals.get(k)) for k in ("record_types", "date_start", "date_end", "additional_info"))
+            if s(same.get("intake_file")) == f["name"] or twice:
                 problems = ["already in the log"]
             else:
                 old = rid
