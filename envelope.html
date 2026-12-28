@@ -57,9 +57,12 @@ button:hover { background: var(--deep); }
        box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.08); overflow: hidden; }
 .env.s10 { width: 9.5in; height: 4.125in; }
 .env.s913 { width: 13in; height: 9in; background: #E9D2A6; }   /* manila on screen only */
-.ret { position: absolute; top: .4in; left: .45in; display: flex; align-items: center; gap: .12in; }
+.ret { position: absolute; top: .4in; left: .45in; display: flex; align-items: flex-start; gap: .12in; }
 .ret[hidden] { display: none; }
-.ret img { display: block; width: auto; height: 3.75em; }   /* as tall as the three address lines */
+/* logo runs from the top of the first line's letters to the bottom (baseline) of the last line's.
+   Electrolize at line-height 1.25: first line's letters start .20em below the line top, and the
+   third line's baseline sits 3.44em below it, so the logo is 3.24em tall with a .20em top offset. */
+.ret img { display: block; width: auto; height: 3.24em; margin-top: .2em; }
 .ret span { line-height: 1.25; white-space: pre; }
 .s10 .ret { font-size: 10pt; }
 .s913 .ret { font-size: 13pt; top: .6in; left: .7in; gap: .16in; }
