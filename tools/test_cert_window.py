@@ -1,11 +1,8 @@
-"""Checks: a "Mail it to me" dog certificate fits the Town's double-window #10 envelope (Dec 28, 2026).
+"""Checks: every dog certificate fits the Town's double-window #10 envelope (Dec 28, 2026).
 No network. Run: python tools/test_cert_window.py"""
-import importlib.util
 import io
 import os
-import subprocess
 import sys
-import tempfile
 
 import pdfplumber
 
@@ -67,7 +64,7 @@ r = dict(base, **mail)
 pdf = D.build_certificate(r)
 ws = words(pdf)
 ok, found = in_window(ws, ["Bea Snow", "PO Box 9", "Naples, FL 34102"])
-check(D.LAYOUT["windowed"] and ok, "Mail it to me: name and mailing address sit inside the lower window")
+check(ok, "Mail it to me: name and mailing address sit inside the lower window")
 check(ok and centred_left_aligned(found), "the address lines are left-aligned and the block is centered both ways")
 l, t, w, h = D.window_on_page(D.UPPER_WINDOW)
 B = D.RETURN_BOX
@@ -96,26 +93,14 @@ check(L["left_lowest"] > L["signature_top"] and L["right_lowest"] > L["applicati
       f"and the application number ({(L['right_lowest'] - L['application_top']) / IN:.2f} in)")
 check(max(w["bottom"] for w in ws) < 11 * IN - 0.3 * IN, "nothing runs into the bottom margin")
 
-# 4. counter and pick-up certificates are unchanged
-src = subprocess.run(["git", "-C", ROOT, "show", "origin/main:dog_licenses.py"], capture_output=True, text=True).stdout
-if src:
-    with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "dog_licenses_main.py")
-        open(path, "w").write(src)
-        spec = importlib.util.spec_from_file_location("dog_licenses_main", path)
-        M = importlib.util.module_from_spec(spec)
-        cwd = os.getcwd()
-        os.chdir(ROOT)
-        spec.loader.exec_module(M)
-        M.SIGNATURE["name"] = "Luke Huybrecht"
-        for choice in ("Counter", "Pick up", ""):
-            rr = dict(base, **mail, tag_delivery=choice)
-            a = [(w["text"], round(w["x0"]), round(w["top"])) for w in words(D.build_certificate(rr))]
-            b = [(w["text"], round(w["x0"]), round(w["top"])) for w in words(M.build_certificate(rr))]
-            check(a == b and not D.LAYOUT["windowed"], f"{choice or 'no choice'}: same certificate as before")
-        os.chdir(cwd)
-else:
-    print("skip: origin/main not available")
+# 4. counter, pick-up and no-choice certificates use the same layout
+for choice in ("Counter", "Pick up", ""):
+    ws = words(D.build_certificate(dict(base, **mail, tag_delivery=choice)))
+    ok, found = in_window(ws, ["Bea Snow", "PO Box 9", "Naples, FL 34102"])
+    check(ok and centred_left_aligned(found), f"{choice or 'no choice'}: same double-window layout")
+
+# 5. fold marks are short ticks at the two folds
+check(abs(D.FOLD_MARK_IN - 0.075) < 1e-9, "fold marks are 0.075 in long (a quarter of the first ones)")
 
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)
