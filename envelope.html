@@ -14,7 +14,8 @@
   The part after "#" stays in this browser: it is never sent to GitHub or anyone else.
   Everything runs here in the page; nothing is saved except the return-address and line-up
   choices, which this browser remembers.
-  Look: Electrolize in Winchester teal (#00505A), recipient block centered on the envelope,
+  Look: Electrolize in Winchester teal (#00505A), recipient block centered left to right and set
+  two of its lines below the middle, each line centered by default,
   optional Town return address top left with the one-color Town logo to its left
   (envelope-logo.png: the Town's green one-color logo, recolored to Winchester teal, with a
   transparent background, so no box or border can print around it).
@@ -67,7 +68,7 @@ button:hover { background: var(--deep); }
 .s10 .ret { font-size: 10pt; }
 .s913 .ret { font-size: 13pt; top: .6in; left: .7in; gap: .16in; }
 .to { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.to div { line-height: 1.3; white-space: pre; text-align: left; }
+.to div { line-height: 1.3; white-space: pre; text-align: left; position: relative; top: 2.6em; }   /* two of its own lines (2 x 1.3) below center */
 .to.center div { text-align: center; }
 .s10 .to div { font-size: 14pt; }
 .s913 .to div { font-size: 22pt; }
@@ -99,7 +100,7 @@ button:hover { background: var(--deep); }
     </div>
     <div>
       <label class="check"><input type="checkbox" id="ret" checked><span>Print the Town return address</span></label>
-      <label class="check"><input type="checkbox" id="mid"><span>Center each line of the address</span></label>
+      <label class="check"><input type="checkbox" id="mid" checked><span>Center each line of the address</span></label>
     </div>
     <div>
       <button type="submit" id="go">Print envelope</button>
@@ -173,12 +174,13 @@ function fit(){
 }
 
 $("ret").checked = store.get("ret") !== "0";
-$("mid").checked = store.get("mid") === "1";
+// lines centered unless this browser chose otherwise (new key, so the old left-aligned default doesn't carry over)
+$("mid").checked = store.get("center") !== "0";
 fromHash();
 window.addEventListener("hashchange", () => { fromHash(); draw(); });
 ["s10", "s913"].forEach(id => $(id).addEventListener("change", draw));
 $("ret").addEventListener("change", () => { store.set("ret", $("ret").checked ? "1" : "0"); draw(); });
-$("mid").addEventListener("change", () => { store.set("mid", $("mid").checked ? "1" : "0"); draw(); });
+$("mid").addEventListener("change", () => { store.set("center", $("mid").checked ? "1" : "0"); draw(); });
 ta.addEventListener("input", draw);
 const ro = new ResizeObserver(fit); ro.observe(stage);
 
