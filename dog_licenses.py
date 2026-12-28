@@ -1533,7 +1533,80 @@ def window_address_lines(r):
     return [x for x in [owner] + address_lines(r, "mail_" if has_mailing(r) else "") if x]   # 4 lines at most
 
 
-SIG_BOX_IN = {False: 0.82, True: 0.7}   # height of the signature picture's box, by layout (windowed: True)
+def draw_panel_title(c, lx, top, yr, x0, w, r, GOLD, TD, TM, TAN, inch):
+    """The certificate's own title and tag box (counter and pick-up certificates)."""
+    c.setFillColor(GOLD)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(lx, top - 0.12 * inch, "TOWN OF WINCHESTER  ·  VILAS COUNTY, WISCONSIN")
+    c.setFillColor(TD)
+    c.setFont("Helvetica-Bold", 24)
+    c.drawString(lx, top - 0.48 * inch, f"{yr} Dog License")
+    bx, bw, bh = x0 + w - 2.15 * inch, 1.8 * inch, 0.9 * inch      # tag box (right)
+    by = top - 0.82 * inch
+    c.setFillColor(TAN)
+    c.setStrokeColor(GOLD)
+    c.roundRect(bx, by, bw, bh, 6, stroke=1, fill=1)
+    c.setFillColor(TM)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawCentredString(bx + bw / 2, by + bh - 0.2 * inch, "TAG NUMBER")
+    c.setFillColor(TD)
+    c.setFont("Helvetica-Bold", 26)
+    c.drawCentredString(bx + bw / 2, by + 0.18 * inch, s(r.get("tag_number")))
+
+
+PAPER_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "forms", "operator")
+
+
+def paper_header(c, title, box_label, box_text):
+    """Header copied from paper_forms.py's header() (the paper applications Luke picked on
+    Dec 19, 2026): logo, gold town line, Electrolize title in teal and a box on the right."""
+    from reportlab.lib.colors import HexColor, white
+    from reportlab.lib.pagesizes import LETTER
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    TEAL, GOLD, LINE, SUB = HexColor("#193C3C"), HexColor("#7F7245"), HexColor("#7F8F8F"), HexColor("#4D5C5C")
+    PW, PH = LETTER
+    M, FS = 40, 10
+    font = "Helvetica-Bold"
+    if "Electrolize" in pdfmetrics.getRegisteredFontNames():
+        font = "Electrolize"
+    else:
+        for ext in (".ttf", ".bin"):
+            path = os.path.join(PAPER_ASSETS, "Electrolize-Regular" + ext)
+            if os.path.exists(path):
+                try:
+                    pdfmetrics.registerFont(TTFont("Electrolize", path))
+                    font = "Electrolize"
+                except Exception:
+                    pass
+                break
+    top = PH - M
+    lw, lh = 76, 50
+    logo = os.path.join(PAPER_ASSETS, "winchester-logo.png")
+    if os.path.exists(logo):
+        c.drawImage(ImageReader(logo), M, top - lh, lw, lh, mask="auto")
+    c.setFont("Helvetica-Bold", FS); c.setFillColor(GOLD)
+    c.drawString(M + lw + 12, top - 16, "TOWN OF WINCHESTER · VILAS COUNTY, WISCONSIN")
+    bw, bh = 112, 50
+    room = PW - M - bw - 12 - (M + lw + 12)
+    size = 21
+    while size > 14 and pdfmetrics.stringWidth(title, font, size) > room:
+        size -= 0.5
+    c.setFont(font, size); c.setFillColor(TEAL)
+    c.drawString(M + lw + 12, top - 40, title)
+    bx = PW - M - bw
+    c.setStrokeColor(LINE); c.setLineWidth(0.9); c.setFillColor(white)
+    c.rect(bx, top - bh, bw, bh, stroke=1, fill=1)
+    c.setFont("Helvetica-Bold", FS); c.setFillColor(SUB)
+    c.drawCentredString(bx + bw / 2, top - 13, box_label)
+    c.setFont("Helvetica-Bold", 18 if len(box_text) <= 4 else 15); c.setFillColor(TEAL)
+    c.drawCentredString(bx + bw / 2, top - 38, box_text)
+    c.setFont("Helvetica", FS); c.setFillColor(SUB)
+    c.drawString(M, top - bh - 20, f"{TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+
+
+SIG_BOX_IN = {False: 0.82, True: 0.82}   # height of the signature picture's box, by layout (windowed: True)
 LAYOUT = {}                             # where the last certificate's parts landed (for tools/test_cert_window.py)
 
 
@@ -1553,25 +1626,9 @@ def build_certificate(r):
     windowed = s(r.get("tag_delivery")) == "Mail"
 
     if windowed:
-        # Top third: letterhead, then the address where the envelope window shows it
-        lx = 0.6 * inch
-        if os.path.exists(LOGO_PATH):
-            try:
-                from PIL import Image as PILImage
-                from reportlab.lib.utils import ImageReader
-                im = PILImage.open(LOGO_PATH).convert("RGBA")
-                im.thumbnail((240, 240))
-                c.drawImage(ImageReader(im), lx, H - 1.25 * inch, width=0.75 * inch, height=0.75 * inch,
-                            preserveAspectRatio=True, mask="auto")
-                lx += 0.9 * inch
-            except Exception:
-                pass
-        c.setFillColor(GOLD)
-        c.setFont("Helvetica-Bold", 9)
-        c.drawString(lx, H - 0.72 * inch, "TOWN OF WINCHESTER  ·  VILAS COUNTY, WISCONSIN")
-        c.setFillColor(colors.HexColor("#444444"))
-        c.setFont("Helvetica", 9)
-        c.drawString(lx, H - 0.92 * inch, f"{TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+        # Top third: the paper forms' header (Luke's Dec 19 design, see paper_forms.py), then the
+        # address where the envelope window shows it
+        paper_header(c, f"{yr} Dog License", "TAG NUMBER", s(r.get("tag_number")))
         cx = WINDOW_CENTER_X_IN * inch               # every line centred in the window
         c.setFillColor(colors.HexColor("#666666"))
         c.setFont("Helvetica", 7)
@@ -1606,7 +1663,7 @@ def build_certificate(r):
 
     top = y0 + h - (0.32 if windowed else 0.45) * inch
     lx = x0 + 0.35 * inch
-    if os.path.exists(LOGO_PATH):
+    if not windowed and os.path.exists(LOGO_PATH):     # windowed: title and tag number are in the page header
         try:
             from PIL import Image as PILImage
             from reportlab.lib.utils import ImageReader
@@ -1617,34 +1674,18 @@ def build_certificate(r):
             lx += 0.95 * inch
         except Exception:
             pass
-    c.setFillColor(GOLD)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(lx, top - 0.12 * inch, "TOWN OF WINCHESTER  ·  VILAS COUNTY, WISCONSIN")
-    c.setFillColor(TD)
-    c.setFont("Helvetica-Bold", 24)
-    c.drawString(lx, top - 0.48 * inch, f"{yr} Dog License")
-
-    # Tag box (right)
-    bx, bw, bh = x0 + w - 2.15 * inch, 1.8 * inch, 0.9 * inch
-    by = top - 0.82 * inch
-    c.setFillColor(TAN)
-    c.setStrokeColor(GOLD)
-    c.roundRect(bx, by, bw, bh, 6, stroke=1, fill=1)
-    c.setFillColor(TM)
-    c.setFont("Helvetica-Bold", 8)
-    c.drawCentredString(bx + bw / 2, by + bh - 0.2 * inch, "TAG NUMBER")
-    c.setFillColor(TD)
-    c.setFont("Helvetica-Bold", 26)
-    c.drawCentredString(bx + bw / 2, by + 0.18 * inch, s(r.get("tag_number")))
+    if not windowed:
+        draw_panel_title(c, lx, top, yr, x0, w, r, GOLD, TD, TM, TAN, inch)
 
     def block(x, ytop, title, pairs, colw):
+
         c.setFillColor(TM)
         c.setFont("Helvetica-Bold", 10)
         c.drawString(x, ytop, title.upper())
         c.setStrokeColor(colors.HexColor("#D8D8D8"))
         c.setLineWidth(0.5)
         c.line(x, ytop - 5, x + colw, ytop - 5)
-        yy = ytop - (20 if windowed else 22)
+        yy = ytop - 22
         for k, v in pairs:
             if not v:
                 continue
@@ -1657,15 +1698,15 @@ def build_certificate(r):
             for line in wrap_text(v, 40 if colw < 3.4 * inch else 60):
                 yy -= 13
                 c.drawString(x, yy, line)
-            yy -= 11 if windowed else 15
+            yy -= 15
         side = "left" if x < x0 + w / 2 else "right"
-        lowest[side] = min(lowest[side], yy + (11 if windowed else 15) - 3)
+        lowest[side] = min(lowest[side], yy + 15 - 3)
         return yy
 
     lowest = {"left": H, "right": H}               # lowest text drawn in each column
 
     colw = (w - 0.9 * inch) / 2
-    ytop = top - (0.98 if windowed else 1.25) * inch
+    ytop = top - (0.12 if windowed else 1.25) * inch
     owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
     addr = "\n".join(x for x in [
         s(r.get("address1")), s(r.get("address2")),
