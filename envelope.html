@@ -15,7 +15,9 @@
   Everything runs here in the page; nothing is saved except the return-address and line-up
   choices, which this browser remembers.
   Look: Electrolize in Winchester teal (#00505A), recipient block centered on the envelope,
-  optional Town return address top left. No logo, so no box can show around one.
+  optional Town return address top left with the one-color Town logo to its left
+  (envelope-logo.png: the Town's green one-color logo, recolored to Winchester teal, with a
+  transparent background, so no box or border can print around it).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -55,9 +57,12 @@ button:hover { background: var(--deep); }
        box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.08); overflow: hidden; }
 .env.s10 { width: 9.5in; height: 4.125in; }
 .env.s913 { width: 13in; height: 9in; background: #E9D2A6; }   /* manila on screen only */
-.ret { position: absolute; top: .4in; left: .45in; line-height: 1.25; white-space: pre; }
+.ret { position: absolute; top: .4in; left: .45in; display: flex; align-items: center; gap: .12in; }
+.ret[hidden] { display: none; }
+.ret img { display: block; width: auto; height: 3.75em; }   /* as tall as the three address lines */
+.ret span { line-height: 1.25; white-space: pre; }
 .s10 .ret { font-size: 10pt; }
-.s913 .ret { font-size: 13pt; top: .6in; left: .7in; }
+.s913 .ret { font-size: 13pt; top: .6in; left: .7in; gap: .16in; }
 .to { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .to div { line-height: 1.3; white-space: pre; text-align: left; }
 .to.center div { text-align: center; }
@@ -102,9 +107,9 @@ button:hover { background: var(--deep); }
     <h2>Preview</h2>
     <div class="stage" id="stage">
       <div class="env s10" id="env" aria-hidden="true">
-        <div class="ret" id="retText">Town of Winchester
+        <div class="ret" id="retText"><img src="envelope-logo.png" alt="" id="retLogo"><span>Town of Winchester
 7228 County Hwy W
-Winchester, WI 54557</div>
+Winchester, WI 54557</span></div>
         <div class="to" id="toBox"><div id="toText"></div></div>
       </div>
     </div>
@@ -180,6 +185,7 @@ $("f").addEventListener("submit", async ev => {
   if(!clean(ta.value)){ msg.textContent = "Enter the name and address first."; ta.focus(); return; }
   msg.textContent = "";
   try { await document.fonts.load("14pt Electrolize"); await document.fonts.ready; } catch(e){}
+  try { await $("retLogo").decode(); } catch(e){}
   draw();
   window.print();
 });
