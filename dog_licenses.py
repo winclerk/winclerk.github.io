@@ -858,6 +858,22 @@ def check_quick(note, app_id):
     q["method"], q["check"] = method, check
     if note.get("rabies_seen") is not True:
         return None, "rabies vaccination not marked as checked"
+    # an optional separate mailing address (Luke, Dec 28, 2026): all of street, city, state and ZIP, or none
+    mail = {}
+    for key, longest in MAIL_FIELDS.items():
+        t = clean_text(note.get(key), longest)
+        if t is None:
+            return None, f"{key} too long"
+        mail[key] = t
+    if any(mail.values()):
+        if not (mail["mail_address1"] and mail["mail_city"]):
+            return None, "mailing address needs a street and a city"
+        if not re.fullmatch(r"[A-Za-z]{2}", mail["mail_state"]):
+            return None, "mailing state must be 2 letters"
+        mail["mail_state"] = mail["mail_state"].upper()
+        if not re.fullmatch(r"\d{5}(-\d{4})?", mail["mail_zip"]):
+            return None, "mailing ZIP code isn't 5 digits"
+        q["mail"] = mail
     sub = s(note.get("submitted"))
     q["submitted"] = sub if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", sub) else now_stamp()
     return q, None
@@ -980,11 +996,16 @@ def quick_issue(token, headers, rows, req, item, note):
         "clerk_notes": " ".join(notes), "tag_delivery": "Counter",
         "tag_given": f"{HANDED_OVER['Counter']} {day}",
     }
+    if req.get("mail"):
+        values.update(req["mail"])
+        values["mail_zip"] = "'" + req["mail"]["mail_zip"]      # keep leading zeros as text
     at = note_stamp(item)
     values.update({"paid_at": at, "issued_at": at, "tag_given_at": at})
     if add_register_row(token, headers, values):
         row = dict(values)
         row["check_number"], row["phone"] = req["check"], phone
+        if req.get("mail"):
+            row["mail_zip"] = req["mail"]["mail_zip"]
         rows.append(row)
         print(f" - {app_id}: quick issue, tag {tag}")
         post_counter_notice(values)
