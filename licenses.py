@@ -125,10 +125,10 @@ def format_phone(value):
 
 BASE_COLUMNS = ["application_id", "submitted", "source", "status"]
 PAY_METHODS = {"Cash": "Cash", "Check": "Check", "QuickBooks": "Online (QuickBooks)"}   # Clerk Hub choices
-# Application numbers: PREFIX-YYMMDD-LL (Luke, Dec 18 2026: OPR-261218-KM), or the older
-# PREFIX-YYYYMMDD-XXXX, which stays valid for applications already sent in.
-ID_TAIL = r"(?:\d{6}-[A-Z]{2}|\d{8}-[A-Z0-9]{4})"
-ID_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"           # no I or O, so they can't be read as 1 or 0
+# Application numbers end in two digits (Luke, Dec 27 2026): OPR-YYMMDD-NN for operator's
+# licenses, PREFIX-YYYYMMDD-NN for the rest. The older endings (OPR-261218-KM and
+# ACC-20261218-AB12) stay valid for applications already sent in.
+ID_TAIL = r"(?:\d{6}-(?:\d{2,3}|[A-Z]{2})|\d{8}-(?:\d{2,3}|[A-Z0-9]{4}))"
 REQUEST_NAME_RE = re.compile(r"^request-([A-Z]{3}-" + ID_TAIL + r")-(\d{1,15})\.json$")
 STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number", "fee",
                  "issued_date", "expires", "attachments", "application_pdf", "issued_pdf",
@@ -1257,15 +1257,16 @@ def renewal_email(cfg, row, next_year):
 
 
 def fresh_id(app_id, rows):
-    """A number not in the register yet, same prefix and date as app_id, new letters at the end."""
+    """A number not in the register yet: same prefix and date as app_id, two free digits at the
+       end (three once a day has all 100)."""
     taken = {s(r.get("application_id")) for r in rows}
-    head, tail = app_id.rsplit("-", 1)
-    width = len(tail) if len(tail) in (2, 4) else 2
-    for _ in range(5000):
-        new = head + "-" + "".join(random.choice(ID_LETTERS) for _ in range(width))
-        if new not in taken:
-            return new
-    raise RuntimeError("no free application number for " + head)
+    head = app_id.rsplit("-", 1)[0] + "-"
+    free = [head + f"{n:02d}" for n in range(100) if head + f"{n:02d}" not in taken]
+    if not free:
+        free = [head + str(n) for n in range(100, 1000) if head + str(n) not in taken]
+    if not free:
+        raise RuntimeError("no free application number for " + head)
+    return random.choice(free)
 
 
 # ── Steps ─────────────────────────────────────────────────────────────

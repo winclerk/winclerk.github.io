@@ -136,7 +136,10 @@ NO_TAG_AFTER_MIN, NO_CONFIRM_AFTER_MIN = 10, 15   # same as the Clerk Hub's prob
 FEES = {"fixed": 5, "intact": 10, "late": 5}   # same as data-fee-* on the website form and FEES in the hub
 QUICK_SOURCE = "Counter (quick issue)"          # source while the rest of the application is missing
 RABIES_FOLDER = "Rabies Certificates"           # in FOLDER, one subfolder per license year
-SCAN_NAME_RE = re.compile(r"^scan-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.(jpg|png|pdf)$")
+# Application numbers: DOG-YYYYMMDD-NN, two digits at the end (Luke, Dec 27 2026). The older
+# DOG-YYYYMMDD-XXXX (four letters and digits) stays valid for applications already in the register.
+DOG_ID = r"DOG-\d{8}-(?:\d{2,3}|[A-Z0-9]{4})"
+SCAN_NAME_RE = re.compile(r"^scan-" + DOG_ID + r"-\d{1,15}\.(jpg|png|pdf)$")
 FINISH_FIELDS = {   # column: longest allowed (same limits as the website form)
     "owner_first": 60, "owner_last": 60, "phone": 20, "email": 120, "address1": 100, "address2": 100,
     "city": 60, "state": 2, "zip": 10, "pet_name": 40, "breed": 60, "color": 40, "sex": 6,
@@ -621,8 +624,8 @@ def stock_alert(token, year, a, b, left, waiting):
 
 
 # ── Clerk Hub requests ────────────────────────────────────────────────
-REQUEST_NAME_RE = re.compile(r"^request-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.json$")
-APP_ID_RE = re.compile(r"^DOG-\d{8}-[A-Z0-9]{4}$")
+REQUEST_NAME_RE = re.compile(r"^request-" + DOG_ID + r"-\d{1,15}\.json$")
+APP_ID_RE = re.compile(r"^" + DOG_ID + r"$")
 
 
 def list_requests(token):
@@ -975,6 +978,69 @@ def quick_issue(token, headers, rows, req, item, note):
         file_request(token, item, note, f"done: tag {tag} recorded; finish the application for the certificate")
     else:
         print(f" - {app_id}: quick issue could not be written; trying again next run")
+
+
+RENUMBERED = []      # (new number, old number, owner) this run, for the Clerk's alert
+
+
+def free_dog_id(old, rows):
+    """Same date as old, two digits nobody in the register has (three once a day has all 100)."""
+    taken = {s(r.get("application_id")) for r in rows}
+    head = old[:13]                                   # "DOG-YYYYMMDD-"
+    free = [head + f"{n:02d}" for n in range(100) if head + f"{n:02d}" not in taken]
+    if not free:
+        free = [head + str(n) for n in range(100, 1000) if head + str(n) not in taken]
+    return free[int.from_bytes(os.urandom(2), "big") % len(free)]
+
+
+def rename_dog_files(token, row, old, new):
+    """Rabies photo and drawn signature Make saved as "<old> - <owner last> - ...": give the
+       renumbered application's own files its new number, so they link to the right row."""
+    owner = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._-]+", "", s(row.get("owner_last")))).strip()[:60] or "dog"
+    pet = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._-]+", "", s(row.get("pet_name")))).strip()[:60] or "dog"
+    year = s(row.get("license_year"))
+    if not year or DRY_RUN:
+        return
+    auth = {"Authorization": f"Bearer {token}"}
+    try:
+        g = requests.get(item_url(FOLDER, RABIES_FOLDER, year) + "/children?$select=id,name&$top=999", headers=auth, timeout=60)
+    except requests.RequestException:
+        return
+    if not g.ok:
+        return
+    mine = (f"{old} - {owner} - {pet}.", f"{old} - {owner} - signature.png")
+    for f in g.json().get("value", []):
+        name = s(f.get("name"))
+        if name.startswith(mine[0]) or name == mine[1]:
+            to = new + name[len(old):]
+            r = requests.patch(f"{GRAPH}/drives/{DRIVE_ID}/items/{f['id']}", headers=auth, json={"name": to}, timeout=60)
+            print(f"   {'renamed' if r.ok else '! could not rename'} {name} -> {to}")
+
+
+def renumber_duplicates(token, headers, rows):
+    """With two-digit numbers, two website applications on the same day can draw the same one.
+       The register lists the newest first: every newer row with a number an older row already
+       has gets a free number before its confirmation email goes out (which then shows it)."""
+    count = {}
+    for r in rows:
+        k = s(r.get("application_id"))
+        if APP_ID_RE.match(k):
+            count[k] = count.get(k, 0) + 1
+    for r in rows:                                    # newest first, the way the sheet lists them
+        app_id = s(r.get("application_id"))
+        if count.get(app_id, 0) < 2:
+            continue
+        count[app_id] -= 1                            # the oldest one keeps the number
+        if s(r.get("confirmation_sent")):
+            print(f"   ! {app_id}: on two applications, and this one's confirmation already went out; left as is")
+            continue
+        new = free_dog_id(app_id, rows)
+        # current_sheet_row finds the topmost row with this number, which is this one
+        if write_cells(token, headers, app_id, {"application_id": new}):
+            rename_dog_files(token, r, app_id, new)
+            r["application_id"], r["_renumbered_from"] = new, app_id
+            RENUMBERED.append((new, app_id, s(r.get("owner_last"))))
+            print(f" - {app_id}: renumbered {new} (another application already had {app_id})")
 
 
 def link_rabies_files(token, headers, rows):
@@ -1330,6 +1396,9 @@ def confirmation_email(r):
     pay = PAY_LINKS.get((s(r.get("spayed_neutered")) or "No", late), "")
     body = (f'<p>Hello {escape(s(r.get("owner_first")))}, your dog license application for '
             f'<strong>{escape(s(r.get("pet_name")))}</strong> has been received and will be reviewed shortly.</p>')
+    if s(r.get("_renumbered_from")):
+        body += (f'<p>Your application number is <strong>{escape(s(r.get("application_id")))}</strong>. The website showed '
+                 f'{escape(s(r.get("_renumbered_from")))}, which another application received the same day already had.</p>')
     body += detail_rows([
         ("Application number", s(r.get("application_id"))),
         ("License year", s(r.get("license_year"))),
@@ -1746,6 +1815,10 @@ def clerk_items(rows, stock, now):
                 contact = " or ".join(x for x in [s(r.get("phone")), s(r.get("email"))] if x)
                 items.append((f"handover:{app}", "Hand over the tag",
                               f"{who(r)}: ask the owner whether to mail it or hold it for pickup" + (f" ({contact})" if contact else "")))
+    for new, old, owner in RENUMBERED:
+        items.append((f"renumbered:{new}", "Problems",
+                      f"{owner or 'An owner'}: application renumbered {new}; the website showed {old}, which another "
+                      "application the same day already had. Their confirmation email gives the new number"))
     if not SIGNATURE["png"] and any(k.startswith("problem:cert:") for k, _, _ in items):
         items.append(("problem:signature", "Problems",
                       f"Certificates are waiting because {SIGNATURE_FILE} couldn't be read from {CERT_FOLDER} in "
@@ -1939,6 +2012,7 @@ def main():
     if phones_fixed or phones_left:
         print(f"Phones tidied to 123-456-7890: {phones_fixed}  Left as typed: {phones_left}")
     load_signature(token)
+    renumber_duplicates(token, headers, rows)
     link_rabies_files(token, headers, rows)
     if REPRINT:
         reprint(token, headers, rows, REPRINT)
