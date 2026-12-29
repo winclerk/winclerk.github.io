@@ -606,7 +606,7 @@ def run(g, now=None, start_sync=start_portal_sync):
     try:  # which Graph permissions this run's sign-in carries (names only; helps setup)
         part = g.token.split(".")[1]
         roles = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("roles", [])
-        log("  App permissions: " + ", ".join(sorted(r for r in roles if r.startswith("Sites."))))
+        log("  App permissions: " + ", ".join(sorted(roles)))
     except Exception:
         pass
     lsid = site_id(g, LIST_SITE)
