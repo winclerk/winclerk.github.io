@@ -1,23 +1,20 @@
-"""Temporary check (branch only, never merged): which sign-in headers reach WordPress.
+"""Temporary check (branch only, never merged): why WordPress never sees a sign-in.
 Uses a made-up user name, so it can't sign in; it only shows which error WordPress gives."""
-import base64, requests
-U = "https://winchesterwi.com/wp-json/wp/v2/users/me"
+import base64, random, requests
 fake = "Basic " + base64.b64encode(b"no-such-user-check:xxxx xxxx xxxx xxxx").decode()
-def show(label, headers=None):
-    h = {"User-Agent": "Winchester-Sync/1.0 (check)"}
-    h.update(headers or {})
-    try:
-        r = requests.get(U, timeout=30, headers=h)
-        try: code = r.json().get("code")
-        except Exception: code = r.text[:80]
-        print(f"{label}: HTTP {r.status_code} {code}")
-    except Exception as e:
-        print(f"{label}: {type(e).__name__}")
-show("no sign-in")
-show("Authorization header", headers={"Authorization": fake})
-show("X-WP-Basic header", headers={"X-WP-Basic": fake})
-show("X-WP-Basic via rest_route", headers={"X-WP-Basic": fake}) if False else None
-r = requests.get("https://winchesterwi.com/?rest_route=/wp/v2/users/me", timeout=30,
-                 headers={"User-Agent": "Winchester-Sync/1.0 (check)", "X-WP-Basic": fake})
-try: print("X-WP-Basic on ?rest_route:", r.status_code, r.json().get("code"))
-except Exception: print("X-WP-Basic on ?rest_route:", r.status_code)
+H = {"User-Agent": "Winchester-Sync/1.0 (check)"}
+keep = ("server", "x-powered-by", "x-cache", "x-cache-status", "cf-cache-status", "x-litespeed-cache",
+        "x-proxy-cache", "x-sucuri-cache", "x-sucuri-id", "via", "x-served-by", "x-hcdn-cache-status",
+        "x-nginx-cache", "x-varnish", "cache-control", "x-kinsta-cache", "x-ac", "x-hosted-by", "platform")
+def go(label, url, extra=None):
+    h = dict(H); h.update(extra or {})
+    r = requests.get(url, timeout=30, headers=h)
+    try: code = r.json().get("code")
+    except Exception: code = "?"
+    hs = {k: v for k, v in r.headers.items() if k.lower() in keep}
+    print(f"{label}: HTTP {r.status_code} {code} | {hs}")
+n = random.randint(100000, 999999)
+go("plain", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n}")
+go("Authorization, no cache", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n+1}", {"Authorization": fake})
+go("X-WP-Basic, no cache", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n+2}", {"X-WP-Basic": fake})
+go("posts list", f"https://winchesterwi.com/wp-json/wp/v2/posts?per_page=1&_fields=id&nc={n+3}")
