@@ -7,8 +7,9 @@
  *  1. the web host drops the normal "Authorization" header, so the sync also sends the
  *     same sign-in in an "X-WP-Basic" header, which this hands to WordPress;
  *  2. a plugin asks "who is signed in?" before WordPress knows the request is an API
- *     request, so the Application Password is never looked at. This tells WordPress
- *     that a /wp-json/ request carrying a sign-in is an API request.
+ *     request (or before this snippet runs), so the Application Password is never
+ *     looked at. This tells WordPress that a /wp-json/ request carrying a sign-in is an
+ *     API request, and checks the password once more when the REST API starts.
  * WordPress then checks the Application Password exactly as usual: a wrong or revoked
  * password is still refused. It only acts on /wp-json/ requests that carry a sign-in.
  * Answers on those requests carry "X-WCH-Signin: received", so a test can tell this ran.
@@ -35,6 +36,17 @@ if ( false !== strpos( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), '/wp-json/' )
 	}
 	if ( ! empty( $_SERVER['PHP_AUTH_USER'] ) ) {
 		add_filter( 'application_password_is_api_request', '__return_true' );
+		// If another plugin settled "who is signed in" before this snippet ran, WordPress never
+		// looked at the Application Password. Check it once more when the REST API starts.
+		add_action( 'rest_api_init', function () {
+			if ( get_current_user_id() || ! function_exists( 'wp_validate_application_password' ) ) {
+				return;
+			}
+			$wch_user = wp_validate_application_password( false );
+			if ( $wch_user ) {
+				wp_set_current_user( $wch_user );
+			}
+		}, 1 );
 		if ( ! headers_sent() ) {
 			header( 'X-WCH-Signin: received' );
 		}
