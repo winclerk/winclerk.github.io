@@ -1,13 +1,105 @@
 {
   "last_run": {
     "created": [],
-    "errors": [
-      "Could not sign in to WordPress: WordPress sign-in check failed (401): {\"code\":\"rest_not_logged_in\",\"message\":\"You are not currently logged in.\",\"data\":{\"status\":401}}"
-    ],
+    "errors": [],
     "hidden": [],
-    "time": "2026-12-29T02:23:13Z",
+    "time": "2026-12-29T02:44:19Z",
     "updated": []
   },
   "news": {},
-  "notices": {}
+  "notices": {
+    "Notice_Budget-Hearing-2027_20261202.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Engage-Winchester_20241207.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Public-Records-Access_20260512.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Public-Test-Voting-Equipment_20261102.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20250422.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20250623.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20250729.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20250821.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20250827.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20251111.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20260319.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20260822.docx": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_20260909.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_EMS-District_20240530.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_EMS-Workshop_20240802.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_MWVB-Annual-Meeting_20261027.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_NEMSD-Meeting_20240829.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_Pickleball_20240613.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_VC-Board-Meeting_20250128.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Quorum_WTA-Unit-Meeting_20250410.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Revaluation-2027_20270101.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_Spring-Election-Type-A_20270406.pdf": {
+      "post_id": null,
+      "seeded": true
+    },
+    "Notice_TextMyGov-Launch_20261015.pdf": {
+      "post_id": null,
+      "seeded": true
+    }
+  },
+  "notices_seeded": "2026-12-29"
 }
