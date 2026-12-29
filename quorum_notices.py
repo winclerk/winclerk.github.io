@@ -442,7 +442,15 @@ def ensure_list(g, sid):
             pass
         log("  Made the Quorum Notices list.")
         return lid
-    have = {c.get("name") for c in g.json(f"/sites/{sid}/lists/{lid}/columns")["value"]}
+    cols = g.json(f"/sites/{sid}/lists/{lid}/columns")["value"]
+    have = {c.get("name") for c in cols}
+    for c in cols:  # SharePoint's own Title column reads "Meeting or event" on the form
+        if c.get("name") == "Title" and c.get("displayName") == "Title" and not DRY:
+            try:
+                g.req("PATCH", f"/sites/{sid}/lists/{lid}/columns/{c['id']}", json={"displayName": "Meeting or event"})
+                log("  Renamed the Title column to Meeting or event.")
+            except Exception as e:
+                log(f"  Could not rename the Title column ({_why(e)}).")
     for c in COLUMNS:
         if c["name"] not in have and not DRY:
             try:
