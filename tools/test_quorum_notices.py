@@ -348,5 +348,17 @@ go(g4)
 Q.DRY = False
 check(g4.files == before and not g4.mail and not g4.patches, "dry run saves, emails and changes nothing")
 
+# test notice: Clerk only, nothing public, list untouched
+g5 = FakeGraph()
+go(g5)
+Q.send_test(g5, now=NOW)
+tm = g5.mail[-1]
+check([r["emailAddress"]["address"] for r in tm["toRecipients"]] == ["luke@winchester.wi.gov"] and "TEST" in tm["subject"],
+      "test notice emails only the Clerk")
+check(all(k.startswith("Internal Only/Tests") or k.startswith("Internal Only") and k.endswith("state.json") or k in ("Internal Only",)
+          for k in g5.files) and any(k.endswith(".pdf") for k in g5.files if k.startswith("Internal Only/Tests/")),
+      "test PDF saved only under Internal Only > Tests")
+check(not g5.patches and not any(k.startswith("Notice_") for k in g5.files), "test leaves the list and Notices alone")
+
 print("\n" + ("ALL PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

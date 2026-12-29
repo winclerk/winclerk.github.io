@@ -16,6 +16,10 @@ on:
         description: "Dry run: read the list and report, change nothing"
         type: boolean
         default: false
+      test_notice:
+        description: "Send a sample notice to the Clerk only (nothing is posted)"
+        type: boolean
+        default: false
   workflow_run:
     workflows: ["Sync SharePoint to data.json"]
     types: [completed]
@@ -53,4 +57,5 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GITHUB_TOKEN:        ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+          TEST_NOTICE:         ${{ github.event.inputs.test_notice == 'true' && '1' || '' }}
         run: python quorum_notices.py
