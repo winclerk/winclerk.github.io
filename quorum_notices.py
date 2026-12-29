@@ -18,3 +18,8 @@ go("plain", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n}")
 go("Authorization, no cache", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n+1}", {"Authorization": fake})
 go("X-WP-Basic, no cache", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n+2}", {"X-WP-Basic": fake})
 go("posts list", f"https://winchesterwi.com/wp-json/wp/v2/posts?per_page=1&_fields=id&nc={n+3}")
+import re as _re
+for u in ("https://winchesterwi.com/", "https://winchesterwi.com/wp-json/wp/v2/posts?per_page=1&_fields=id"):
+    r = requests.get(u, timeout=30, headers=H)
+    t = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", r.text))[:240]
+    print(f"BODY {u[-30:]}: HTTP {r.status_code} type={r.headers.get('content-type')} | {t}")
