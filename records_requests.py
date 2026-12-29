@@ -14,6 +14,7 @@ the portal sync never publishes anything in an "Internal Only" folder):
                              send 1 MB at a time, so bigger files come in pieces and are joined here)
   Request files/<year>/<number>/   a copy of everything sent to the requester
   records-view.json          what the Clerk Hub's Records section shows (written every run)
+  email-state.json           when the Inbox was last checked, and which emails were already looked at
   settings.json              {"test_mode": true}: while test mode is on, every email meant for a
                              requester goes to the Clerk instead (Luke, Dec 24, 2026). The Hub's
                              Records section turns it on and off. No file = test mode on.
@@ -22,6 +23,9 @@ Each run, in order:
   1. HUB NOTES: log a request (paper, email, phone, walk-in, mail), more time Yes / No (from the
      Hub or the confirm page), complete (files from the Hub or from SharePoint), deny, withdraw.
   2. INTAKE: each new website request in Incoming is checked and added to the log.
+     EMAIL (when settings.json has "email_intake": true): mail in the Clerk's Inbox that reads like a
+     records request is added to the log as an Email request; its received email waits until the Clerk
+     presses Send received email (or Not a request) in the Hub. See EMAIL-INTAKE-SETUP.md.
   3. RECEIVED EMAILS: "We received your request" to each requester with an email address.
   4. DAY 3: at 9 AM Central on business day 3, if the request isn't completed, the Clerk gets an
      email asking whether more time is needed, with Yes and No buttons. The buttons open a page on the
@@ -103,7 +107,7 @@ FILE_MAX_BYTES   = 20_000_000    # one file bigger than this can't be emailed
 INLINE_MAX_BYTES = 3_000_000     # up to this, attachments go in one request; above, Outlook's upload
 RECEIVED_MAX_AGE_DAYS = 366      # a received date older than this is refused as a typo
 
-STATUSES   = ("Received", "More time", "Completed", "Denied", "Partly denied", "Withdrawn")
+STATUSES   = ("Received", "More time", "Completed", "Denied", "Partly denied", "Withdrawn", "Not a request")
 OPEN       = ("Received", "More time")
 SOURCES    = ("Online", "Paper", "Email", "Phone", "In person", "Mail")
 DELIVERIES = ("Emailed", "Pickup", "Mailed", "In person", "Phone")
@@ -477,6 +481,25 @@ class Graph:
             return True
         print(f"   ! send failed ({r.status_code}); the draft is left in Drafts")
         return False
+
+    def inbox_since(self, since_iso):
+        """Messages in the Clerk's Inbox received at or after since_iso (UTC), oldest first, as plain text.
+           Raises PermissionError when the app doesn't have Mail.Read yet."""
+        sel = "id,subject,from,sender,receivedDateTime,internetMessageId,body,isDraft,internetMessageHeaders"
+        url = (f"{GRAPH}/users/{SEND_FROM}/mailFolders/inbox/messages?$filter=receivedDateTime ge {since_iso}"
+               f"&$orderby=receivedDateTime asc&$top=50&$select={sel}")
+        out = []
+        for _ in range(EMAIL_MAX_PAGES):
+            r = requests.get(url, headers=dict(self.h, Prefer='outlook.body-content-type="text"'), timeout=120)
+            if r.status_code in (401, 403):
+                raise PermissionError(r.status_code)
+            r.raise_for_status()
+            j = r.json()
+            out += j.get("value", [])
+            url = j.get("@odata.nextLink")
+            if not url:
+                break
+        return out
 
     def old_log_rows(self):
         """The Microsoft Form's response workbook in the Clerk's OneDrive, as a list of dicts."""
@@ -953,6 +976,10 @@ def process_notes(g, reg, cal, settings, alerts, results):
                     result = apply_withdraw(reg, rid, note)
                 elif kind == "note":
                     result = apply_text_note(reg, rid, note)
+                elif kind == "confirm":
+                    result = apply_confirm(reg, rid, note)
+                elif kind == "not_request":
+                    result = apply_not_request(reg, rid, note)
                 else:
                     result = "refused: unknown kind of note"
             except Retry as e:
@@ -1293,6 +1320,263 @@ def intake(g, reg, cal, alerts):
         print(f" + {rid}: added")
 
 
+# ── 2b. Requests that come by email (Luke, Dec 29, 2026: "Log it, I OK the email") ──
+# Each run reads the Clerk's Inbox (luke@; clerk@ forwards to it) for mail received since the last
+# check. A message that reads like a public records request is added to the log as an Email request,
+# and its received email WAITS for the Clerk: in the Hub he presses "Send received email" (and can fix
+# the type of records first) or "Not a request". Replies, forwards, the Town's own mail, mailing lists
+# and automatic messages are skipped. Rules only, no AI. Needs the Mail.Read permission for the Town's
+# Microsoft app (EMAIL-INTAKE-SETUP.md). Off until settings.json has "email_intake": true.
+MAIL_STATE      = "email-state.json"       # {"since": ..., "seen": [...], "perm_alert": ...}
+EMAIL_WAITING   = "Waiting for you (came by email)"
+EMAIL_FIRST_LOOK_DAYS = 7                  # the first run looks back this far
+EMAIL_OVERLAP_MIN = 30                     # each run looks a little further back than the last one
+EMAIL_SAME_PERSON_DAYS = 7                 # same address already logged this close: ask, don't log again
+EMAIL_MAX_PAGES = 10
+OWN_DOMAINS     = ("winchester.wi.gov",)
+SUBJECT_RE  = re.compile(r"\b(?:public|open)[\s-]+records?\b|\brecords?[\s-]+request|\bfoia\b|freedom\s+of\s+information", re.I)
+BODY_LAW_RE = re.compile(r"\b(?:public|open)[\s-]+records?\s+(?:law|request|act)\b|\brecords?[\s-]+request\b|\bfoia\b|"
+                         r"freedom\s+of\s+information|\b19\.3[1-9]\b", re.I)
+BODY_ASK_RE = re.compile(r"\brequest(?:ing|ed)?\b|\bplease\s+(?:send|e-?mail|provide|forward|share|mail)\b|\bcop(?:y|ies)\s+of\b|"
+                         r"\bwould\s+like\s+(?:a\s+copy|copies|to\s+(?:obtain|receive|get|see))\b|\bi\s+am\s+(?:asking|seeking)\b", re.I)
+REPLY_RE    = re.compile(r"^\s*(?:re|fw|fwd|aw|sv|wg|tr)\s*(?:\[\d+\])?\s*:|^\s*(?:automatic\s+reply|auto(?:matic)?[\s-]*reply|"
+                         r"out\s+of\s+(?:the\s+)?office|undeliverable|delivery\s+(?:status|failure|has\s+failed)|returned\s+mail|"
+                         r"read\s*:|accepted\s*:|declined\s*:|tentative\s*:)", re.I)
+NOREPLY_RE  = re.compile(r"^(?:no-?reply|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounce[s]?|notifications?|alerts?)"
+                         r"(?:[+.\-_].*)?@", re.I)
+QUOTE_RE    = re.compile(r"^\s*(?:On\s.{4,200}\swrote:\s*$|-{2,}\s*Original Message\s*-{2,}|_{8,}\s*$|"
+                         r"From:\s.+\n\s*(?:Sent|Date):|Sent from my\s.+$)", re.I | re.M)
+TYPE_WORDS  = (("Meeting minutes", r"\bminutes\b|\bagendas?\b|\bmeeting\s+(?:recordings?|packets?)\b"),
+               ("Financial reports", r"\binvoices?\b|\bbudgets?\b|\bfinancial\b|\bp\s?&\s?l\b|profit\s+and\s+loss|\bledgers?\b|"
+                                     r"\bpayroll\b|\bcheck\s+register\b|\bbank\s+statements?\b|\bexpenditures?\b|\baudits?\b|"
+                                     r"\bvouchers?\b|\bcontracts?\b|\bbills?\b"),
+               ("Permits and licenses", r"\bpermits?\b|\blicen[cs]es?\b"),
+               ("Tax roll and assessments", r"\btax\s+roll\b|\bassessments?\b|\bassessor\b|\bproperty\s+records?\b|\bparcels?\b|"
+                                            r"\bboard\s+of\s+review\b"),
+               ("Election records", r"\belections?\b|\bballots?\b|\bvoters?\b|\btabulators?\b|\bpoll\s+books?\b"))
+
+
+def mail_hash(internet_id):
+    """What the log keeps of a message (intake_file "email <hash>"): never the message id itself."""
+    return hashlib.sha256(s(internet_id).encode("utf-8")).hexdigest()[:24]
+
+
+def mail_text(msg):
+    """The message's own words: plain text, quoted replies and long signatures cut off."""
+    t = s((msg.get("body") or {}).get("content"))
+    if s((msg.get("body") or {}).get("contentType")).lower() == "html":
+        t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", t)
+        t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>", "\n", t)
+        t = re.sub(r"<[^>]+>", " ", t)
+        import html as _h
+        t = _h.unescape(t)
+    t = t.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
+    m = QUOTE_RE.search(t)
+    if m and m.start() > 0:
+        t = t[:m.start()]
+    t = "\n".join(ln for ln in t.split("\n") if not ln.lstrip().startswith(">"))
+    return clean_block(t, 6000)
+
+
+def header(msg, name):
+    for h in msg.get("internetMessageHeaders") or []:
+        if s(h.get("name")).lower() == name.lower():
+            return s(h.get("value"))
+    return ""
+
+
+def looks_like_request(msg):
+    """(True, "") for a message that reads like a new public records request; (False, why) otherwise."""
+    frm = ((msg.get("from") or msg.get("sender") or {}).get("emailAddress") or {})
+    addr = s(frm.get("address")).lower()
+    subject = s(msg.get("subject"))
+    if msg.get("isDraft"):
+        return False, "draft"
+    if not EMAIL_RE.match(addr):
+        return False, "no sender address"
+    if addr.rsplit("@", 1)[-1] in OWN_DOMAINS or any(addr.endswith("." + d) for d in OWN_DOMAINS):
+        return False, "from the Town"
+    if NOREPLY_RE.match(addr):
+        return False, "automatic sender"
+    if REPLY_RE.match(subject):
+        return False, "reply or forward"
+    if header(msg, "List-Unsubscribe") or header(msg, "List-Id") or \
+            header(msg, "Precedence").lower() in ("bulk", "list", "junk") or \
+            header(msg, "Auto-Submitted").lower() not in ("", "no"):
+        return False, "mailing list or automatic message"
+    body = mail_text(msg)
+    if re.search(r"\bRR-\d{8}-", subject + " " + body):
+        return False, "about a request already logged"
+    if SUBJECT_RE.search(subject):
+        return True, ""
+    head = body[:2500]
+    if BODY_LAW_RE.search(head) and BODY_ASK_RE.search(head):
+        return True, ""
+    return False, "doesn't read like a records request"
+
+
+def guess_types(subject, body):
+    hay = subject + "\n" + body[:3000]
+    out = [t for t, rx in TYPE_WORDS if re.search(rx, hay, re.I)]
+    return out
+
+
+def email_fields(msg):
+    frm = ((msg.get("from") or msg.get("sender") or {}).get("emailAddress") or {})
+    addr = s(frm.get("address"))
+    name = clean(frm.get("name"), LIMITS["contact_name"])
+    if name.lower() == addr.lower() or "@" in name:
+        name = ""
+    subject = clean(msg.get("subject"), 200)
+    body = mail_text(msg)
+    types = guess_types(subject, body)
+    other = ""
+    if not types:
+        other = re.sub(r"^(?:(?:wisconsin\s+)?(?:public|open)\s+records?\s+(?:law\s+)?request|records?\s+request|foia(?:\s+request)?)"
+                       r"\s*(?:\([^)]{0,80}\))?\s*[:\-–]?\s*", "", subject, flags=re.I).strip() or "See the email"
+        types = ["Other"]
+    info = (f"Subject: {subject}\n\n{body}" if subject else body)
+    if len(info) > LIMITS["additional_info"]:
+        info = info[:LIMITS["additional_info"] - 40].rstrip() + "\n[The rest is in the email.]"
+    return {"contact_name": name, "contact_method": "Email", "email": addr, "record_types": types,
+            "record_other": other[:LIMITS["record_other"]], "not_date_specific": True, "additional_info": info,
+            "delivery": ["Digital (PDF), emailed"]}
+
+
+def load_mail_state(g):
+    it = g.item(MAIL_STATE)
+    if it and it.get("id"):
+        try:
+            j = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+            if isinstance(j, dict):
+                return it, j
+        except Exception:
+            pass
+    return it, {}
+
+
+def utc_iso(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def utc_now():
+    from zoneinfo import ZoneInfo
+    return chicago_now().replace(tzinfo=ZoneInfo("America/Chicago")).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+
+
+def mail_received_date(msg):
+    return received_date({"createdDateTime": s(msg.get("receivedDateTime"))})
+
+
+def email_intake(g, reg, cal, settings, alerts):
+    if not settings.get("email_intake"):
+        print("Email intake is off")
+        return
+    _, state = load_mail_state(g)
+    started = utc_now()
+    since = s(state.get("since")) or utc_iso(started - timedelta(days=EMAIL_FIRST_LOOK_DAYS))
+    try:
+        msgs = g.inbox_since(since)
+    except PermissionError:
+        print(" ! email: reading the Inbox isn't allowed yet (Mail.Read)")
+        if s(state.get("perm_alert")) != today().isoformat():
+            alerts.append(("Email check", "Inbox", "I couldn't read your Inbox, so emailed requests weren't logged. "
+                           "The Town's Microsoft app needs the Mail.Read permission (EMAIL-INTAKE-SETUP.md in the "
+                           "GitHub repository). Until then, log emailed requests with Log a request."))
+            state["perm_alert"] = today().isoformat()
+            save_mail_state(g, state)
+        return
+    seen = list(state.get("seen") or [])
+    logged_hashes = {s(r.get("intake_file"))[6:] for r in reg.rows if s(r.get("intake_file")).startswith("email ")}
+    counts = {"looked": len(msgs), "logged": 0}
+    for msg in msgs:
+        h = mail_hash(msg.get("internetMessageId") or msg.get("id"))
+        if h in seen or h in logged_hashes:
+            continue
+        ok, why = looks_like_request(msg)
+        if not ok:
+            continue
+        seen.append(h)
+        fields = email_fields(msg)
+        vals, problems = check_fields(fields, paper=True)
+        rec = mail_received_date(msg)
+        if problems:
+            alerts.append(("Email not logged", "Inbox", f"An email from {fields['email']} (\"{clean(msg.get('subject'), 120)}\") "
+                           f"reads like a records request but couldn't be logged ({'; '.join(problems)}). "
+                           "Use Log a request if it is one."))
+            continue
+        twin = next((r for r in reg.rows if s(r.get("email")).lower() == fields["email"].lower() and as_date(r.get("received"))
+                     and abs((as_date(r.get("received")) - rec).days) <= EMAIL_SAME_PERSON_DAYS), None)
+        if twin is not None:
+            alerts.append(("Maybe already logged", s(twin.get("request_id")),
+                           f"Another email from {fields['email']} (\"{clean(msg.get('subject'), 120)}\") reads like a records "
+                           "request. It wasn't logged, because this request from the same address is already in the log. "
+                           "If it's a new request, use Log a request."))
+            continue
+        rid = new_id(reg.rows, rec)
+        vals.update({"request_id": rid, "received": rec.isoformat(), "source": "Email", "status": "Received",
+                     "check_day": cal.day_n(rec, CHECK_DAY).isoformat(), "confirmation_sent": EMAIL_WAITING,
+                     "notes": f"{today().isoformat()}: logged from an email on its own. Check the type of records before "
+                              "sending the received email.",
+                     "intake_file": "email " + h})
+        if cal.count(rec, today()) >= CHECK_DAY:
+            vals["check_sent"] = "Not asked (logged after day 3)"
+        reg.add_row(vals)
+        counts["logged"] += 1
+        alerts.append(("From email", rid, ""))
+        print(f" + {rid}: added from an email")
+    state.update({"since": utc_iso(started - timedelta(minutes=EMAIL_OVERLAP_MIN)), "seen": seen[-400:],
+                  "checked": now_stamp()})
+    save_mail_state(g, state)
+    print(f"Email: looked at {counts['looked']} message(s), logged {counts['logged']}")
+
+
+def save_mail_state(g, state):
+    g.upload([MAIL_STATE], json.dumps(state, indent=1).encode("utf-8"), "application/json")
+
+
+def apply_confirm(reg, rid, note):
+    """The Clerk checked an emailed request: send its received email (in this same run)."""
+    row = reg.find(rid)
+    if not row:
+        return "refused: not in the log"
+    if s(row.get("status")) not in OPEN:
+        return f"not changed: the request is already {s(row.get('status')).lower()}"
+    if s(row.get("confirmation_sent")) != EMAIL_WAITING:
+        return "not changed: its received email isn't waiting"
+    upd = {"confirmation_sent": ""}
+    if note.get("record_types") is not None:
+        types = pick(note.get("record_types"), RECORD_TYPES)
+        other = clean(note.get("record_other"), LIMITS["record_other"])
+        if "Other" in types and other:
+            types = [t for t in types if t != "Other"] + [f"Other: {other}"]
+        if not types:
+            return "refused: pick at least one type of record"
+        upd["record_types"] = "; ".join(types)
+    if not EMAIL_RE.match(s(row.get("email"))):
+        upd["confirmation_sent"] = "No email address"
+    if not reg.write(row, upd):
+        raise Retry("the log could not be written")
+    return "done: the received email goes out now" if not upd["confirmation_sent"] else "done: checked; there's no email address to send to"
+
+
+def apply_not_request(reg, rid, note):
+    row = reg.find(rid)
+    if not row:
+        return "refused: not in the log"
+    if s(row.get("status")) not in OPEN:
+        return f"not changed: the request is already {s(row.get('status')).lower()}"
+    if s(row.get("source")) != "Email" or not s(row.get("intake_file")).startswith("email "):
+        return "refused: only a request logged from an email can be marked not a request"
+    reason = clean(note.get("reason"), 300) or "Not a records request"
+    upd = {"status": "Not a request", "completed": now_stamp(), "how_completed": "Not a request: " + reason}
+    if s(row.get("confirmation_sent")) == EMAIL_WAITING:
+        upd["confirmation_sent"] = "Not sent (not a request)"
+    if not reg.write(row, upd):
+        raise Retry("the log could not be written")
+    return "done: marked not a request; nothing sent"
+
+
 # ── 3. Received emails ────────────────────────────────────────────────
 def confirmations(g, reg, settings, alerts):
     for row in reg.rows:
@@ -1365,6 +1649,11 @@ def clerk_email(g, reg, alerts, settings):
         if a == "New request" and row:
             lis.append(f'<li style="margin-bottom:14px;"><strong>New request {escape(rid)}</strong>'
                        f"{summary_rows(row, clerk=True)}</li>")
+        elif a == "From email" and row:
+            lis.append(f'<li style="margin-bottom:14px;"><strong>Logged from an email: {escape(rid)}</strong>'
+                       f"{summary_rows(row, clerk=True)}<p style=\"margin:6px 0 0;\">Its received email waits for you. "
+                       "In the Clerk Hub (Records), open it and press <strong>Send received email</strong>, or "
+                       "<strong>Not a request</strong> if it isn&#8217;t one.</p></li>")
         else:
             lis.append(f"<li style=\"margin-bottom:8px;\"><strong>{escape(a)}</strong>: {escape(s(rid))}. {escape(text)}</li>")
     mode = ("<p style=\"color:#7a5a00;\"><strong>Test mode is on:</strong> emails meant for requesters come to you. "
@@ -1407,6 +1696,7 @@ def write_view(g, reg, cal, settings, results):
         rows.append(v)
     kept = [x for x in (old.get("results") or []) if isinstance(x, dict)]
     view = {"generated": now_stamp(), "test_mode": bool(settings.get("test_mode", True)),
+            "email_intake": bool(settings.get("email_intake")), "email_waiting": EMAIL_WAITING,
             "requests": rows, "results": (results + kept)[:60],
             "holidays_and_closed": sorted(d.isoformat() for d in cal.closed if d >= today() - timedelta(days=30))[:80]}
     g.upload([VIEW_FILE], json.dumps(view, indent=1).encode("utf-8"), "application/json")
@@ -1415,12 +1705,12 @@ def write_view(g, reg, cal, settings, results):
 def load_settings(g):
     it = g.item(SETTINGS_FILE)
     if not it or not it.get("id"):
-        return {"test_mode": True}
+        return {"test_mode": True, "email_intake": False}
     try:
         j = json.loads(g.download(it["id"]).decode("utf-8-sig"))
-        return {"test_mode": j.get("test_mode") is not False}
+        return {"test_mode": j.get("test_mode") is not False, "email_intake": j.get("email_intake") is True}
     except Exception:
-        return {"test_mode": True}
+        return {"test_mode": True, "email_intake": False}
 
 
 # ── Copying the Microsoft Form's log in (once) ────────────────────────
@@ -1491,11 +1781,13 @@ def main():
     cal = Calendar()
     settings = load_settings(g)
     print("Test mode is " + ("on" if settings["test_mode"] else "off"))
+    print("Email intake is " + ("on" if settings.get("email_intake") else "off"))
     alerts, results = [], []
     if os.environ.get("IMPORT_OLD_LOG") == "1":
         import_old_log(g, reg)
     steps = (("hub notes", lambda: process_notes(g, reg, cal, settings, alerts, results)),
              ("intake", lambda: intake(g, reg, cal, alerts)),
+             ("email", lambda: email_intake(g, reg, cal, settings, alerts)),
              ("received emails", lambda: confirmations(g, reg, settings, alerts)),
              ("day 3", lambda: day3_checks(g, reg, cal, alerts)),
              ("overdue", lambda: overdue(g, reg, cal, alerts)),
