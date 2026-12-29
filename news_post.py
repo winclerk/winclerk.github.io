@@ -34,6 +34,7 @@ ITS MEMORY
 SWITCHES (below): AUTO_NOTICE_POSTS, NEWS_SITE_PATH, NEWS_LIBRARY, NEWS_CATEGORY_ID.
 """
 
+import base64
 import hashlib
 import io
 import html
@@ -89,6 +90,12 @@ class WordPress:
         self.api = base.rstrip("/") + "/wp-json/wp/v2"
         self.s = session or requests.Session()
         self.s.auth = (user, app_password.replace(" ", ""))
+        # The town's web host drops the normal Authorization header before WordPress sees it,
+        # so the same sign-in also goes in X-WP-Basic. The website snippet in
+        # wordpress/news-signin-snippet.php hands it to WordPress, which checks the
+        # Application Password as usual. (Remove both if the host ever passes the header.)
+        pair = f"{user}:{app_password.replace(' ', '')}".encode("utf-8")
+        self.s.headers["X-WP-Basic"] = "Basic " + base64.b64encode(pair).decode("ascii")
         self.s.headers["User-Agent"] = "Winchester-Sync/1.0 (news)"
 
     def _check(self, r, what):

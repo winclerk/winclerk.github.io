@@ -150,7 +150,7 @@ class H(BaseHTTPRequestHandler):
     def _r(s,code,obj):
         b=json.dumps(obj).encode(); s.send_response(code); s.send_header("Content-Type","application/json"); s.end_headers(); s.wfile.write(b)
     def do_GET(s):
-        seen.append(("GET",s.path,s.headers.get("Authorization")))
+        seen.append(("GET",s.path,s.headers.get("Authorization"),s.headers.get("X-WP-Basic")))
         if s.path.startswith("/wp-json/wp/v2/users/me"): return s._r(200,{"id":7})
         if s.path.startswith("/wp-json/wp/v2/posts/999"): return s._r(404,{"code":"rest_post_invalid_id"})
         return s._r(200,[])
@@ -162,6 +162,7 @@ class H(BaseHTTPRequestHandler):
 srv=HTTPServer(("127.0.0.1",0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
 real=N.WordPress(f"http://127.0.0.1:{srv.server_port}","bot","abcd efgh ijkl")
 real.whoami(); ok(seen[0][2]=="Basic "+base64.b64encode(b"bot:abcdefghijkl").decode(),"Basic auth with spaces removed from app password")
+ok(seen[0][3]==seen[0][2],"same sign-in also sent as X-WP-Basic (for the website snippet)")
 ok(real.get_post(999) is None,"missing post -> None")
 ok(real.find_by_title("x")==[],"search works")
 p=real.create_post("T","<p>b</p>"); ok(p["id"]==55,"create post")
