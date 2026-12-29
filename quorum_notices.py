@@ -5,7 +5,7 @@ fake = "Basic " + base64.b64encode(b"no-such-user-check:xxxx xxxx xxxx xxxx").de
 H = {"User-Agent": "Winchester-Sync/1.0 (check)"}
 keep = ("server", "x-powered-by", "x-cache", "x-cache-status", "cf-cache-status", "x-litespeed-cache",
         "x-proxy-cache", "x-sucuri-cache", "x-sucuri-id", "via", "x-served-by", "x-hcdn-cache-status",
-        "x-nginx-cache", "x-varnish", "x-wch-signin", "cache-control", "x-kinsta-cache", "x-ac", "x-hosted-by", "platform")
+        "x-nginx-cache", "x-varnish", "x-wch-signin", "x-wch-check", "cache-control", "x-kinsta-cache", "x-ac", "x-hosted-by", "platform")
 def go(label, url, extra=None):
     h = dict(H); h.update(extra or {})
     r = requests.get(url, timeout=30, headers=h)
