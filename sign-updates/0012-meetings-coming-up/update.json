@@ -1,0 +1,6 @@
+{
+  "title": "Meetings coming up page: Clerk calendar meetings with no agenda yet (sign 1.24)",
+  "when": "after_hours",
+  "restart": "reboot",
+  "timeout_minutes": 10
+}

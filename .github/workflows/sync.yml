@@ -65,6 +65,9 @@ jobs:
           WP_APP_PASSWORD:     ${{ secrets.WP_APP_PASSWORD }}
           SYNC_FULL_LINKS:     ${{ inputs.full_links && 'true' || '' }}
           PYTHONUNBUFFERED:    "1"    # log lines appear as they happen, with real times
+          # Mailbox whose Outlook calendar gives meeting times (e.g. clerk@).
+          # Not set: the website's Events Calendar, as before. See sync.py.
+          MEETING_CALENDAR:    ${{ vars.MEETING_CALENDAR }}
         run: python sync.py
 
       - name: Remember sharing links for the next sync

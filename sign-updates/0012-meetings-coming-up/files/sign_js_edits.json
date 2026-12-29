@@ -1,0 +1,17 @@
+{
+ "_about": "Sign 1.24: exact edits to www/sign.js 1.23. Each old text must appear exactly once.",
+ "edits": [
+  [
+   "window.SIGN_VERSION = \"1.23 week's hours on the Clerk Hub, after 1.22",
+   "window.SIGN_VERSION = \"1.24 meetings coming up page, after 1.23 week's hours on the Clerk Hub, after 1.22"
+  ],
+  [
+   "s = s.kind === \"wx\" ? { wx: true, hours: !!s.hours } : null;",
+   "s = s.kind === \"wx\" ? { wx: true, hours: !!s.hours, coming: !!s.coming } : null;"
+  ],
+  [
+   "(s.hours ? \"Town Hall Hours\" : \"Town Hall notice\")",
+   "(s.hours ? \"Town Hall Hours\" : s.coming ? \"Meetings coming up\" : \"Town Hall notice\")"
+  ]
+ ]
+}

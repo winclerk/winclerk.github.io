@@ -3,7 +3,7 @@ import json
 import base64
 import io
 import requests
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import re
 import urllib.parse
@@ -142,6 +142,34 @@ FLAT_SITES = [
 ]
 
 ICAL_URL = "https://winchesterwi.com/?post_type=tribe_events&ical=1&eventDisplay=list"
+
+# Where meeting times and places come from when an agenda doesn't give them
+# (the agenda itself always comes first). The window sign and the portal
+# both show what this finds.
+#   Repository variable MEETING_CALENDAR not set (today): the website's
+#   Events Calendar above.
+#   MEETING_CALENDAR set to a mailbox, e.g. clerk@winchester.wi.gov: that
+#   mailbox's Outlook calendar, read with the Winchester Sync app. Needs
+#   Calendars.Read for that one mailbox (Exchange "RBAC for Applications").
+#   If the mailbox can't be read, the sync says so in its log and uses the
+#   website's calendar instead, so nothing goes blank.
+# Only Outlook events whose title has one of MAILBOX_MEETING_WORDS are used;
+# private, cancelled and "[TEST]" events never are. The repo and its logs are
+# public, so titles from the mailbox are never printed.
+MEETING_CALENDAR = os.environ.get("MEETING_CALENDAR", "").strip()
+MAILBOX_MEETING_WORDS = ["town board", "planning commission", "lakes committee",
+                         "board of review", "hearing", "electors"]
+MAILBOX_DAYS_AHEAD = 120
+# public/calendar-meetings.json lists meetings on that calendar in the next
+# CALENDAR_ONLY_DAYS days that have no posted agenda yet (title, date, time,
+# place only), at most CALENDAR_ONLY_MAX. The window sign shows them on its
+# "Meetings coming up" page (sign 1.24). Without MEETING_CALENDAR the list is
+# empty, so the sign shows no such page. If the mailbox can't be read, the
+# file is left as it was until the next sync that can read it.
+CALENDAR_ONLY_DAYS = 30
+CALENDAR_ONLY_MAX = 6
+CALENDAR_ONLY_FILE = "public/calendar-meetings.json"
+_meeting_events = {"from_mailbox": False, "events": []}
 
 # Meeting recordings (YouTube links).
 # recordings.json in this repo is the permanent list. Each sync adds to it:
@@ -669,6 +697,128 @@ def _fetch_ical_events():
     return events
 
 
+def _fetch_mailbox_events(token, mailbox, now=None, get=None):
+    """Meeting events from one mailbox's Outlook calendar (Graph calendarView,
+    times in Central, the same shape _fetch_ical_events returns). Returns
+    None when the calendar can't be read, so the caller can fall back."""
+    get = get or requests.get
+    now = now or datetime.now(CENTRAL)
+    start = (now - timedelta(days=1)).strftime("%Y-%m-%dT00:00:00")
+    end = (now + timedelta(days=MAILBOX_DAYS_AHEAD)).strftime("%Y-%m-%dT00:00:00")
+    url = (f"https://graph.microsoft.com/v1.0/users/{urllib.parse.quote(mailbox)}/calendarView"
+           f"?startDateTime={start}&endDateTime={end}&$top=200"
+           "&$select=subject,start,isAllDay,location,isCancelled,sensitivity")
+    headers = {"Authorization": f"Bearer {token}",
+               "Prefer": 'outlook.timezone="America/Chicago"'}
+    events, seen, skipped = [], 0, 0
+    while url:
+        try:
+            r = get(url, headers=headers, timeout=30)
+        except Exception as e:
+            print(f"  Warning: could not read the {mailbox} calendar ({type(e).__name__}).")
+            return None
+        if r.status_code != 200:
+            why = {401: "sign-in refused", 403: "the app isn't allowed to read it yet (Calendars.Read)",
+                   404: "no such mailbox yet"}.get(r.status_code, f"error {r.status_code}")
+            print(f"  Warning: could not read the {mailbox} calendar: {why}.")
+            return None
+        body = r.json()
+        for ev in body.get("value", []):
+            seen += 1
+            subject = (ev.get("subject") or "").strip()
+            low = subject.lower()
+            if (ev.get("isCancelled") or (ev.get("sensitivity") or "normal").lower() != "normal"
+                    or "[test]" in low or not any(w in low for w in MAILBOX_MEETING_WORDS)):
+                skipped += 1
+                continue
+            raw = ((ev.get("start") or {}).get("dateTime") or "")[:19]
+            if len(raw) < 16:
+                skipped += 1
+                continue
+            day = raw[:10].replace("-", "")
+            dtstart = day if ev.get("isAllDay") else day + "T" + raw[11:19].replace(":", "")
+            place = ((ev.get("location") or {}).get("displayName") or "").strip()
+            if "teams" in place.lower():
+                place = ""          # Teams-only: shown at Winchester Town Hall
+            events.append({"summary": subject, "dtstart_raw": dtstart, "location": place,
+                           "from_mailbox": True})
+        url = body.get("@odata.nextLink")
+    print(f"  Read the {mailbox} calendar: {len(events)} meeting event(s) used, {skipped} other event(s) left out.")
+    return events
+
+
+def _log_title(title, ev):
+    """An event's title for the public log; a mailbox event's title stays out."""
+    return "a meeting on the Outlook calendar" if ev.get("from_mailbox") else title
+
+
+def fetch_meeting_events(token):
+    """Calendar events for meeting times and places: the mailbox named in
+    MEETING_CALENDAR when set and readable, else the website's calendar."""
+    if MEETING_CALENDAR:
+        print(f"Fetching meeting calendar ({MEETING_CALENDAR})...")
+        events = _fetch_mailbox_events(token, MEETING_CALENDAR)
+        if events is not None:
+            _meeting_events.update(from_mailbox=True, events=events)
+            return events
+        print("  Using the website's Events Calendar instead.")
+    print("Fetching Events Calendar...")
+    return _fetch_ical_events()
+
+
+def _posted_agenda(doc):
+    """Same rule as the window sign: a posted file whose name starts with Agenda, not a draft."""
+    return str(doc.get("filename", "")).lower().startswith("agenda") and not doc.get("draft")
+
+
+def _walk_docs(lib):
+    for d in lib.get("documents", []) or []:
+        yield d
+    for sub in lib.get("subfolders", []) or []:
+        yield from _walk_docs(sub)
+
+
+def calendar_only_meetings(events, data, today=None):
+    """Meetings on the Outlook calendar in the next CALENDAR_ONLY_DAYS days with
+    no posted agenda yet: [{title, date, time, location}], soonest first.
+    A Town Board event counts as posted when a Town Board meeting that day has
+    an agenda; another body's when that body's library has an agenda dated that
+    day (any body's agenda that day if no library name matches)."""
+    today = today or today_central()
+    last = (datetime.strptime(today, "%Y-%m-%d") + timedelta(days=CALENDAR_ONLY_DAYS)).strftime("%Y-%m-%d")
+    board_days = {m.get("date") for m in data.get("meetings", [])
+                  if any(_posted_agenda(d) for d in m.get("documents") or [])}
+    body_days, any_days = {}, set(board_days)
+    site = (data.get("sites") or {}).get("boardsCommissions") or {}
+    for lib in site.get("libraries", []) or []:
+        name = str(lib.get("name") or "").lower()
+        for d in _walk_docs(lib):
+            if _posted_agenda(d) and d.get("date"):
+                body_days.setdefault(name, set()).add(d["date"])
+                any_days.add(d["date"])
+    out, seen = [], set()
+    for ev in events or []:
+        dt = _parse_event_dt(ev.get("dtstart_raw", ""))
+        if not dt:
+            continue
+        r = _event_to_result(dt, ev)
+        if not (today <= r["date"] <= last):
+            continue
+        low = r["title"].lower()
+        if "town board" in low:
+            posted = r["date"] in board_days
+        else:
+            libs = [n for n in body_days if any(w in low and w in n for w in MAILBOX_MEETING_WORDS)]
+            posted = any(r["date"] in body_days[n] for n in libs) if libs else r["date"] in any_days
+        key = (r["title"].lower(), r["date"], r["time"])
+        if posted or key in seen:
+            continue
+        seen.add(key)
+        out.append({"title": r["title"], "date": r["date"], "time": r["time"], "location": r["location"]})
+    out.sort(key=lambda m: (m["date"], _time_minutes(m["time"])))
+    return out[:CALENDAR_ONLY_MAX]
+
+
 def _parse_event_dt(raw):
     """Parse an iCal DTSTART value into a datetime. Returns None on failure."""
     try:
@@ -698,6 +848,7 @@ def _event_to_result(dt, ev):
     else:
         time_str = "6:00 PM"
     return {
+        "from_mailbox": bool(ev.get("from_mailbox")),
         "title":    ev.get("summary", ""),
         "date":     dt.strftime("%Y-%m-%d"),
         "time":     time_str,
@@ -738,7 +889,7 @@ def get_next_meeting_from_ical(ical_events=None, match_date=None):
         for ev in ical_events:
             dt = _parse_event_dt(ev.get("dtstart_raw", ""))
             if dt and dt.strftime("%Y-%m-%d") == match_date:
-                print(f"  Found calendar event by date match: {ev.get('summary', '')}")
+                print(f"  Found calendar event by date match: {_log_title(ev.get('summary', ''), ev)}")
                 return _event_to_result(dt, ev)
 
     print("  Warning: no matching town board meetings found in iCal feed.")
@@ -1752,7 +1903,7 @@ def _build_single_upcoming(token, drive_id, next_docs, next_subfolders, agenda_f
             next_time = ical_event["time"]
             if not pdf_details.get("location"):
                 next_location = ical_event["location"]
-            print(f"  iCal fallback: {ical_event['title']} at {ical_event['time']} @ {ical_event['location']}")
+            print(f"  iCal fallback: {_log_title(ical_event['title'], ical_event)} at {ical_event['time']} @ {ical_event['location']}")
 
     next_meeting = {
         "id": f"{next_type}-{next_date}", "title": next_title,
@@ -1824,8 +1975,7 @@ def merge_leftovers(entries, past):
 
 def build_data(token, drive_id):
 
-    print("Fetching Events Calendar...")
-    ical_events = _fetch_ical_events()
+    ical_events = fetch_meeting_events(token)
 
     print("Scanning Next Meeting...")
     next_docs, next_subfolders = scan_folder(token, drive_id, NEXT_MEETING_PATH)
@@ -1965,6 +2115,11 @@ def main():
         _links.save()
     except Exception as e:
         print(f"  Link cache: could not save ({e}); the next run asks SharePoint for every link.")
+
+    if _meeting_events["from_mailbox"] or not MEETING_CALENDAR:
+        coming = calendar_only_meetings(_meeting_events["events"], data) if MEETING_CALENDAR else []
+        write_github_file(CALENDAR_ONLY_FILE, json.dumps({"meetings": coming}, indent=2, ensure_ascii=False) + "\n")
+        print(f"Calendar meetings with no agenda posted yet: {len(coming)}.")
 
     print("Writing to GitHub...")
     write_github(data)
