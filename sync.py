@@ -160,12 +160,15 @@ MEETING_CALENDAR = os.environ.get("MEETING_CALENDAR", "").strip()
 MAILBOX_MEETING_WORDS = ["town board", "planning commission", "lakes committee",
                          "board of review", "hearing", "electors"]
 MAILBOX_DAYS_AHEAD = 120
-# With MEETING_CALENDAR set, data.json also gets "calendar_meetings": meetings
-# on that calendar in the next CALENDAR_ONLY_DAYS days that have no posted
-# agenda yet (title, date, time, place only), at most CALENDAR_ONLY_MAX, for
-# the window sign. Without MEETING_CALENDAR the key isn't written at all.
+# public/calendar-meetings.json lists meetings on that calendar in the next
+# CALENDAR_ONLY_DAYS days that have no posted agenda yet (title, date, time,
+# place only), at most CALENDAR_ONLY_MAX. The window sign shows them on its
+# "Meetings coming up" page (sign 1.24). Without MEETING_CALENDAR the list is
+# empty, so the sign shows no such page. If the mailbox can't be read, the
+# file is left as it was until the next sync that can read it.
 CALENDAR_ONLY_DAYS = 30
 CALENDAR_ONLY_MAX = 6
+CALENDAR_ONLY_FILE = "public/calendar-meetings.json"
 _meeting_events = {"from_mailbox": False, "events": []}
 
 # Meeting recordings (YouTube links).
@@ -2113,9 +2116,10 @@ def main():
     except Exception as e:
         print(f"  Link cache: could not save ({e}); the next run asks SharePoint for every link.")
 
-    if _meeting_events["from_mailbox"]:
-        data["calendar_meetings"] = calendar_only_meetings(_meeting_events["events"], data)
-        print(f"Calendar meetings with no agenda posted yet: {len(data['calendar_meetings'])}.")
+    if _meeting_events["from_mailbox"] or not MEETING_CALENDAR:
+        coming = calendar_only_meetings(_meeting_events["events"], data) if MEETING_CALENDAR else []
+        write_github_file(CALENDAR_ONLY_FILE, json.dumps({"meetings": coming}, indent=2, ensure_ascii=False) + "\n")
+        print(f"Calendar meetings with no agenda posted yet: {len(coming)}.")
 
     print("Writing to GitHub...")
     write_github(data)
