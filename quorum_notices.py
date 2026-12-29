@@ -107,6 +107,8 @@ CONTENT_FIELDS = ("Title", "Host", "StartTime", "EndTime", "Place", "Address", "
 
 DRY = os.environ.get("DRY_RUN", "").strip() not in ("", "0", "false")
 NO_EMAIL = os.environ.get("NO_EMAIL", "").strip() not in ("", "0", "false")
+TEST = os.environ.get("TEST_NOTICE", "").strip() not in ("", "0", "false")
+TEST_FOLDER = "Internal Only/Tests"             # test notices: never public
 
 
 def log(msg):
@@ -790,12 +792,55 @@ def run(g, now=None, start_sync=start_portal_sync):
     return summary
 
 
+def send_test(g, now=None):
+    """A sample notice through the real template, PDF conversion and email, sent only to the
+    Clerk. Saved in Notices > Internal Only > Tests, so it never reaches the portal or sign,
+    and the list, the state file and the sync are left alone."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    start = (now + dt.timedelta(days=3)).astimezone(CENTRAL).replace(hour=10, minute=0, second=0, microsecond=0)
+    posted_on = now.astimezone(CENTRAL)
+    values = {
+        "board": BODY_NAME,
+        "when": when_text(start, start + dt.timedelta(hours=1, minutes=30)),
+        "place_line": "Winchester Town Hall • 7228 County Hwy W, Winchester, WI 54557",
+        "meeting": "TEST ONLY - Sample Quorum Notice",
+        "purpose": "This is a test of the board quorum notice automation. It was not posted anywhere.",
+        "signer": "Sample Board Member, Town Supervisor",
+        "posted": f"{posted_on.strftime('%B')} {posted_on.day}, {posted_on.year}",
+        "good_cause": "",
+    }
+    word, _, leftover = fill_template(newest_template(g), values)
+    nsid = site_id(g, NOTICE_SITE)
+    drive = library_drive(g, nsid, NOTICE_LIBRARY)
+    base = f"TEST_Notice_Quorum_{posted_on:%Y%m%d-%H%M}"
+    if DRY:
+        log("  Dry run: would send one test notice to the Clerk.")
+        return
+    ensure_folder(g, drive, TEST_FOLDER)
+    wmeta = put_file(g, drive, f"{TEST_FOLDER}/{base}.docx", word,
+                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    pdf = to_pdf(g, drive, wmeta["id"])
+    put_file(g, drive, f"{TEST_FOLDER}/{base}.pdf", pdf, "application/pdf")
+    lines = ["This is a <b>test</b> of the board quorum notice automation. It went only to you, and the "
+             "notice was not posted to the portal, the window sign or the website.",
+             "The attached PDF is what a board member's notice looks like, made from your quorum template. "
+             "Real notices also go to townboard@ and to the board member who added the row.",
+             f"Copies are in Governance &gt; Notices &gt; Internal Only &gt; Tests."]
+    if leftover:
+        lines.append("Part of the template wasn't filled in; please check the notice.")
+    send_mail(g, [CLERK_EMAIL], "TEST quorum notice (only you got this)", mail_html(lines), attach=(base + ".pdf", pdf))
+    log("  Sent one test notice to the Clerk.")
+
+
 def main():
     if requests is None:
         log("requests is not installed")
         return 1
     try:
-        run(Graph())
+        if TEST:
+            send_test(Graph())
+        else:
+            run(Graph())
     except Exception as e:
         log(f"Quorum notices step failed: {type(e).__name__}: {str(e)[:200]}")
         return 1
