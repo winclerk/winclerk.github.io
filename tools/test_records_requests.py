@@ -315,9 +315,9 @@ r = v["requests"][0]
 check("view: business day and due dates", r["business_day"] == 2 and r["typical_by"] == "2027-01-05" and r["standard_by"] == "2027-01-12")
 check("view: no codes in it", "check_code" not in r and "rate_code" not in r)
 check("view: test mode and results", v["test_mode"] is True and v["results"][0]["result"] == "done")
-check("settings: no file means test mode on", R.load_settings(g9) == {"test_mode": True})
+check("settings: no file means test mode on", R.load_settings(g9) == {"test_mode": True, "email_intake": False})
 g9.put([R.SETTINGS_FILE], b'{"test_mode": false}')
-check("settings: off when the Hub turns it off", R.load_settings(g9) == {"test_mode": False})
+check("settings: off when the Hub turns it off", R.load_settings(g9) == {"test_mode": False, "email_intake": False})
 
 # ── copying the Microsoft Form's log ─────────────────────────────────
 g10 = FakeGraph(); reg10 = FakeRegister(g10)
@@ -369,6 +369,104 @@ check("signature: Luke's Outlook lines and booking link", all(x in h for x in (
       "mailto:luke@winchester.wi.gov", "Book an Appointment", "Electrolize")))
 d = R.delay_email(dict(reg11.rows[0], promised_by="2027-01-11"))[1]
 check("delay email: Luke's wording", "We&#8217;re writing with an update" in d and "We expect to have them to you by Monday, January 11, 2027." in d)
+
+# ── requests that come by email (Luke, Dec 29 2026: "Log it, I OK the email") ──
+def mail(subject, body, frm="sam.sample@example.org", name="Sam Sample", when="2026-12-29T10:45:22Z", mid=None, headers=None):
+    return {"id": "M" + str(abs(hash(subject + body)) % 10**8), "subject": subject, "receivedDateTime": when,
+            "from": {"emailAddress": {"address": frm, "name": name}}, "isDraft": False,
+            "internetMessageId": mid or f"<{abs(hash(subject + body + frm))}@mail.example.org>",
+            "body": {"contentType": "text", "content": body}, "internetMessageHeaders": headers or []}
+ASK = ("Hello Town of Winchester,\r\n\r\nUnder the Wisconsin Public Records Law, please email the two most recent monthly "
+       "invoices from each telephone and internet provider the Town uses.\r\n\r\nThank you,\r\nSam Sample\r\n")
+L = R.looks_like_request
+check("email: a records request by subject", L(mail("Public records request: phone invoices", ASK))[0])
+check("email: a request in the body only", L(mail("Question for the clerk", "Hi, under the open records law I am requesting copies of the 2025 road contracts."))[0])
+check("email: a reply is skipped", not L(mail("Re: Records Request", ASK))[0] and not L(mail("RE: Public records request", ASK))[0])
+check("email: a forward is skipped", not L(mail("Fw: Public records request: phone invoices", ASK))[0])
+check("email: mail from the Town is skipped", not L(mail("Public records request", ASK, frm="nicholas@winchester.wi.gov"))[0])
+check("email: automatic senders are skipped", not L(mail("Public records request", ASK, frm="no-reply@example.org"))[0])
+check("email: mailing lists are skipped", not L(mail("Public records law webinar", ASK, headers=[{"name": "List-Unsubscribe", "value": "<mailto:x@example.org>"}]))[0])
+check("email: out of office is skipped", not L(mail("Automatic reply: Public records request", ASK))[0])
+check("email: mail about a logged request is skipped", not L(mail("Public records request RR-20261224-07", ASK))[0])
+check("email: ordinary mail is skipped", not L(mail("Dog license question", "Is the dog license due in January? Thanks"))[0])
+check("email: mentioning the law without asking is skipped",
+      not L(mail("Newsletter", "This month: what the public records law means for clerks."))[0])
+t = R.mail_text({"body": {"contentType": "text", "content": "Please send the minutes.\n\nOn Mon, Dec 28, 2026 at 9:00 AM Luke wrote:\n> old text"}})
+check("email: quoted replies are cut off", t == "Please send the minutes.")
+t = R.mail_text({"body": {"contentType": "text", "content": "Records from: January 2025 to June 2025, please.\nThanks"}})
+check("email: a 'from:' in the request isn't taken for a quote", "January 2025 to June 2025" in t)
+f = R.email_fields(mail("Public records request: phone invoices", ASK))
+check("email: details filled in (name, address, type, not date-specific, emailed)",
+      f["contact_name"] == "Sam Sample" and f["email"] == "sam.sample@example.org" and f["record_types"] == ["Financial reports"]
+      and f["not_date_specific"] and f["delivery"] == ["Digital (PDF), emailed"] and f["additional_info"].startswith("Subject: Public records request: phone invoices"))
+f = R.email_fields(mail("Public records request: snowplow GPS data", "I am requesting the snowplow GPS data for January."))
+check("email: unknown type becomes Other with the subject", f["record_types"] == ["Other"] and f["record_other"] == "snowplow GPS data")
+
+class MailGraph(FakeGraph):
+    def __init__(self, inbox=(), denied=False):
+        super().__init__(); self.inbox, self.denied, self.asked = list(inbox), denied, []
+    def inbox_since(self, since):
+        self.asked.append(since)
+        if self.denied: raise PermissionError(403)
+        return [m for m in self.inbox if m["receivedDateTime"] >= since]
+at("2026-12-29 14:00")
+ON = {"test_mode": False, "email_intake": True}
+g12 = MailGraph([mail("Public records request: phone invoices", ASK),
+                 mail("Re: Records Request", ASK, when="2026-12-29T11:00:00Z"),
+                 mail("Lunch?", "Want to grab lunch?", when="2026-12-29T12:00:00Z")])
+reg12 = FakeRegister(g12); al12 = []
+quiet(R.email_intake, g12, reg12, CAL, {"test_mode": False}, al12)
+check("email intake: off unless settings say so", not reg12.rows and not g12.asked)
+quiet(R.email_intake, g12, reg12, CAL, ON, al12)
+row = reg12.rows[0] if reg12.rows else {}
+check("email intake: only the request is logged", len(reg12.rows) == 1 and row["source"] == "Email" and row["status"] == "Received")
+check("email intake: first run looks back 7 days", g12.asked and g12.asked[0].startswith("2026-12-22"))
+check("email intake: received date is the email's date, two-digit number", row.get("received") == "2026-12-29"
+      and re.match(r"^RR-20261229-\d{2}$", row.get("request_id", "")) is not None)
+check("email intake: received email waits for the Clerk", row.get("confirmation_sent") == R.EMAIL_WAITING)
+check("email intake: the log keeps a hash, not the message id", row.get("intake_file", "").startswith("email ")
+      and "@" not in row.get("intake_file", ""))
+check("email intake: the Clerk is told", any(a[0] == "From email" for a in al12))
+st = json.loads(g12.files[(R.MAIL_STATE,)]["data"])
+check("email intake: remembers where it stopped", st["since"].startswith("2026-12-29T19:30") and len(st["seen"]) == 1)
+quiet(R.confirmations, g12, reg12, ON, [])
+check("received email: not sent while it waits", not g12.mail)
+quiet(R.email_intake, g12, reg12, CAL, ON, [])
+check("email intake: the same email isn't logged twice", len(reg12.rows) == 1)
+g12.inbox.append(mail("Public records request: road contracts", "Please send the 2025 road contracts.", when="2026-12-29T20:00:00Z"))
+al = []; quiet(R.email_intake, g12, reg12, CAL, ON, al)
+check("email intake: same address within a week is asked about, not logged", len(reg12.rows) == 1 and any(a[0] == "Maybe already logged" for a in al))
+quiet(R.clerk_email, g12, reg12, al12, ON)
+check("Clerk email: says it came by email and what to press", g12.mail and "Logged from an email" in g12.mail[-1]["html"]
+      and "Send received email" in g12.mail[-1]["html"])
+g12.mail.clear()
+rid = row["request_id"]
+note(g12, rid, {"kind": "confirm", "request_id": rid, "record_types": ["Financial reports", "Other"], "record_other": "Phone contracts"})
+res, _ = run_notes(g12, reg12, ON)
+check("Send received email: done, types fixed", res and res[0]["result"].startswith("done") and row["record_types"] == "Financial reports; Other: Phone contracts")
+quiet(R.confirmations, g12, reg12, {"test_mode": True}, [])
+check("Send received email: goes out the same run (test mode: to the Clerk)", len(g12.mail) == 1 and g12.mail[0]["to"] == R.TEST_TO
+      and "received" in g12.mail[0]["subject"].lower())
+note(g12, rid, {"kind": "confirm", "request_id": rid}, t="1798200000200")
+res, _ = run_notes(g12, reg12, ON)
+check("Send received email: only once", res[0]["result"].startswith("not changed"))
+g13 = MailGraph([mail("Public records request: phone invoices", ASK)]); reg13 = FakeRegister(g13)
+quiet(R.email_intake, g13, reg13, CAL, ON, [])
+r13 = reg13.rows[0]
+note(g13, r13["request_id"], {"kind": "not_request", "request_id": r13["request_id"], "reason": "A reply about another request"})
+res, _ = run_notes(g13, reg13, ON)
+quiet(R.confirmations, g13, reg13, ON, [])
+check("Not a request: closed, nothing sent", r13["status"] == "Not a request" and not g13.mail
+      and r13["how_completed"] == "Not a request: A reply about another request")
+web(g13, "RR-20261229-WB01"); quiet(R.intake, g13, reg13, CAL, [])
+note(g13, "RR-20261229-WB01", {"kind": "not_request", "request_id": "RR-20261229-WB01"}, t="1798200000300")
+res, _ = run_notes(g13, reg13, ON)
+check("Not a request: refused for a website request", res[0]["result"].startswith("refused"))
+g14 = MailGraph(denied=True); reg14 = FakeRegister(g14); al = []
+quiet(R.email_intake, g14, reg14, CAL, ON, al); quiet(R.email_intake, g14, reg14, CAL, ON, al)
+check("no Mail.Read yet: the Clerk is told once a day", len([a for a in al if a[0] == "Email check"]) == 1 and not reg14.rows)
+g9.put([R.SETTINGS_FILE], json.dumps({"test_mode": False, "email_intake": True}).encode())
+check("settings: email intake on", R.load_settings(g9) == {"test_mode": False, "email_intake": True})
 
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)
