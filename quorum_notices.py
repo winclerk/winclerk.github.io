@@ -603,6 +603,12 @@ def take_down(g, drive, rec, why):
 def run(g, now=None, start_sync=start_portal_sync):
     now = now or dt.datetime.now(dt.timezone.utc)
     summary = {"posted": 0, "updated": 0, "down": 0, "waiting": 0, "problems": 0, "left": 0}
+    try:  # which Graph permissions this run's sign-in carries (names only; helps setup)
+        part = g.token.split(".")[1]
+        roles = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("roles", [])
+        log("  App permissions: " + ", ".join(sorted(r for r in roles if r.startswith("Sites."))))
+    except Exception:
+        pass
     lsid = site_id(g, LIST_SITE)
     nsid = site_id(g, NOTICE_SITE)
     drive = library_drive(g, nsid, NOTICE_LIBRARY)
