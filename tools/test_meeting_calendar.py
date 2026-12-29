@@ -105,5 +105,31 @@ with redirect_stdout(io.StringIO()):
     ws = w.fetch_meeting_events("tok")
 check("not set uses the website feed", ws == ["website"])
 
+# Calendar meetings with no posted agenda (for the window sign).
+c = load("clerk@winchester.wi.gov")
+evs = [
+    {"summary": "Regular Town Board Meeting", "dtstart_raw": "20270111T180000", "location": ""},
+    {"summary": "Special Town Board Meeting", "dtstart_raw": "20270106T100000", "location": "Winchester Town Hall"},
+    {"summary": "Planning Commission Meeting", "dtstart_raw": "20270120T183000", "location": ""},
+    {"summary": "Lakes Committee Meeting", "dtstart_raw": "20270125T090000", "location": ""},
+    {"summary": "Regular Town Board Meeting", "dtstart_raw": "20270308T180000", "location": ""},
+    {"summary": "Regular Town Board Meeting", "dtstart_raw": "20261214T180000", "location": ""},
+]
+data = {
+    "meetings": [
+        {"date": "2027-01-11", "documents": [{"filename": "Agenda_RTBM_20270111.pdf"}]},
+        {"date": "2027-01-06", "documents": [{"filename": "Agenda_STBM_20270106_DRAFT.docx", "draft": True}]},
+    ],
+    "sites": {"boardsCommissions": {"libraries": [
+        {"name": "Planning Commission", "documents": [{"filename": "Agenda_PC_20270120.pdf", "date": "2027-01-20"}]},
+    ]}},
+}
+got = c.calendar_only_meetings(evs, data, today="2027-01-02")
+check("only meetings with no posted agenda, next 30 days",
+      [(m["title"], m["date"]) for m in got] == [
+          ("Special Town Board Meeting", "2027-01-06"), ("Lakes Committee Meeting", "2027-01-25")])
+check("time and place filled in", (got[0]["time"], got[0]["location"]) == ("10:00 AM", "Winchester Town Hall"))
+check("only title, date, time, place", set(got[0]) == {"title", "date", "time", "location"})
+
 print("FAILED" if fails else "All passed")
 sys.exit(1 if fails else 0)

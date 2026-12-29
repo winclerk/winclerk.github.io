@@ -160,6 +160,13 @@ MEETING_CALENDAR = os.environ.get("MEETING_CALENDAR", "").strip()
 MAILBOX_MEETING_WORDS = ["town board", "planning commission", "lakes committee",
                          "board of review", "hearing", "electors"]
 MAILBOX_DAYS_AHEAD = 120
+# With MEETING_CALENDAR set, data.json also gets "calendar_meetings": meetings
+# on that calendar in the next CALENDAR_ONLY_DAYS days that have no posted
+# agenda yet (title, date, time, place only), at most CALENDAR_ONLY_MAX, for
+# the window sign. Without MEETING_CALENDAR the key isn't written at all.
+CALENDAR_ONLY_DAYS = 30
+CALENDAR_ONLY_MAX = 6
+_meeting_events = {"from_mailbox": False, "events": []}
 
 # Meeting recordings (YouTube links).
 # recordings.json in this repo is the permanent list. Each sync adds to it:
@@ -749,10 +756,64 @@ def fetch_meeting_events(token):
         print(f"Fetching meeting calendar ({MEETING_CALENDAR})...")
         events = _fetch_mailbox_events(token, MEETING_CALENDAR)
         if events is not None:
+            _meeting_events.update(from_mailbox=True, events=events)
             return events
         print("  Using the website's Events Calendar instead.")
     print("Fetching Events Calendar...")
     return _fetch_ical_events()
+
+
+def _posted_agenda(doc):
+    """Same rule as the window sign: a posted file whose name starts with Agenda, not a draft."""
+    return str(doc.get("filename", "")).lower().startswith("agenda") and not doc.get("draft")
+
+
+def _walk_docs(lib):
+    for d in lib.get("documents", []) or []:
+        yield d
+    for sub in lib.get("subfolders", []) or []:
+        yield from _walk_docs(sub)
+
+
+def calendar_only_meetings(events, data, today=None):
+    """Meetings on the Outlook calendar in the next CALENDAR_ONLY_DAYS days with
+    no posted agenda yet: [{title, date, time, location}], soonest first.
+    A Town Board event counts as posted when a Town Board meeting that day has
+    an agenda; another body's when that body's library has an agenda dated that
+    day (any body's agenda that day if no library name matches)."""
+    today = today or today_central()
+    last = (datetime.strptime(today, "%Y-%m-%d") + timedelta(days=CALENDAR_ONLY_DAYS)).strftime("%Y-%m-%d")
+    board_days = {m.get("date") for m in data.get("meetings", [])
+                  if any(_posted_agenda(d) for d in m.get("documents") or [])}
+    body_days, any_days = {}, set(board_days)
+    site = (data.get("sites") or {}).get("boardsCommissions") or {}
+    for lib in site.get("libraries", []) or []:
+        name = str(lib.get("name") or "").lower()
+        for d in _walk_docs(lib):
+            if _posted_agenda(d) and d.get("date"):
+                body_days.setdefault(name, set()).add(d["date"])
+                any_days.add(d["date"])
+    out, seen = [], set()
+    for ev in events or []:
+        dt = _parse_event_dt(ev.get("dtstart_raw", ""))
+        if not dt:
+            continue
+        r = _event_to_result(dt, ev)
+        if not (today <= r["date"] <= last):
+            continue
+        low = r["title"].lower()
+        if "town board" in low:
+            posted = r["date"] in board_days
+        else:
+            libs = [n for n in body_days if any(w in low and w in n for w in MAILBOX_MEETING_WORDS)]
+            posted = any(r["date"] in body_days[n] for n in libs) if libs else r["date"] in any_days
+        key = (r["title"].lower(), r["date"], r["time"])
+        if posted or key in seen:
+            continue
+        seen.add(key)
+        out.append({"title": r["title"], "date": r["date"], "time": r["time"], "location": r["location"]})
+    out.sort(key=lambda m: (m["date"], _time_minutes(m["time"])))
+    return out[:CALENDAR_ONLY_MAX]
 
 
 def _parse_event_dt(raw):
@@ -2051,6 +2112,10 @@ def main():
         _links.save()
     except Exception as e:
         print(f"  Link cache: could not save ({e}); the next run asks SharePoint for every link.")
+
+    if _meeting_events["from_mailbox"]:
+        data["calendar_meetings"] = calendar_only_meetings(_meeting_events["events"], data)
+        print(f"Calendar meetings with no agenda posted yet: {len(data['calendar_meetings'])}.")
 
     print("Writing to GitHub...")
     write_github(data)
