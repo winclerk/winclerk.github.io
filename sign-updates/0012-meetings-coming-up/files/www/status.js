@@ -241,6 +241,8 @@
   }
   function comingUp() {   // 1.24: meetings from today on (one whose day has passed drops off at midnight)
     var list = data && Array.isArray(data.coming_up) ? data.coming_up : [], t = todayIso();
+    var until = data && data.coming_up_until ? Date.parse(data.coming_up_until) : NaN;   // a short preview ends here
+    if (!isNaN(until) && T() >= until) return [];
     return list.filter(function (m) {
       return m && typeof m.title === "string" && m.title && typeof m.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && m.date >= t;
     }).slice(0, 6);

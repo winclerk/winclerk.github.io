@@ -32,7 +32,8 @@ sign page reads. The sign page decides what to show from it:
     portal's sync writes them to public/calendar-meetings.json; this reads that small file on
     the same schedule as the Clerk Hub notes. An empty list (the portal reads no Outlook
     calendar yet) shows no page. If the file can't be reached, the last list known is kept and
-    meetings whose day has passed drop off.
+    meetings whose day has passed drop off. The file may also say "until" (a date and time):
+    after then the page goes away, for a short preview.
   - 1.17: when two or more notices apply on a day (a closure coming up and a change of hours,
     say), status.json keeps them all and the banner takes turns, 10 seconds each.
   - Severe National Weather Service alerts for Vilas County (county code WIC125, which
@@ -813,9 +814,20 @@ def fetch_coming_up(s):
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def clean_coming_up(note, today):
-    """Meetings from today on, soonest first, at most COMING_MAX, each with plain-text fields."""
+def coming_until(note):
+    """The file's optional "until" time (aware datetime), or None."""
+    v = note.get("until") if isinstance(note, dict) else None
+    t = parse_time(v) if v else None
+    return t
+
+
+def clean_coming_up(note, today, now=None):
+    """Meetings from today on, soonest first, at most COMING_MAX, each with plain-text fields.
+    None of them once the file's "until" time has passed."""
     out = []
+    until = coming_until(note)
+    if until and now and now >= until:
+        return out
     items = note.get("meetings") if isinstance(note, dict) else None
     for m in items if isinstance(items, list) else []:
         if not isinstance(m, dict):
@@ -972,13 +984,13 @@ def main(argv):
     # --- 1.24: meetings on the Clerk's calendar with no agenda posted yet (same schedule as the notes)
     ccache = read_json(COMING_CACHE, {})
     ccache = ccache if isinstance(ccache, dict) else {}
-    coming = clean_coming_up(ccache.get("note"), now.date())
+    coming = clean_coming_up(ccache.get("note"), now.date(), now)
     if not s["coming_up_page"]:
         coming = []
     elif not QUIET or closure_due(s, now, ccache.get("checked_ts")):
         try:
             found, note = fetch_coming_up(s)
-            coming = clean_coming_up(note, now.date()) if found else []
+            coming = clean_coming_up(note, now.date(), now) if found else []
             ccache = {"checked": now.isoformat(timespec="seconds"), "checked_ts": now.timestamp(),
                       "found": found, "note": note if found else None}
             if "--print" not in argv:
@@ -1027,6 +1039,7 @@ def main(argv):
         "hours_week": week_rows(s, cal, now.date()) if s["hours_page"] else None,
         "hours_page_seconds": s["hours_page_seconds"],
         "coming_up": coming,                                   # 1.24
+        "coming_up_until": (lambda u: u.isoformat(timespec="seconds") if u and coming else None)(coming_until(ccache.get("note"))),
         "coming_up_page_seconds": s["coming_up_page_seconds"],
         "weather": alerts[:MAX_ALERTS],
         "weather_more": max(0, len(alerts) - MAX_ALERTS),
