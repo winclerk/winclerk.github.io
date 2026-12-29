@@ -2007,6 +2007,22 @@ def main():
         print(f"Search index build failed: {e}")
         traceback.print_exc()
     print(f"  (search index done after {_took(started)})")
+    # ── Website news (news_post.py) ──
+    # Word files in Governance > News become posts in the website's News & Announcements,
+    # and each new Governance > Notices PDF gets its own post. Skips itself until the
+    # WP_USER / WP_APP_PASSWORD secrets exist. A problem here never stops the sync.
+    print("Posting website news...")
+    try:
+        import news_post
+        news_post.run(token, data, {
+            "get_site_id": get_site_id, "get_drive_id": get_drive_id,
+            "list_root": list_root, "download_file": download_file,
+        }, write_github_file)
+    except Exception as e:
+        import traceback
+        print(f"  Website news step failed: {e}")
+        traceback.print_exc()
+
     # ── Permits (three-tracker sync) ──
     try:
         import sync_permits
