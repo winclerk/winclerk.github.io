@@ -1,0 +1,6 @@
+{
+  "title": "The sign sends the Clerk Hub this week's hours as it shows them (sign 1.23)",
+  "when": "anytime",
+  "restart": "none",
+  "timeout_minutes": 5
+}

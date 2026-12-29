@@ -95,6 +95,8 @@ from html import escape
 import requests
 from openpyxl import load_workbook
 
+import hub_pieces   # files the Clerk Hub sends in pieces (attachments up to 3 MB)
+
 # ── Settings (successor-editable) ─────────────────────────────────────
 DRIVE_ID      = "b!c95LT9gy6kqiItDGFto7RFnHF7mxITJGsCZJt01CCvi1TQvoZoFtT7YMKBgrUG67"  # Records Archive > Permits
 REGISTER_ID   = "01UVO6XCVWJUVXVDDT6RDLT4IJZSLYJXH5"   # Dog License Register.xlsx (file ID)
@@ -136,7 +138,10 @@ NO_TAG_AFTER_MIN, NO_CONFIRM_AFTER_MIN = 10, 15   # same as the Clerk Hub's prob
 FEES = {"fixed": 5, "intact": 10, "late": 5}   # same as data-fee-* on the website form and FEES in the hub
 QUICK_SOURCE = "Counter (quick issue)"          # source while the rest of the application is missing
 RABIES_FOLDER = "Rabies Certificates"           # in FOLDER, one subfolder per license year
-SCAN_NAME_RE = re.compile(r"^scan-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.(jpg|png|pdf)$")
+# Application numbers: DOG-YYYYMMDD-NN, two digits at the end (Luke, Dec 27 2026). The older
+# DOG-YYYYMMDD-XXXX (four letters and digits) stays valid for applications already in the register.
+DOG_ID = r"DOG-\d{8}-(?:\d{2,3}|[A-Z0-9]{4})"
+SCAN_NAME_RE = re.compile(r"^scan-" + DOG_ID + r"-\d{1,15}\.(jpg|png|pdf)$")
 FINISH_FIELDS = {   # column: longest allowed (same limits as the website form)
     "owner_first": 60, "owner_last": 60, "phone": 20, "email": 120, "address1": 100, "address2": 100,
     "city": 60, "state": 2, "zip": 10, "pet_name": 40, "breed": 60, "color": 40, "sex": 6,
@@ -621,8 +626,19 @@ def stock_alert(token, year, a, b, left, waiting):
 
 
 # ── Clerk Hub requests ────────────────────────────────────────────────
-REQUEST_NAME_RE = re.compile(r"^request-DOG-\d{8}-[A-Z0-9]{4}-\d{1,15}\.json$")
-APP_ID_RE = re.compile(r"^DOG-\d{8}-[A-Z0-9]{4}$")
+REQUEST_NAME_RE = re.compile(r"^request-" + DOG_ID + r"-\d{1,15}\.json$")
+APP_ID_RE = re.compile(r"^" + DOG_ID + r"$")
+
+
+def join_hub_pieces(token):
+    """Put back together any rabies scan the Clerk Hub sent in pieces (over 1 MB), before the notes are read."""
+    try:
+        r = requests.get(item_url(FOLDER, REQUESTS_FOLDER) + "?$select=id",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        folder_id = r.json().get("id") if r.status_code == 200 else None
+        hub_pieces.join_pieces({"Authorization": f"Bearer {token}"}, DRIVE_ID, folder_id, dry_run=DRY_RUN)
+    except Exception as e:     # never let a piece stop the run; the scan waits for the next run
+        print(f" - attachment pieces: skipped this run ({type(e).__name__})")
 
 
 def list_requests(token):
@@ -842,6 +858,22 @@ def check_quick(note, app_id):
     q["method"], q["check"] = method, check
     if note.get("rabies_seen") is not True:
         return None, "rabies vaccination not marked as checked"
+    # an optional separate mailing address (Luke, Dec 28, 2026): all of street, city, state and ZIP, or none
+    mail = {}
+    for key, longest in MAIL_FIELDS.items():
+        t = clean_text(note.get(key), longest)
+        if t is None:
+            return None, f"{key} too long"
+        mail[key] = t
+    if any(mail.values()):
+        if not (mail["mail_address1"] and mail["mail_city"]):
+            return None, "mailing address needs a street and a city"
+        if not re.fullmatch(r"[A-Za-z]{2}", mail["mail_state"]):
+            return None, "mailing state must be 2 letters"
+        mail["mail_state"] = mail["mail_state"].upper()
+        if not re.fullmatch(r"\d{5}(-\d{4})?", mail["mail_zip"]):
+            return None, "mailing ZIP code isn't 5 digits"
+        q["mail"] = mail
     sub = s(note.get("submitted"))
     q["submitted"] = sub if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", sub) else now_stamp()
     return q, None
@@ -964,17 +996,85 @@ def quick_issue(token, headers, rows, req, item, note):
         "clerk_notes": " ".join(notes), "tag_delivery": "Counter",
         "tag_given": f"{HANDED_OVER['Counter']} {day}",
     }
+    if req.get("mail"):
+        values.update(req["mail"])
+        values["mail_zip"] = "'" + req["mail"]["mail_zip"]      # keep leading zeros as text
     at = note_stamp(item)
     values.update({"paid_at": at, "issued_at": at, "tag_given_at": at})
     if add_register_row(token, headers, values):
         row = dict(values)
         row["check_number"], row["phone"] = req["check"], phone
+        if req.get("mail"):
+            row["mail_zip"] = req["mail"]["mail_zip"]
         rows.append(row)
         print(f" - {app_id}: quick issue, tag {tag}")
         post_counter_notice(values)
         file_request(token, item, note, f"done: tag {tag} recorded; finish the application for the certificate")
     else:
         print(f" - {app_id}: quick issue could not be written; trying again next run")
+
+
+RENUMBERED = []      # (new number, old number, owner) this run, for the Clerk's alert
+
+
+def free_dog_id(old, rows):
+    """Same date as old, two digits nobody in the register has (three once a day has all 100)."""
+    taken = {s(r.get("application_id")) for r in rows}
+    head = old[:13]                                   # "DOG-YYYYMMDD-"
+    free = [head + f"{n:02d}" for n in range(100) if head + f"{n:02d}" not in taken]
+    if not free:
+        free = [head + str(n) for n in range(100, 1000) if head + str(n) not in taken]
+    return free[int.from_bytes(os.urandom(2), "big") % len(free)]
+
+
+def rename_dog_files(token, row, old, new):
+    """Rabies photo and drawn signature Make saved as "<old> - <owner last> - ...": give the
+       renumbered application's own files its new number, so they link to the right row."""
+    owner = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._-]+", "", s(row.get("owner_last")))).strip()[:60] or "dog"
+    pet = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._-]+", "", s(row.get("pet_name")))).strip()[:60] or "dog"
+    year = s(row.get("license_year"))
+    if not year or DRY_RUN:
+        return
+    auth = {"Authorization": f"Bearer {token}"}
+    try:
+        g = requests.get(item_url(FOLDER, RABIES_FOLDER, year) + "/children?$select=id,name&$top=999", headers=auth, timeout=60)
+    except requests.RequestException:
+        return
+    if not g.ok:
+        return
+    mine = (f"{old} - {owner} - {pet}.", f"{old} - {owner} - signature.png")
+    for f in g.json().get("value", []):
+        name = s(f.get("name"))
+        if name.startswith(mine[0]) or name == mine[1]:
+            to = new + name[len(old):]
+            r = requests.patch(f"{GRAPH}/drives/{DRIVE_ID}/items/{f['id']}", headers=auth, json={"name": to}, timeout=60)
+            print(f"   {'renamed' if r.ok else '! could not rename'} {name} -> {to}")
+
+
+def renumber_duplicates(token, headers, rows):
+    """With two-digit numbers, two website applications on the same day can draw the same one.
+       The register lists the newest first: every newer row with a number an older row already
+       has gets a free number before its confirmation email goes out (which then shows it)."""
+    count = {}
+    for r in rows:
+        k = s(r.get("application_id"))
+        if APP_ID_RE.match(k):
+            count[k] = count.get(k, 0) + 1
+    for r in rows:                                    # newest first, the way the sheet lists them
+        app_id = s(r.get("application_id"))
+        if count.get(app_id, 0) < 2:
+            continue
+        count[app_id] -= 1                            # the oldest one keeps the number
+        if s(r.get("confirmation_sent")):
+            print(f"   ! {app_id}: on two applications, and this one's confirmation already went out; left as is")
+            continue
+        new = free_dog_id(app_id, rows)
+        # current_sheet_row finds the topmost row with this number, which is this one
+        if write_cells(token, headers, app_id, {"application_id": new}):
+            rename_dog_files(token, r, app_id, new)
+            r["application_id"], r["_renumbered_from"] = new, app_id
+            RENUMBERED.append((new, app_id, s(r.get("owner_last"))))
+            print(f" - {app_id}: renumbered {new} (another application already had {app_id})")
 
 
 def link_rabies_files(token, headers, rows):
@@ -1153,6 +1253,7 @@ def apply_other(token, headers, row, req, item, note):
 
 def process_requests(token, headers, rows):
     """Apply the Clerk Hub's mark-paid notes to the register. Returns how many rows were marked Paid."""
+    join_hub_pieces(token)
     try:
         items = list_requests(token)
     except requests.RequestException as e:
@@ -1330,6 +1431,9 @@ def confirmation_email(r):
     pay = PAY_LINKS.get((s(r.get("spayed_neutered")) or "No", late), "")
     body = (f'<p>Hello {escape(s(r.get("owner_first")))}, your dog license application for '
             f'<strong>{escape(s(r.get("pet_name")))}</strong> has been received and will be reviewed shortly.</p>')
+    if s(r.get("_renumbered_from")):
+        body += (f'<p>Your application number is <strong>{escape(s(r.get("application_id")))}</strong>. The website showed '
+                 f'{escape(s(r.get("_renumbered_from")))}, which another application received the same day already had.</p>')
     body += detail_rows([
         ("Application number", s(r.get("application_id"))),
         ("License year", s(r.get("license_year"))),
@@ -1407,22 +1511,159 @@ def as_float(v):
 
 
 # ── PDF certificate ───────────────────────────────────────────────────
+# Double-window #10 envelope (Luke, Dec 28, 2026). Every dog certificate is laid out so the page
+# folds in thirds (bottom third up, top third down)
+# and goes in the Town's double-window #10 envelope (4 1/8 x 9 1/2 in): the Town's return address
+# shows through the upper window and the owner's address through the lower one.
+# Window sizes are the ones in the mockup Luke approved on Dec 28 ("looks pretty close"), as
+# (left, top, width, height) in inches on the envelope. Change them here if his envelopes differ.
+FOLD_IN = 11 / 3                        # each third of a letter page, in inches
+ENVELOPE_H = 4.125
+UPPER_WINDOW = (0.5, 0.5, 3.5, 0.875)
+LOWER_WINDOW = (0.875, ENVELOPE_H - 0.5 - 1.125, 4.5, 1.125)
+PAGE_SHIFT_X = (9.5 - 8.5) / 2          # the folded page sits in the middle, left to right
+PAGE_DROP_Y = ENVELOPE_H - FOLD_IN      # and rests on the bottom of the envelope
+SLIDE_IN = 0.5                          # the page can slide this far either way, so text keeps clear
+
+
+def window_on_page(win):
+    """(left, top, width, height) of an envelope window, in inches on the page."""
+    l, t, w, h = win
+    return l - PAGE_SHIFT_X, t - PAGE_DROP_Y, w, h
+
+
+TO_LEADING = 13.5                       # points between the lines of the owner's address
+TO_SIZE = 11
+TO_MAX_WIDTH_IN = LOWER_WINDOW[2] - 2 * SLIDE_IN - 0.2   # widest the address block may be
+
+
+def window_address_lines(r):
+    """Owner's name and the address the tag is mailed to (mailing address if there is one)."""
+    owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
+    return [x for x in [owner] + address_lines(r, "mail_" if has_mailing(r) else "") if x]   # 4 lines at most
+
+
+PAPER_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "forms", "operator")
+
+
+def _electrolize():
+    """Register the Electrolize font from forms/operator (as paper_forms.py does); Helvetica-Bold if missing."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    if "Electrolize" in pdfmetrics.getRegisteredFontNames():
+        return "Electrolize"
+    for ext in (".ttf", ".bin"):
+        path = os.path.join(PAPER_ASSETS, "Electrolize-Regular" + ext)
+        if os.path.exists(path):
+            try:
+                pdfmetrics.registerFont(TTFont("Electrolize", path))
+                return "Electrolize"
+            except Exception:
+                break
+    return "Helvetica-Bold"
+
+
+def window_header(c, r, yr):
+    """Top third of a mailed certificate: return address in the upper window, the title and tag
+    number on the right (the paper forms' colors and fonts), the owner's address in the lower window."""
+    from reportlab.lib.colors import HexColor, white, black
+    from reportlab.lib.pagesizes import LETTER
+    from reportlab.lib.units import inch
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    TEAL, GOLD, LINE, SUB = HexColor("#193C3C"), HexColor("#7F7245"), HexColor("#7F8F8F"), HexColor("#4D5C5C")
+    W, H = LETTER
+    font = _electrolize()
+
+    # Return address, centred in the upper window: logo, then three short lines
+    ul, ut, uw, uh = window_on_page(UPPER_WINDOW)
+    logo = os.path.join(PAPER_ASSETS, "winchester-logo.png")
+    lh_in = 0.5
+    lw_in = lh_in * 460 / 304 if os.path.exists(logo) else 0
+    ret = [("Helvetica-Bold", GOLD, "TOWN OF WINCHESTER"), ("Helvetica", SUB, "7228 County Hwy W"),
+           ("Helvetica", SUB, "Winchester, WI 54557")]
+    tw = max(stringWidth(t, f, 8.5) for f, _, t in ret) / inch
+    gap = 0.1 if lw_in else 0
+    x = ul + (uw - (lw_in + gap + tw)) / 2
+    y = max(0.28, ut + (uh - lh_in) / 2)            # top of the block, inches from the top of the page;
+                                                    # most printers leave the outer 1/4 in blank
+    if lw_in:
+        c.drawImage(ImageReader(logo), x * inch, H - (y + lh_in) * inch, lw_in * inch, lh_in * inch, mask="auto")
+    for i, (f, col, t) in enumerate(ret):
+        c.setFont(f, 8.5); c.setFillColor(col)
+        c.drawString((x + lw_in + gap) * inch, H - (y + 0.14 + i * 0.165) * inch, t)
+    RETURN_BOX.update(left=x, top=y, right=x + lw_in + gap + tw, bottom=y + lh_in)
+
+    # Title and tag number on the right, where the envelope covers them
+    bw, bh, M = 112, 50, 40
+    bx, btop = W - M - bw, 0.6 * inch
+    right = bx - 14
+    c.setFont("Helvetica-Bold", 10); c.setFillColor(GOLD)
+    c.drawRightString(right, H - btop - 16, "VILAS COUNTY, WISCONSIN")
+    c.setFont(font, 21); c.setFillColor(TEAL)
+    c.drawRightString(right, H - btop - 40, f"{yr} Dog License")
+    c.setStrokeColor(LINE); c.setLineWidth(0.9); c.setFillColor(white)
+    c.rect(bx, H - btop - bh, bw, bh, stroke=1, fill=1)
+    c.setFont("Helvetica-Bold", 10); c.setFillColor(SUB)
+    c.drawCentredString(bx + bw / 2, H - btop - 13, "TAG NUMBER")
+    tag = s(r.get("tag_number"))
+    c.setFont("Helvetica-Bold", 18 if len(tag) <= 4 else 15); c.setFillColor(TEAL)
+    c.drawCentredString(bx + bw / 2, H - btop - 38, tag)
+    c.setFont("Helvetica", 9); c.setFillColor(SUB)
+    c.drawRightString(W - M, H - btop - bh - 16, f"{CLERK_PHONE}  ·  {CLERK_EMAIL}")
+
+    # Owner's address: a left-aligned block, centred both ways in the lower window
+    ll, lt, lw, lh = window_on_page(LOWER_WINDOW)
+    lines = window_address_lines(r)
+    size = TO_SIZE
+    widest = max(stringWidth(t, "Helvetica", size) for t in lines) / inch
+    if widest > TO_MAX_WIDTH_IN:                    # a long line makes the whole block a little smaller
+        size = max(8, size * TO_MAX_WIDTH_IN / widest)
+        widest = max(stringWidth(t, "Helvetica", size) for t in lines) / inch
+    lead = TO_LEADING * size / TO_SIZE
+    x = ll + (lw - widest) / 2
+    cap = 0.72 * size                               # Helvetica's capital height
+    first = (lt + lh / 2) * inch + cap / 2 - (len(lines) - 1) * lead / 2
+    c.setFont("Helvetica", size); c.setFillColor(black)
+    for i, t in enumerate(lines):
+        c.drawString(x * inch, H - first - i * lead, t)
+
+
+RETURN_BOX = {}                         # where the return address landed (for tools/test_cert_window.py)
+
+
+SIG_BOX_IN = 0.82                       # height of the signature picture's box
+FOLD_MARK_IN = 0.075                    # fold marks in the side margins (Luke: 1/4 of the first 0.3 in)
+LAYOUT = {}                             # where the last certificate's parts landed (for tools/test_cert_window.py)
+
+
 def build_certificate(r):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import LETTER
     from reportlab.lib.units import inch
     from reportlab.pdfgen import canvas
 
-    TD, TM, TAN, GOLD = (colors.HexColor(c) for c in ("#193C3C", "#00505A", "#F5F2EC", "#A59664"))
+    TD, TM, GOLD = (colors.HexColor(c) for c in ("#193C3C", "#00505A", "#A59664"))
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=LETTER)
     W, H = LETTER
     yr = s(r.get("license_year"))
     c.setTitle(f"{yr} Dog License - Tag {s(r.get('tag_number'))}")
     c.setAuthor("Town of Winchester")
+    # Every certificate uses the double-window layout, mailed or handed over (Luke, Dec 28, 2026:
+    # "It looks more official")
+    # Top third: return address, title and tag number, and the owner's address in the windows
+    window_header(c, r, yr)
+    # Fold marks in the side margins
+    c.setStrokeColor(colors.HexColor("#BBBBBB"))
+    c.setLineWidth(0.5)
+    for k in (1, 2):
+        fy = H - k * FOLD_IN * inch
+        c.line(0, fy, FOLD_MARK_IN * inch, fy)
+        c.line(W - FOLD_MARK_IN * inch, fy, W, fy)
 
-    # Certificate panel (top of the page; full border, no single-edge accent)
-    x0, y0, w, h = 0.6 * inch, H - 8.0 * inch, W - 1.2 * inch, 7.4 * inch
+    # Certificate panel (full border, no single-edge accent): the lower two thirds of the page
+    x0, y0, w, h = 0.6 * inch, 0.35 * inch, W - 1.2 * inch, H - FOLD_IN * inch - 0.47 * inch
     c.setFillColor(colors.white)
     c.setStrokeColor(TD)
     c.setLineWidth(2)
@@ -1431,40 +1672,10 @@ def build_certificate(r):
     c.setLineWidth(0.75)
     c.roundRect(x0 + 6, y0 + 6, w - 12, h - 12, 7, stroke=1, fill=0)
 
-    top = y0 + h - 0.45 * inch
-    lx = x0 + 0.35 * inch
-    if os.path.exists(LOGO_PATH):
-        try:
-            from PIL import Image as PILImage
-            from reportlab.lib.utils import ImageReader
-            im = PILImage.open(LOGO_PATH).convert("RGBA")
-            im.thumbnail((240, 240))
-            c.drawImage(ImageReader(im), lx, top - 0.75 * inch, width=0.8 * inch, height=0.8 * inch,
-                        preserveAspectRatio=True, mask="auto")
-            lx += 0.95 * inch
-        except Exception:
-            pass
-    c.setFillColor(GOLD)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(lx, top - 0.12 * inch, "TOWN OF WINCHESTER  ·  VILAS COUNTY, WISCONSIN")
-    c.setFillColor(TD)
-    c.setFont("Helvetica-Bold", 24)
-    c.drawString(lx, top - 0.48 * inch, f"{yr} Dog License")
-
-    # Tag box (right)
-    bx, bw, bh = x0 + w - 2.15 * inch, 1.8 * inch, 0.9 * inch
-    by = top - 0.82 * inch
-    c.setFillColor(TAN)
-    c.setStrokeColor(GOLD)
-    c.roundRect(bx, by, bw, bh, 6, stroke=1, fill=1)
-    c.setFillColor(TM)
-    c.setFont("Helvetica-Bold", 8)
-    c.drawCentredString(bx + bw / 2, by + bh - 0.2 * inch, "TAG NUMBER")
-    c.setFillColor(TD)
-    c.setFont("Helvetica-Bold", 26)
-    c.drawCentredString(bx + bw / 2, by + 0.18 * inch, s(r.get("tag_number")))
+    top = y0 + h - 0.32 * inch
 
     def block(x, ytop, title, pairs, colw):
+
         c.setFillColor(TM)
         c.setFont("Helvetica-Bold", 10)
         c.drawString(x, ytop, title.upper())
@@ -1485,10 +1696,14 @@ def build_certificate(r):
                 yy -= 13
                 c.drawString(x, yy, line)
             yy -= 15
+        side = "left" if x < x0 + w / 2 else "right"
+        lowest[side] = min(lowest[side], yy + 15 - 3)
         return yy
 
+    lowest = {"left": H, "right": H}               # lowest text drawn in each column
+
     colw = (w - 0.9 * inch) / 2
-    ytop = top - 1.25 * inch
+    ytop = top - 0.12 * inch
     owner = " ".join(x for x in [s(r.get("owner_first")), s(r.get("owner_last"))] if x)
     addr = "\n".join(x for x in [
         s(r.get("address1")), s(r.get("address2")),
@@ -1531,7 +1746,7 @@ def build_certificate(r):
             from PIL import Image as PILImage
             from reportlab.lib.utils import ImageReader
             im = PILImage.open(io.BytesIO(SIGNATURE["png"])).convert("RGBA")
-            bw, bh = (sx2 - sx1) - 12, 0.82 * inch            # box above the line
+            bw, bh = (sx2 - sx1) - 12, SIG_BOX_IN * inch   # box above the line
             scale = min(bw / im.width, bh / im.height)
             iw, ih = im.width * scale, im.height * scale
             drop = 0.30 * ih                                   # about 30% of the signature sits below the line
@@ -1556,11 +1771,9 @@ def build_certificate(r):
     c.setFont("Helvetica", 8)
     c.drawString(x0 + 0.55 * inch + colw, ay, f"Application {s(r.get('application_id'))}")  # right column
 
-    # Below the certificate
-    c.setFillColor(colors.HexColor("#444444"))
-    c.setFont("Helvetica", 9)
-    c.drawCentredString(W / 2, y0 - 0.35 * inch,
-                        f"Town of Winchester  ·  {TOWN_ADDR}  ·  {CLERK_PHONE}  ·  {CLERK_EMAIL}")
+    LAYOUT.update(left_lowest=lowest["left"], right_lowest=lowest["right"],
+                  signature_top=sy + 0.7 * SIG_BOX_IN * inch, application_top=ay + 8,
+                  panel=(x0, y0, w, h))
     c.showPage()
     c.save()
     return buf.getvalue()
@@ -1746,6 +1959,10 @@ def clerk_items(rows, stock, now):
                 contact = " or ".join(x for x in [s(r.get("phone")), s(r.get("email"))] if x)
                 items.append((f"handover:{app}", "Hand over the tag",
                               f"{who(r)}: ask the owner whether to mail it or hold it for pickup" + (f" ({contact})" if contact else "")))
+    for new, old, owner in RENUMBERED:
+        items.append((f"renumbered:{new}", "Problems",
+                      f"{owner or 'An owner'}: application renumbered {new}; the website showed {old}, which another "
+                      "application the same day already had. Their confirmation email gives the new number"))
     if not SIGNATURE["png"] and any(k.startswith("problem:cert:") for k, _, _ in items):
         items.append(("problem:signature", "Problems",
                       f"Certificates are waiting because {SIGNATURE_FILE} couldn't be read from {CERT_FOLDER} in "
@@ -1939,6 +2156,7 @@ def main():
     if phones_fixed or phones_left:
         print(f"Phones tidied to 123-456-7890: {phones_fixed}  Left as typed: {phones_left}")
     load_signature(token)
+    renumber_duplicates(token, headers, rows)
     link_rabies_files(token, headers, rows)
     if REPRINT:
         reprint(token, headers, rows, REPRINT)

@@ -806,7 +806,15 @@ def main():
         return
     inbox_item = g.by_path(INBOX) or {}
     inbox_id = inbox_item.get("id")
-    files = [f for f in inbox if "file" in f and not f["name"].startswith(".")]
+    # files the Clerk Hub sent in pieces (over 1 MB) are put back together first; a piece is never read
+    import hub_pieces
+    if any(hub_pieces.is_piece(f.get("name")) for f in inbox):
+        try:
+            if hub_pieces.join_pieces(g.h, g.drive, inbox_id, dry_run=DRY_RUN):
+                inbox = g.children(INBOX) or []
+        except Exception as e:     # never let a piece stop the run; the file waits for the next run
+            print(f" - upload pieces: skipped this run ({type(e).__name__})")
+    files = [f for f in inbox if "file" in f and not f["name"].startswith(".") and not hub_pieces.is_piece(f["name"])]
     inbox_ids = {f["id"] for f in files}
     print(f"Files in INBOUND-SCANS: {len(files)}")
 
@@ -853,7 +861,7 @@ def main():
             if clean["kind"] == "undo":
                 # undone files are back in INBOUND-SCANS: read them again below
                 inbox = g.children(INBOX) or []
-                files = [f for f in inbox if "file" in f and not f["name"].startswith(".")]
+                files = [f for f in inbox if "file" in f and not f["name"].startswith(".") and not hub_pieces.is_piece(f["name"])]
                 inbox_ids = {f["id"] for f in files}
             print(f" - a {clean['kind']} note: {res['result']}")
         body = dict(note) if isinstance(note, dict) else {}

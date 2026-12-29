@@ -15,3 +15,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0008-zoom-centered`: zoomed documents centered on the screen; in 1.19 they ran off the right edge (sign 1.20).
 - `0009-hours-20-seconds`: the hours page shows 20 seconds each round again (sign 1.21).
 - `0010-version-in-hub`: each check-in tells the Clerk Hub which software version the sign runs, for the Window sign light; nothing on the screen changes (sign 1.22).
+- `0011-week-hours-in-hub`: each check-in also sends this week's office and phone hours as the sign shows them, for the Clerk Hub's Window sign hover; nothing on the screen changes (sign 1.23).

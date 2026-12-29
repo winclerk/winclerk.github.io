@@ -4,21 +4,22 @@
      forms already use: "Town forms CSS" and "Town forms JS". This module's own script is at the
      bottom, so there's no new snippet. No title is built in: add the page heading in Beaver Builder.
      Same questions as the Microsoft Form, plus "Additional info pertaining to this request"
-     (Luke, Dec 23), a "Not date-specific" choice and an optional "needed by" date in place of the
-     urgency stars. The satisfaction question moved to the email sent when a request is filled.
+     (Luke, Dec 23), a "Not date-specific" choice, and no urgency or needed-by question (Luke, Dec 27). The satisfaction question moved to the email sent when a request is filled.
      Sends to Make ("Permit email workflow", route "Records request"), which saves it in SharePoint
      for records_requests.py on GitHub. Nothing here is secret: the webhook address is already
      public on the license forms. Save, then clear the Beaver Builder cache. -->
-<style>#wf-rr-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px}</style>
+<style>#wf-rr-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px}
+#wf-rr-app .wf-choices > div:not(.wf-grid2){display:flex;flex-direction:column;gap:10px}
+#wf-rr-app .wf-start u{text-decoration-thickness:1px;text-underline-offset:2px}</style>
 <div class="wf" id="wf-rr-app">
 <form class="wf-box wf-form" id="wf-rr-form" novalidate>
 
   <div class="wf-start">
     <h3>Before you start</h3>
     <ul>
-      <li>You <strong>don&#8217;t have to give your name</strong> or say why you want the records (Wis. Stat. &#167; 19.35(1)(i)). Without a way to reach you, we can&#8217;t tell you when your records are ready.</li>
+      <li>You aren&#8217;t required to provide your name or say why you&#8217;re requesting the records (Wis. Stat. &#167; 19.35(1)(i)). <strong><u>However, without a way to reach you, we can&#8217;t tell you when your records are ready.</u></strong></li>
       <li>Describe the records as specifically as you can, with a time period. A request without a reasonable limit on its subject or time period may be denied (Wis. Stat. &#167; 19.35(1)(h)).</li>
-      <li>Requests are typically filled within <strong>3 to 5 business days</strong>. Electronic copies are free where practicable; you&#8217;re told about any fee before it&#8217;s charged.</li>
+      <li>Requests are typically filled within 3 to 5 business days. Electronic copies are free where practicable; you&#8217;ll be notified of any fees before they&#8217;re assessed.</li>
     </ul>
     <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Public-Records-Request.pdf" target="_blank" rel="noopener">Print the request form (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and bring or mail it to the Town Clerk, 7228 County Hwy W, Winchester, WI 54557. You can also request records by email at clerk@winchester.wi.gov, by phone at 715-686-2123, or in person.</p>
     <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
@@ -54,12 +55,12 @@
       <span class="wf-hint">Check all that apply.</span>
       <input type="hidden" name="record_types_text" data-wf-label="Type of records requested">
       <div data-wf-no-review>
-        <label class="wf-card"><input type="checkbox" name="t_minutes" value="Meeting minutes"><span class="wf-card-text"><span class="wf-card-main">Meeting minutes</span><span class="wf-card-desc">Town Board, Planning Commission and other meetings.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_financial" value="Financial reports"><span class="wf-card-text"><span class="wf-card-main">Financial reports</span><span class="wf-card-desc">Budgets, budget vs. actual, check registers and similar.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_permits" value="Permits and licenses"><span class="wf-card-text"><span class="wf-card-main">Permits and licenses</span><span class="wf-card-desc">Driveway, right-of-way and road permits, and licenses.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_tax" value="Tax roll and assessments"><span class="wf-card-text"><span class="wf-card-main">Tax roll and assessments</span><span class="wf-card-desc">Tax rolls, assessed values and Board of Review records.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_elections" value="Election records"><span class="wf-card-text"><span class="wf-card-main">Election records</span><span class="wf-card-desc">Results, poll lists and other election documents.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="t_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span><span class="wf-card-desc">Something not listed. Say what below.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_minutes" value="Meeting minutes"><span class="wf-card-text"><span class="wf-card-main">Meeting minutes</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_financial" value="Financial reports"><span class="wf-card-text"><span class="wf-card-main">Financial reports</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_permits" value="Permits and licenses"><span class="wf-card-text"><span class="wf-card-main">Permits and licenses</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_tax" value="Tax roll and assessments"><span class="wf-card-text"><span class="wf-card-main">Tax roll and assessments</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_elections" value="Election records"><span class="wf-card-text"><span class="wf-card-main">Election records</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_other" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span></span></label>
       </div>
     </fieldset>
     <div class="wf-field" data-wf-show-if="t_other=Other" data-wf-no-review hidden><label for="rr-other">Other kind of record<span class="wf-req" aria-hidden="true">*</span></label>
@@ -84,7 +85,6 @@
     <legend>3. Departments</legend>
     <fieldset class="wf-field wf-choices" data-wf-many id="rr-depts">
       <legend class="wf-label">Select all departments relevant to your request&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
-      <span class="wf-hint">Not sure? Check Not sure.</span>
       <input type="hidden" name="departments_text" data-wf-label="Departments">
       <div class="wf-grid2" data-wf-no-review>
         <label class="wf-card"><input type="checkbox" name="d_clerk" value="Clerk"><span class="wf-card-text"><span class="wf-card-main">Clerk</span></span></label>
@@ -110,22 +110,19 @@
       <span class="wf-hint">Check one or more.</span>
       <input type="hidden" name="delivery_text" data-wf-label="Delivery preference and format">
       <div data-wf-no-review>
-        <label class="wf-card"><input type="checkbox" name="v_email" value="Digital (PDF), emailed"><span class="wf-card-text"><span class="wf-card-main">Digital (PDF), emailed</span><span class="wf-card-desc">Free where practicable. Needs an email address in part 1.</span></span></label>
-        <label class="wf-card"><input type="checkbox" name="v_mail" value="Printed copy, mailed"><span class="wf-card-text"><span class="wf-card-main">Printed copy, mailed</span><span class="wf-card-desc">Printing and postage fees may apply. Needs a mailing address in part 1.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="v_email" value="Digital (PDF), emailed"><span class="wf-card-text"><span class="wf-card-main">Digital (PDF), emailed</span><span class="wf-card-desc">Free where practicable. Requires an email address in part 1.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="v_mail" value="Printed copy, mailed"><span class="wf-card-text"><span class="wf-card-main">Printed copy, mailed</span><span class="wf-card-desc">Printing and postage fees may apply. Requires a mailing address in part 1.</span></span></label>
         <label class="wf-card"><input type="checkbox" name="v_pickup" value="Printed copy, pickup"><span class="wf-card-text"><span class="wf-card-main">Printed copy, pickup</span><span class="wf-card-desc">Printing fees may apply. Pick up at Town Hall, 7228 County Hwy W.</span></span></label>
         <label class="wf-card"><input type="checkbox" name="v_view" value="View in person"><span class="wf-card-text"><span class="wf-card-main">View in person</span><span class="wf-card-desc">Look at the records at Town Hall. No fee without copies.</span></span></label>
       </div>
     </fieldset>
-    <div class="wf-field"><label for="rr-needed">Do you need the records by a certain date?<span class="wf-opt">(optional)</span></label>
-      <span class="wf-hint" id="rr-needed-hint">MM/DD/YYYY. We&#8217;ll do our best to meet it.</span>
-      <div class="wf-date"><input type="text" id="rr-needed" name="needed_by" data-wf-date data-wf-min="today" aria-describedby="rr-needed-hint"></div></div>
   </fieldset>
 
   <fieldset class="wf-sec">
     <legend>5. Fees</legend>
-    <p>Black and white copies are $0.25 a page and color copies $0.50 a page. Electronic copies are free where practicable. Certified copies are $1.00 a page plus the copy fee. Staff time over 30 minutes to locate, compile or redact records is $15.00 an hour. Postage and other media cost what they cost the Town (Ordinance 2026-03). There&#8217;s no fee to look at records without copies.</p>
+    <p>Black and white copies are $0.25 a page and color copies $0.50 a page. Electronic copies are free where practicable. Certified copies are $1.00 a page plus the copy fee. Staff time over 30 minutes to locate, compile or redact records is $15.00 an hour. Postage and other media cost what they cost the Town (Ordinance 2026-03). There is no fee to examine records without copies.</p>
     <div class="wf-field">
-      <label class="wf-card"><input type="checkbox" name="fee_ack" required data-wf-msg="Please check the statement about fees."><span class="wf-card-text"><span class="wf-card-main">I understand that fees may apply for copies of records, and that I&#8217;ll be told the amount before anything is charged.<span class="wf-req" aria-hidden="true">*</span></span></span></label>
+      <label class="wf-card"><input type="checkbox" name="fee_ack" required data-wf-msg="Please check the statement about fees."><span class="wf-card-text"><span class="wf-card-main">I understand that fees may apply for copies of records, and that I will be notified of any amounts before anything is charged.<span class="wf-req" aria-hidden="true">*</span></span></span></label>
     </div>
   </fieldset>
 
@@ -157,14 +154,14 @@
 (function () {
   'use strict';
   var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';
-  var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1 (same as records_requests.py)
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // RR-YYYYMMDD-NN: two digits at the end (Luke, Dec 27 2026). If another request that day
+  // already has the number, records_requests.py gives this one a free number and emails it.
   function newId() {
-    var d = new Date(), r = new Uint8Array(4), out = '';
+    var d = new Date(), r = new Uint16Array(1);
     (window.crypto || window.msCrypto).getRandomValues(r);
-    for (var i = 0; i < 4; i++) out += LETTERS[r[i] % LETTERS.length];
-    return 'RR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + out;
+    return 'RR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(r[0] % 100);
   }
   function stamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
@@ -214,7 +211,7 @@
         record_types: picked('rr-types'), record_other: a.record_other || '',
         not_date_specific: !!a.not_date_specific, date_start: a.not_date_specific ? '' : (a.date_start || ''), date_end: a.not_date_specific ? '' : (a.date_end || ''),
         additional_info: a.additional_info || '', departments: picked('rr-depts'), dept_other: a.dept_other || '',
-        delivery: deliv, needed_by: a.needed_by || '', fee_ack: !!a.fee_ack, website: a.website || ''
+        delivery: deliv, needed_by: '', fee_ack: !!a.fee_ack, website: a.website || ''
       };
       var id = newId(), payload = { request_id: id, submitted: stamp(), fields: fields };
       return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -5,6 +5,7 @@ answers, more time, complete (uploaded pieces, SharePoint files, big sets split 
 withdraw, requests logged in the Hub, overdue reminders, ratings, the Hub's view file and copying the
 Microsoft Form's log. Nothing touches SharePoint or Outlook.
 Run from the repo: python3 tools/test_records_requests.py"""
+import re
 import contextlib, hashlib, io, json, os, sys
 from datetime import date
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -76,9 +77,9 @@ FIELDS = {"contact_name": "Pat Example", "contact_method": "Email", "email": "pa
           "date_start": "2026-10-01", "date_end": "2026-10-31", "departments": ["Clerk"],
           "delivery": ["Digital (PDF), emailed"], "additional_info": "The October regular meeting.\nAll pages.",
           "fee_ack": True}
-def web(g, rid="RR-20261224-AB2C", fields=None, created="2026-12-24T16:00:00Z"):
+def web(g, rid="RR-20261224-AB2C", fields=None, created="2026-12-24T16:00:00Z", name=None):
     p = {"request_id": rid, "submitted": "2026-12-24 10:00", "fields": fields or dict(FIELDS)}
-    g.put([R.INCOMING, rid + ".json"], json.dumps(p).encode(), created)
+    g.put([R.INCOMING, name or rid + ".json"], json.dumps(p).encode(), created)
 
 # ── business days ────────────────────────────────────────────────────
 check("day 1 after Thursday Dec 24 skips Christmas and the weekend", CAL.day_n("2026-12-24", 1) == date(2026, 12, 28))
@@ -341,6 +342,33 @@ check("import: no longer needed is withdrawn; rejected is denied", b["status"] =
 check("import: nothing fires for imported rows", all(x["confirmation_sent"] == "Imported" and x["check_sent"] == "Imported" for x in (a, b, c)))
 quiet(R.import_old_log, g10, reg10)
 check("import: running it again adds nothing", len(reg10.rows) == 3)
+
+# ── two-digit reference numbers (Luke, Dec 27 2026) ──────────────────
+at("2026-12-24 10:05")
+nid = R.new_id([{"request_id": "RR-20261224-%02d" % n} for n in range(99)], date(2026, 12, 24))
+check("new number: the one free two-digit ending", nid == "RR-20261224-99")
+full = R.new_id([{"request_id": "RR-20261224-%02d" % n} for n in range(100)], date(2026, 12, 24))
+check("new number: three digits once all 100 are taken", re.match(r"^RR-20261224-\d{3}$", full) is not None)
+check("new and old numbers are both valid", all(R.ID_RE.match(x) for x in ("RR-20261224-07", "RR-20261224-AB2C")))
+check("a note file for a two-digit number is read", R.NOTE_RE.match("note-RR-20261224-07-1799000000000.json") is not None)
+g11 = FakeGraph(); reg11 = FakeRegister(g11); al11 = []
+web(g11, "RR-20261224-07"); quiet(R.intake, g11, reg11, CAL, al11)
+web(g11, "RR-20261224-07", dict(FIELDS, record_types=["Financial reports"], additional_info="The 2025 audit."),
+    created="2026-12-24T17:00:00Z", name="RR-20261224-07 1.json"); quiet(R.intake, g11, reg11, CAL, al11)
+check("same person, another request, same number: both kept, the second renumbered",
+      len(reg11.rows) == 2 and any(a[0] == "Renumbered" for a in al11))
+web(g11, "RR-20261224-07", created="2026-12-24T18:00:00Z", name="RR-20261224-07 2.json"); quiet(R.intake, g11, reg11, CAL, al11)
+check("the same request sent again is still dropped", len(reg11.rows) == 2)
+quiet(R.confirmations, g11, reg11, {"test_mode": False}, [])
+h = g11.mail[0]["html"]
+check("received email: Luke's wording", "This confirms that we received your public records request on" in h
+      and "Requests are typically completed within 3 to 5 business days." in h
+      and "provide your reference number" in h and "Your records request has been received" in h)
+check("signature: Luke's Outlook lines and booking link", all(x in h for x in (
+      "<b>Luke Huybrecht</b>", "<b>Town Clerk</b>", "Vilas County, WI", "(715) 686-2123",
+      "mailto:luke@winchester.wi.gov", "Book an Appointment", "Electrolize")))
+d = R.delay_email(dict(reg11.rows[0], promised_by="2027-01-11"))[1]
+check("delay email: Luke's wording", "We&#8217;re writing with an update" in d and "We expect to have them to you by Monday, January 11, 2027." in d)
 
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

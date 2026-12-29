@@ -844,14 +844,12 @@ def build_records_request(path, d, total=None):
            {"label": "Printed copy, mailed (printing and postage fees may apply)", "kind": "check", "name": "d_mail"}], h=30)
     f.row([{"label": "Printed copy, pickup (printing fees may apply)", "kind": "check", "name": "d_pickup"},
            {"label": "View in person at Town Hall", "kind": "check", "name": "d_view"}], h=30)
-    f.row([{"label": "Needed by", "mark": OPT, "kind": "comb", "spec": [2, "/", 2, "/", 4], "w": 1.1, "name": "needed_by"},
-           {"label": "We'll do our best to meet it.", "kind": "note", "w": 1.9}])
     f.heading(5, "Fees", keep=80)
     f.para("Black and white copies are $0.25 a page and color copies $0.50 a page. Electronic copies are free where "
            "practicable. Certified copies are $1.00 a page plus the copy fee. Staff time over 30 minutes to locate, "
            "compile or redact records is $15.00 an hour. Postage and other media cost what they cost the Town "
-           "(Ordinance 2026-03). There's no fee to look at records without copies.", gap=4)
-    f.row([{"label": "I understand that fees may apply for copies, and that I'll be told the amount before anything is charged.",
+           "(Ordinance 2026-03). There is no fee to examine records without copies.", gap=4)
+    f.row([{"label": "I understand that fees may apply for copies, and that I will be notified of any amounts before anything is charged.",
             "kind": "check", "name": "fee_ack"}], h=28)
     f.office_box("Entered in Hub as RR-")
     f.back_page()
