@@ -442,15 +442,39 @@ def ensure_list(g, sid):
             pass
         log("  Made the Quorum Notices list.")
         return lid
-    have = {c.get("name") for c in g.json(f"/sites/{sid}/lists/{lid}/columns")["value"]}
+    cols = g.json(f"/sites/{sid}/lists/{lid}/columns")["value"]
+    have = {c.get("name") for c in cols}
+    for c in cols:  # SharePoint's own Title column reads "Meeting or event" on the form
+        if c.get("name") == "Title" and c.get("displayName") == "Title" and not DRY:
+            try:
+                g.req("PATCH", f"/sites/{sid}/lists/{lid}/columns/{c['id']}", json={"displayName": "Meeting or event"})
+                log("  Renamed the Title column to Meeting or event.")
+            except Exception as e:
+                log(f"  Could not rename the Title column ({_why(e)}).")
     for c in COLUMNS:
         if c["name"] not in have and not DRY:
             try:
                 g.req("POST", f"/sites/{sid}/lists/{lid}/columns", json=c)
                 log("  Added a missing list column.")
-            except Exception:
-                log("  Could not add a missing list column.")
+            except Exception as e:
+                log(f"  Could not add the {c['name']} column ({_why(e)}).")
     return lid
+
+
+def _why(e):
+    """HTTP status and Graph's error code only (logs are public: no names, no text)."""
+    r = getattr(e, "response", None)
+    if r is None:
+        return type(e).__name__
+    code = ""
+    try:
+        code = (r.json().get("error") or {}).get("code", "")
+        msg = (r.json().get("error") or {}).get("message", "")
+        if r.status_code == 400 and msg:
+            code += ": " + msg[:160]
+    except Exception:
+        pass
+    return f"HTTP {r.status_code} {code}".strip()
 
 
 def list_rows(g, sid, lid):
@@ -587,6 +611,12 @@ def take_down(g, drive, rec, why):
 def run(g, now=None, start_sync=start_portal_sync):
     now = now or dt.datetime.now(dt.timezone.utc)
     summary = {"posted": 0, "updated": 0, "down": 0, "waiting": 0, "problems": 0, "left": 0}
+    try:  # which Graph permissions this run's sign-in carries (names only; helps setup)
+        part = g.token.split(".")[1]
+        roles = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("roles", [])
+        log("  App permissions: " + ", ".join(sorted(roles)))
+    except Exception:
+        pass
     lsid = site_id(g, LIST_SITE)
     nsid = site_id(g, NOTICE_SITE)
     drive = library_drive(g, nsid, NOTICE_LIBRARY)
