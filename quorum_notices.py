@@ -23,3 +23,10 @@ for u in ("https://winchesterwi.com/", "https://winchesterwi.com/wp-json/wp/v2/p
     r = requests.get(u, timeout=30, headers=H)
     t = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", r.text))[:240]
     print(f"BODY {u[-30:]}: HTTP {r.status_code} type={r.headers.get('content-type')} | {t}")
+import os as _os
+_u, _p = _os.environ.get("WP_USER", ""), _os.environ.get("WP_APP_PASSWORD", "").replace(" ", "")
+if _u and _p:
+    _real = "Basic " + base64.b64encode(f"{_u}:{_p}".encode()).decode()
+    print("user name looks like:", "an email address" if "@" in _u else "a login name", "| length", len(_u),
+          "| password length", len(_p), "| spaces/edges trimmed:", _u == _u.strip())
+    go("REAL sign-in, no cache", f"https://winchesterwi.com/wp-json/wp/v2/users/me?nc={n+9}", {"Authorization": _real, "X-WP-Basic": _real})

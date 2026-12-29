@@ -56,6 +56,8 @@ jobs:
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GITHUB_TOKEN:        ${{ secrets.GITHUB_TOKEN }}
+          WP_USER:             ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD:     ${{ secrets.WP_APP_PASSWORD }}
           DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
           TEST_NOTICE:         ${{ github.event.inputs.test_notice == 'true' && '1' || '' }}
         run: python quorum_notices.py
