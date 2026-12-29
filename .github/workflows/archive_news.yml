@@ -1,0 +1,47 @@
+name: Move old news posts
+
+# One time (safe to run again): copies every past post in the website's News &
+# Announcements into SharePoint, Governance > News > Archive, as Word files with
+# their original links, and makes the News library if it isn't there yet.
+# Reads the website's public feed only. Nothing on the website changes, and nothing
+# is committed. The same files are also a download called "news-archive" at the
+# bottom of the run's page. Logs show counts only.
+on:
+  workflow_dispatch:
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install tools
+        run: |
+          pip install requests
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pandoc
+
+      - name: Copy every news post to SharePoint
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python archive_news.py --upload
+
+      - name: Offer the files as a download
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: news-archive
+          path: news-archive/
+          retention-days: 30

@@ -43,7 +43,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests pypdf openpyxl reportlab staticmap Pillow
+        run: pip install requests pypdf openpyxl reportlab staticmap Pillow mammoth
 
       # Sharing links remembered from earlier syncs today (see link_cache.py).
       # Kept in GitHub's Actions cache, never committed. A missing cache only
@@ -61,6 +61,8 @@ jobs:
           AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GH_PAT:              ${{ secrets.GH_PAT }}
+          WP_USER:             ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD:     ${{ secrets.WP_APP_PASSWORD }}
           SYNC_FULL_LINKS:     ${{ inputs.full_links && 'true' || '' }}
           PYTHONUNBUFFERED:    "1"    # log lines appear as they happen, with real times
         run: python sync.py
