@@ -448,9 +448,25 @@ def ensure_list(g, sid):
             try:
                 g.req("POST", f"/sites/{sid}/lists/{lid}/columns", json=c)
                 log("  Added a missing list column.")
-            except Exception:
-                log("  Could not add a missing list column.")
+            except Exception as e:
+                log(f"  Could not add the {c['name']} column ({_why(e)}).")
     return lid
+
+
+def _why(e):
+    """HTTP status and Graph's error code only (logs are public: no names, no text)."""
+    r = getattr(e, "response", None)
+    if r is None:
+        return type(e).__name__
+    code = ""
+    try:
+        code = (r.json().get("error") or {}).get("code", "")
+        msg = (r.json().get("error") or {}).get("message", "")
+        if r.status_code == 400 and msg:
+            code += ": " + msg[:160]
+    except Exception:
+        pass
+    return f"HTTP {r.status_code} {code}".strip()
 
 
 def list_rows(g, sid, lid):
