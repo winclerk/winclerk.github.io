@@ -1527,7 +1527,7 @@ SLIDE_IN = 0.5                          # the page can slide this far either way
 # Moves from Luke's test print in his envelopes (Dec 30, 2026): "the winchester header/logo need to
 # be down about 3/4 inch and the to: address needs to be shifted left about 1/2 inch".
 # Added to where the parts printed before; change these if a later test print is still off.
-HEADER_DOWN_IN = 0.75                   # return address and logo, down
+HEADER_DOWN_IN = 0.5                    # return address and logo, down (was 0.75; Luke Dec 30: "1/4 inch higher")
 TO_LEFT_IN = 0.5                        # owner's address, left
 
 
