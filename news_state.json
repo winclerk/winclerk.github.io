@@ -1,9 +1,11 @@
 {
   "last_run": {
     "created": [],
-    "errors": [],
+    "errors": [
+      "Could not sign in to WordPress: Expecting value: line 1 column 1 (char 0)"
+    ],
     "hidden": [],
-    "time": "2026-12-29T05:19:54Z",
+    "time": "2026-12-30T01:51:30Z",
     "updated": []
   },
   "news": {},
