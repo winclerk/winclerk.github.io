@@ -1,0 +1,60 @@
+name: Incident reports
+
+# Incident reports (see incident_reports.py): reports from the website form, the Clerk Hub's notes
+# (reviewed, closed, claim numbers) and the Hub's view file.
+#  - Make.com starts it right after each report from the website form ("Permit email workflow",
+#    route "Incident report", saved after the files' pieces).
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started, which covers the
+#    Clerk Hub's buttons and Make's hourly Portal sync schedule.
+#  - It also runs every hour on weekdays during the work day, so a report whose files arrived late is
+#    still logged.
+# Runs never overlap. Nothing is committed and logs show report numbers only (public repo).
+# No Claude and no credits.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '20 12-23 * * 1-5'
+
+concurrency:
+  group: incident-reports
+  cancel-in-progress: false
+
+jobs:
+  incident_reports:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl reportlab
+
+      - name: Test incident_reports.py
+        run: python tools/test_incident_reports.py
+
+      - name: Run incident_reports.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          PYTHONUNBUFFERED:    "1"
+        run: python incident_reports.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Incident reports" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

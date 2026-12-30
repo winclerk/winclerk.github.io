@@ -1,0 +1,396 @@
+<!-- INCIDENT REPORT (Town form design guidelines, December 19, 2026; built December 30, 2026)
+     For Town employees, officials and Fire Department members (Luke, Dec 30: "Staff and volunteers"), not the
+     public, so put it on a page with no menu link. Paste into ONE Beaver Builder HTML module. Needs the two
+     snippets from Simple Custom CSS and JS that the license forms already use: "Town forms CSS" and "Town forms
+     JS". This module's own script is at the bottom, so there's no new snippet. No title is built in: add the
+     page heading in Beaver Builder.
+     Files: up to 5, 10 MB together (Luke, Dec 30). Photos are made smaller first. Make takes at most 5 MB per
+     webhook call, so each file goes in pieces of under 3.6 MB ("Incident file piece" route) and the report goes
+     last ("Incident report" route). incident_reports.py on GitHub joins the pieces, numbers the report
+     (IR-YYYYMMDD-NN) and logs it in Internal Only/Incident Reports. Nothing here is secret: the webhook address
+     is already public on the license forms. Save, then clear the Beaver Builder cache. -->
+<style>#wf-ir-app .wf-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 12px}
+#wf-ir-app .wf-choices > div:not(.wf-grid2){display:flex;flex-direction:column;gap:10px}
+#wf-ir-app .ir-files{list-style:none;margin:10px 0 0 !important;padding:0 !important;display:flex;flex-direction:column;gap:8px}
+#wf-ir-app .ir-files li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 !important;
+  border:1px solid var(--wf-border);border-radius:var(--wf-radius);background:var(--wf-tan);padding:8px 12px}
+#wf-ir-app .ir-files .ir-fname{font-weight:700;color:var(--wf-teal-dark);word-break:break-word}
+#wf-ir-app .ir-total{margin:8px 0 0 !important;font-size:14px !important;color:var(--wf-gray)}
+#wf-ir-app .ir-total.is-over{color:#a3261b;font-weight:700}
+#wf-ir-app .wf-drop.is-full{opacity:.6}</style>
+<div class="wf" id="wf-ir-app">
+<form class="wf-box wf-form" id="wf-ir-form" novalidate>
+
+  <div class="wf-start">
+    <h3>Before you start</h3>
+    <ul>
+      <li><strong>In an emergency, call 911 first.</strong> Fill this in once everyone is safe.</li>
+      <li>For Town employees, Town Board members and officials, and Winchester Fire Department members. Report injuries, illness from work, vehicle or equipment damage, property damage and near misses.</li>
+      <li>If you were hurt, tell your supervisor or the Town Clerk right away (within 24 hours), then fill this in as soon as you can.</li>
+      <li>You can attach photos, PDFs or Word files: up to 5 files, 10 MB together.</li>
+    </ul>
+    <p class="wf-paper">Prefer paper? Print this page, fill it in by hand and give it to the Town Clerk, 7228 County Hwy W, Winchester, WI 54557. Questions: 715-686-2123 or clerk@winchester.wi.gov.</p>
+    <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
+  </div>
+  <p class="wf-req-note">Fields marked <span class="wf-req" aria-hidden="true">*</span> are required.</p>
+
+  <fieldset class="wf-sec">
+    <legend>1. About you</legend>
+    <div class="wf-field"><label for="ir-name">Your name<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="ir-name" name="reporter_name" maxlength="120" required autocomplete="name" data-wf-msg="Please enter your name."></div>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Your role with the Town&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <div class="wf-grid2">
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Town employee" required data-wf-msg="Please choose your role."><span class="wf-card-text"><span class="wf-card-main">Town employee</span><span class="wf-card-desc">Clerk, Treasurer, Town Crew, Transfer Station and other staff.</span></span></label>
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Town Board member or official"><span class="wf-card-text"><span class="wf-card-main">Town Board member or official</span><span class="wf-card-desc">Elected or appointed, including committees.</span></span></label>
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Fire Department member"><span class="wf-card-text"><span class="wf-card-main">Fire Department member</span><span class="wf-card-desc">Winchester Volunteer Fire Department.</span></span></label>
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Election worker"><span class="wf-card-text"><span class="wf-card-main">Election worker</span><span class="wf-card-desc">Working at the polls or for the Clerk on an election.</span></span></label>
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Volunteer"><span class="wf-card-text"><span class="wf-card-main">Volunteer</span><span class="wf-card-desc">Helping at a Town event or project.</span></span></label>
+        <label class="wf-card"><input type="radio" name="reporter_role" value="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span><span class="wf-card-desc">Say what your role is below.</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="reporter_role=Other" hidden><label for="ir-roleo">Your role<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="ir-roleo" name="role_other" maxlength="80" required data-wf-msg="Please say what your role is."></div>
+    <div class="wf-row">
+      <div class="wf-field"><label for="ir-phone">Phone<span class="wf-req" aria-hidden="true">*</span></label>
+        <input type="tel" id="ir-phone" name="reporter_phone" class="wf-w-phone" maxlength="30" required autocomplete="tel" data-wf-msg="Please enter a phone number where the Clerk can reach you."></div>
+      <div class="wf-field"><label for="ir-email">Email<span class="wf-opt">(optional)</span></label>
+        <span class="wf-hint" id="ir-email-hint">You get a receipt with your report number.</span>
+        <input type="email" id="ir-email" name="reporter_email" maxlength="120" autocomplete="email" aria-describedby="ir-email-hint"></div>
+    </div>
+    <div class="wf-field"><label for="ir-told">Who have you told about it so far?<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-told-hint">Your supervisor, the Fire Chief or officer in charge, the Clerk, a Board member.</span>
+      <input type="text" id="ir-told" name="told" maxlength="200" aria-describedby="ir-told-hint"></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>2. What happened</legend>
+    <div class="wf-row">
+      <div class="wf-field"><label for="ir-date">Date it happened<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="ir-date-hint">MM/DD/YYYY</span>
+        <div class="wf-date"><input type="text" id="ir-date" name="incident_date" data-wf-date required aria-describedby="ir-date-hint" data-wf-msg="Please enter the date it happened."></div></div>
+      <div class="wf-field"><label for="ir-time">About what time<span class="wf-opt">(optional)</span></label>
+        <input type="time" id="ir-time" name="incident_time" class="wf-w-date"></div>
+    </div>
+    <div class="wf-field"><label for="ir-where">Where it happened<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="ir-where-hint">An address, building and room, road and nearest crossroad, or a fire call location.</span>
+      <input type="text" id="ir-where" name="location" maxlength="300" required aria-describedby="ir-where-hint" data-wf-msg="Please say where it happened."></div>
+    <fieldset class="wf-field wf-choices" data-wf-many id="ir-types">
+      <legend class="wf-label">What kind of incident&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <span class="wf-hint">Check all that apply.</span>
+      <input type="hidden" name="incident_types_text" data-wf-label="What kind of incident">
+      <div class="wf-grid2" data-wf-no-review>
+        <label class="wf-card"><input type="checkbox" name="t_injury" value="Yes" data-ir-type="Injury or illness"><span class="wf-card-text"><span class="wf-card-main">Injury or illness</span><span class="wf-card-desc">Anyone hurt or made sick, even if it seems minor.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_vehicle" value="Yes" data-ir-type="Vehicle or equipment damage"><span class="wf-card-text"><span class="wf-card-main">Vehicle or equipment damage</span><span class="wf-card-desc">A Town truck, fire apparatus, mower or tool.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_town" value="Yes" data-ir-type="Damage to Town property"><span class="wf-card-text"><span class="wf-card-main">Damage to Town property</span><span class="wf-card-desc">Town Hall, the fire station, a road, sign or building.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_others" value="Yes" data-ir-type="Damage to someone else&#8217;s property"><span class="wf-card-text"><span class="wf-card-main">Damage to someone else&#8217;s property</span><span class="wf-card-desc">A car, mailbox, yard or anything not owned by the Town.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_near" value="Yes" data-ir-type="Near miss or safety concern"><span class="wf-card-text"><span class="wf-card-main">Near miss or safety concern</span><span class="wf-card-desc">Nobody was hurt and nothing broke, but it could have.</span></span></label>
+        <label class="wf-card"><input type="checkbox" name="t_other" value="Yes" data-ir-type="Other"><span class="wf-card-text"><span class="wf-card-main">Other</span><span class="wf-card-desc">Say what kind below.</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="t_other=Yes" data-wf-no-review hidden><label for="ir-typeo">Other kind of incident<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="ir-typeo" name="type_other" maxlength="120" required data-wf-msg="Please say what kind of incident, or uncheck Other."></div>
+    <div class="wf-field"><label for="ir-desc">What happened<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="ir-desc-hint">In order: what you were doing, what happened, and what happened right after. Facts only.</span>
+      <textarea id="ir-desc" name="description" maxlength="4000" rows="6" required aria-describedby="ir-desc-hint" data-wf-msg="Please describe what happened."></textarea></div>
+  </fieldset>
+
+  <fieldset class="wf-sec" data-ir-part="injury" hidden>
+    <legend>3. Injury or illness</legend>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Who was hurt or made sick&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <label class="wf-card"><input type="radio" name="injured_who" value="Me" required data-wf-msg="Please choose who was hurt."><span class="wf-card-text"><span class="wf-card-main">Me</span></span></label>
+      <label class="wf-card"><input type="radio" name="injured_who" value="Another Town worker or volunteer"><span class="wf-card-text"><span class="wf-card-main">Another Town worker or volunteer</span></span></label>
+      <label class="wf-card"><input type="radio" name="injured_who" value="Someone from the public"><span class="wf-card-text"><span class="wf-card-main">Someone from the public</span><span class="wf-card-desc">A resident or visitor hurt on Town property or during Town work.</span></span></label>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="injured_who=Another Town worker or volunteer|Someone from the public" hidden><label for="ir-hurtname">Their name<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-hurtname-hint">And a phone number, if they&#8217;re from the public and you have it.</span>
+      <input type="text" id="ir-hurtname" name="injured_name" maxlength="120" aria-describedby="ir-hurtname-hint"></div>
+    <div class="wf-field"><label for="ir-injury">The injury or illness<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="ir-injury-hint">What part of the body, and what kind: a cut, strain, burn, fall, exposure to smoke or chemicals.</span>
+      <textarea id="ir-injury" name="injury" maxlength="1000" rows="3" required aria-describedby="ir-injury-hint" data-wf-msg="Please describe the injury or illness."></textarea></div>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Treatment so far&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <div class="wf-grid2">
+        <label class="wf-card"><input type="radio" name="treatment" value="None needed" required data-wf-msg="Please choose the treatment so far."><span class="wf-card-text"><span class="wf-card-main">None needed</span></span></label>
+        <label class="wf-card"><input type="radio" name="treatment" value="First aid at the scene"><span class="wf-card-text"><span class="wf-card-main">First aid at the scene</span></span></label>
+        <label class="wf-card"><input type="radio" name="treatment" value="Clinic or doctor"><span class="wf-card-text"><span class="wf-card-main">Clinic or doctor</span></span></label>
+        <label class="wf-card"><input type="radio" name="treatment" value="Emergency room"><span class="wf-card-text"><span class="wf-card-main">Emergency room</span></span></label>
+        <label class="wf-card"><input type="radio" name="treatment" value="Ambulance"><span class="wf-card-text"><span class="wf-card-main">Ambulance</span></span></label>
+      </div>
+    </fieldset>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Will it mean missing work or Fire Department duty?&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <div class="wf-grid2">
+        <label class="wf-card"><input type="radio" name="work_missed" value="Yes" required data-wf-msg="Please choose an answer."><span class="wf-card-text"><span class="wf-card-main">Yes</span></span></label>
+        <label class="wf-card"><input type="radio" name="work_missed" value="No"><span class="wf-card-text"><span class="wf-card-main">No</span></span></label>
+        <label class="wf-card"><input type="radio" name="work_missed" value="Not sure yet"><span class="wf-card-text"><span class="wf-card-main">Not sure yet</span></span></label>
+      </div>
+    </fieldset>
+  </fieldset>
+
+  <fieldset class="wf-sec" data-ir-part="damage" hidden>
+    <legend><span data-ir-num="damage">4</span>. Damage</legend>
+    <div class="wf-field"><label for="ir-damage">What was damaged, and how<span class="wf-req" aria-hidden="true">*</span></label>
+      <textarea id="ir-damage" name="damage" maxlength="1000" rows="3" required data-wf-msg="Please say what was damaged."></textarea></div>
+    <div class="wf-field"><label for="ir-unit">Vehicle or equipment number<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-unit-hint">The unit number, or the make and model.</span>
+      <input type="text" id="ir-unit" name="vehicle_unit" class="wf-w-mid" maxlength="80" aria-describedby="ir-unit-hint"></div>
+    <div class="wf-field" data-ir-part="owner" hidden><label for="ir-owner">Owner of the damaged property<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-owner-hint">Their name and how to reach them, if you know.</span>
+      <textarea id="ir-owner" name="property_owner" maxlength="300" rows="2" aria-describedby="ir-owner-hint"></textarea></div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend><span data-ir-num="more">3</span>. Other details</legend>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Were police or the sheriff called?&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <div class="wf-grid2">
+        <label class="wf-card"><input type="radio" name="police_called" value="Yes" required data-wf-msg="Please choose an answer."><span class="wf-card-text"><span class="wf-card-main">Yes</span></span></label>
+        <label class="wf-card"><input type="radio" name="police_called" value="No"><span class="wf-card-text"><span class="wf-card-main">No</span></span></label>
+      </div>
+    </fieldset>
+    <div class="wf-field" data-wf-show-if="police_called=Yes" hidden><label for="ir-police">Agency and report number<span class="wf-opt">(optional)</span></label>
+      <input type="text" id="ir-police" name="police_report" class="wf-w-mid" maxlength="120"></div>
+    <div class="wf-field"><label for="ir-wit">Witnesses<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-wit-hint">Names and phone numbers of anyone who saw it.</span>
+      <textarea id="ir-wit" name="witnesses" maxlength="1000" rows="2" aria-describedby="ir-wit-hint"></textarea></div>
+    <div class="wf-field"><label for="ir-act">What&#8217;s been done since, or what could keep it from happening again<span class="wf-opt">(optional)</span></label>
+      <textarea id="ir-act" name="actions_taken" maxlength="2000" rows="3"></textarea></div>
+    <div class="wf-field"><label for="ir-files">Photos and documents<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="ir-files-hint">Photos of the scene or damage, a doctor&#8217;s note, a police report.</span>
+      <input type="hidden" name="files_text" data-wf-label="Photos and documents">
+      <div data-wf-no-review>
+      <div class="wf-drop" id="ir-drop">
+        <input type="file" id="ir-files" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,.docx,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="ir-files-hint ir-files-total">
+        <p class="wf-drop-text"><strong>Click to choose files</strong> or drag them here</p>
+        <p class="wf-drop-rules">PDF, photos or Word (.docx): up to 5 files, 10 MB together. Photos are made smaller before sending.</p>
+      </div>
+      <ul class="ir-files" id="ir-list"></ul>
+      <p class="ir-total" id="ir-files-total" aria-live="polite"></p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend><span data-ir-num="sign">4</span>. Statement and signature</legend>
+    <div class="wf-field">
+      <label class="wf-card"><input type="checkbox" name="true_ack" required data-wf-msg="Please check the statement to send your report."><span class="wf-card-text"><span class="wf-card-main">The information in this report is true and complete to the best of my knowledge.<span class="wf-req" aria-hidden="true">*</span></span></span></label>
+    </div>
+    <div class="wf-field" data-wf-sign>
+      <div class="wf-sign-typed">
+        <label for="ir-sign">Signature: type your full name<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="ir-sign-hint">Typing your name here counts as your signature. It&#8217;s printed on the report.</span>
+        <input type="text" id="ir-sign" name="signed_name" maxlength="120" autocomplete="name" aria-describedby="ir-sign-hint" data-wf-msg="Please type your full name as your signature.">
+        <button type="button" class="wf-linkbtn" data-wf-sign-to="drawn" hidden>Sign with your finger instead</button>
+      </div>
+      <div class="wf-sign-drawn" hidden>
+        <p class="wf-label" id="ir-pad-label">Signature: sign with your finger<span class="wf-req" aria-hidden="true">*</span></p>
+        <div class="wf-sign-pad"><canvas aria-labelledby="ir-pad-label" role="img"></canvas></div>
+        <div class="wf-sign-tools">
+          <button type="button" class="wf-linkbtn" data-wf-sign-clear>Clear signature</button>
+          <button type="button" class="wf-linkbtn" data-wf-sign-to="typed">Type your name instead</button>
+        </div>
+      </div>
+    </div>
+  </fieldset>
+
+  <p class="wf-public">Reports go to the Town Clerk and are kept in the Town&#8217;s private records under the Incident Reporting Policy. They may be public records under Wisconsin&#8217;s public records law (Wis. Stat. &#167;&#167; 19.31&#8211;19.39); medical details are kept private where the law allows.</p>
+  <div class="wf-actions"><button type="submit" class="wf-btn">Review my report</button></div>
+  <div class="wf-hp" aria-hidden="true"><label for="ir-web">Leave this empty</label><input id="ir-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+</form>
+
+<section class="wf-box wf-done" data-wf-for="wf-ir-form" tabindex="-1" hidden>
+  <h3>Report received</h3>
+  <p>Your report number is</p>
+  <p class="wf-num" data-wf-num></p>
+  <p><strong>What happens next</strong></p>
+  <ol>
+    <li data-ir-next-email hidden>We email you a receipt with your report number. If it isn&#8217;t in your inbox in a few minutes, check your junk mail.</li>
+    <li>The Town Clerk reviews your report and contacts you if anything else is needed.</li>
+    <li>If you were hurt and haven&#8217;t told your supervisor or the Clerk yet, please call 715-686-2123 now.</li>
+  </ol>
+  <p>Questions? Call 715-686-2123 or email <a href="mailto:clerk@winchester.wi.gov">clerk@winchester.wi.gov</a> and give your report number.</p>
+  <div class="wf-actions"><button type="button" class="wf-btn2" data-wf-print="receipt">Print or save a receipt</button></div>
+</section>
+<noscript><p>This form needs JavaScript. Please print it, or call the Town Clerk at 715-686-2123.</p></noscript>
+</div>
+<script>
+/* Incident report form: what this form adds to "Town forms JS". Shows the injury and damage parts for the
+   kinds checked, keeps the list of attached files (up to 5, 10 MB together), and sends each file to Make in
+   pieces, then the report. */
+(function () {
+  'use strict';
+  var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';
+  var MAX_FILES = 5, MAX_TOTAL = 10 * 1024 * 1024, PIECE_CHARS = 3600000;   // 3.6 MB of text keeps each call under Make's 5 MB
+  var KEY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function rand(n) { var a = new Uint32Array(n); (window.crypto || window.msCrypto).getRandomValues(a); return a; }
+  // IR-YYYYMMDD-NN (Luke, Dec 27 2026: numbers end in two digits). A clash is renumbered on GitHub.
+  function newId() { var d = new Date(); return 'IR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(rand(1)[0] % 100); }
+  function newKey() { return Array.prototype.map.call(rand(16), function (x) { return KEY_CHARS[x % KEY_CHARS.length]; }).join(''); }
+  function stamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function size(n) { return n >= 1000000 ? (n / 1000000).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'; }
+  function isPhoto(f) { return /^image\//i.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name); }
+  function isPdf(f) { return /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name); }
+  function isDocx(f) { return /\.docx$/i.test(f.name); }
+  function b64ToBytes(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function readB64(file) {
+    return new Promise(function (ok, bad) {
+      var fr = new FileReader();
+      fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); };
+      fr.onerror = function () { bad({ user: 'One of your files couldn\u2019t be read. Please remove it and attach it again.' }); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function setup(WF, form) {
+    var files = [];                       // {file, key}
+    var input = document.getElementById('ir-files'), drop = document.getElementById('ir-drop');
+    var list = document.getElementById('ir-list'), total = document.getElementById('ir-files-total');
+    var TYPES = $$('#ir-types input[type=checkbox]', form);
+
+    function picked() { return TYPES.filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-ir-type').replace('\u2019', "'"); }); }
+    function rawTotal() { return files.reduce(function (a, x) { return a + (isPhoto(x.file) ? 0 : x.file.size); }, 0); }
+
+    function showFiles(msg) {
+      list.innerHTML = '';
+      files.forEach(function (x, i) {
+        var li = document.createElement('li'), nm = document.createElement('span'), rm = document.createElement('button');
+        nm.className = 'ir-fname'; nm.textContent = x.file.name + ' (' + size(x.file.size) + (isPhoto(x.file) && x.file.size > 1000000 ? ', made smaller when sent' : '') + ')';
+        rm.type = 'button'; rm.className = 'wf-btn2'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + x.file.name);
+        rm.addEventListener('click', function () { files.splice(i, 1); showFiles(x.file.name + ' removed.'); input.focus(); });
+        li.appendChild(nm); li.appendChild(rm); list.appendChild(li);
+      });
+      var over = rawTotal() > MAX_TOTAL;
+      total.classList.toggle('is-over', over);
+      total.textContent = msg ? msg + ' ' : '';
+      if (files.length) total.textContent += files.length + ' of ' + MAX_FILES + ' files attached' + (over ? '. That\u2019s over 10 MB together, so please remove one.' : '.');
+      drop.classList.toggle('is-full', files.length >= MAX_FILES);
+      input.disabled = files.length >= MAX_FILES;
+      form.elements.files_text.value = files.map(function (x) { return x.file.name; }).join(', ');
+    }
+    function add(list0) {
+      var notes = [];
+      Array.prototype.forEach.call(list0 || [], function (f) {
+        if (files.length >= MAX_FILES) { notes.push(f.name + ' wasn\u2019t added: 5 files at most.'); return; }
+        if (!isPhoto(f) && !isPdf(f) && !isDocx(f)) { notes.push(f.name + ' wasn\u2019t added: attach a PDF, a photo or a Word (.docx) file.'); return; }
+        if (!isPhoto(f) && f.size > MAX_TOTAL) { notes.push(f.name + ' wasn\u2019t added: it\u2019s over 10 MB.'); return; }
+        files.push({ file: f });
+      });
+      input.value = '';                    // the list above holds the files, so the shared checks never see them
+      showFiles(notes.join(' '));
+    }
+    input.addEventListener('change', function () { add(input.files); });
+    ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove('is-over'); }); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); add(e.dataTransfer && e.dataTransfer.files); });
+
+    // the injury and damage parts show only for the kinds checked, and the parts are numbered in order
+    function sync() {
+      var t = picked(), hurt = t.indexOf('Injury or illness') >= 0;
+      var dmg = t.some(function (x) { return /damage/i.test(x); }), others = t.indexOf("Damage to someone else's property") >= 0;
+      form.querySelector('[data-ir-part=injury]').hidden = !hurt;
+      form.querySelector('[data-ir-part=damage]').hidden = !dmg;
+      form.querySelector('[data-ir-part=owner]').hidden = !others;
+      var n = 3; if (hurt) n++;
+      form.querySelector('[data-ir-num=damage]').textContent = String(n); if (dmg) n++;
+      form.querySelector('[data-ir-num=more]').textContent = String(n);
+      form.querySelector('[data-ir-num=sign]').textContent = String(n + 1);
+      form.elements.incident_types_text.value = t.map(function (x) {
+        return x === 'Other' && form.elements.type_other.value.trim() ? 'Other: ' + form.elements.type_other.value.trim() : x;
+      }).join(', ');
+    }
+    form.addEventListener('change', sync);
+    form.addEventListener('input', sync);
+    sync();
+
+    function checks() {
+      var errs = [], a = WF.values(form);
+      if (!picked().length) errs.push({ el: TYPES[0], msg: 'Please check at least one kind of incident.' });
+      var d = a.incident_date ? new Date(a.incident_date + 'T12:00:00') : null;
+      if (d && d > new Date()) errs.push({ el: form.elements.incident_date, msg: 'That date is in the future.' });
+      if (rawTotal() > MAX_TOTAL) errs.push({ el: input, msg: 'Your files are over 10 MB together. Please remove one.' });
+      return errs;
+    }
+
+    // Photos are redrawn smaller by the shared prepareFile; PDFs and Word files go as they are.
+    function prepare(ctx, x) {
+      if (isDocx(x.file)) return readB64(x.file).then(function (d) { return { name: x.file.name, size: x.file.size, data: d }; });
+      return ctx.prepareFile(x.file).then(function (p) { return { name: p.name, size: p.size, data: p.data }; },
+        function (e) { throw { user: (e && e.user) ? x.file.name + ': ' + e.user : x.file.name + ' couldn\u2019t be read. Please remove it and try again.' }; });
+    }
+    function post(body, tries) {
+      return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (e) {} if (!r.ok || !j.ok) throw {}; return j; }); })
+        .catch(function (e) { if (tries > 1) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return post(body, tries - 1); }); throw e; });
+    }
+
+    function submit(ctx) {
+      var a = ctx.values, key = newKey(), id = newId(), specs = [];
+      var fields = {
+        reporter_name: a.reporter_name || '', reporter_role: a.reporter_role || '', role_other: a.role_other || '',
+        reporter_phone: a.reporter_phone || '', reporter_email: a.reporter_email || '', told: a.told || '',
+        incident_date: a.incident_date || '', incident_time: a.incident_time || '', location: a.location || '',
+        incident_types: picked(), type_other: a.type_other || '', description: a.description || '',
+        injured_who: a.injured_who || '', injured_name: a.injured_name || '', injury: a.injury || '',
+        treatment: a.treatment || '', work_missed: a.work_missed || '', damage: a.damage || '',
+        vehicle_unit: a.vehicle_unit || '', property_owner: a.property_owner || '', police_called: a.police_called || '',
+        police_report: a.police_report || '', witnesses: a.witnesses || '', actions_taken: a.actions_taken || '',
+        true_ack: !!a.true_ack, website: a.website || ''
+      };
+      ctx.status(files.length ? 'Getting your files ready\u2026' : 'Sending your report\u2026');
+      var ready = [];
+      var chain = files.reduce(function (p, x) { return p.then(function () { return prepare(ctx, x).then(function (r) { ready.push(r); }); }); }, Promise.resolve());
+      return chain.then(function () {
+        var sum = ready.reduce(function (s0, r) { return s0 + Math.floor(r.data.length * 3 / 4); }, 0);
+        if (sum > MAX_TOTAL) throw { user: 'Your files are still over 10 MB together after the photos were made smaller. Please go back and remove one.' };
+        return ready.reduce(function (p, r, i) {
+          return p.then(function () {
+            return crypto.subtle.digest('SHA-256', b64ToBytes(r.data)).then(function (h) {
+              var n = Math.ceil(r.data.length / PIECE_CHARS) || 1;
+              specs.push({ no: i + 1, name: r.name, size: Math.floor(r.data.length * 3 / 4), pieces: n, sha256: hex(h) });
+              var q = Promise.resolve();
+              for (var k = 0; k < n; k++) (function (k) {
+                q = q.then(function () {
+                  ctx.status('Sending file ' + (i + 1) + ' of ' + ready.length + (n > 1 ? ', part ' + (k + 1) + ' of ' + n : '') + '\u2026');
+                  return post({ form_type: 'incident_piece', upload_key: key, file_no: String(i + 1), piece_no: String(k + 1),
+                                data: r.data.slice(k * PIECE_CHARS, (k + 1) * PIECE_CHARS) }, 3);
+                });
+              })(k);
+              return q;
+            });
+          });
+        }, Promise.resolve());
+      }).then(function () {
+        ctx.status('Sending your report\u2026');
+        var payload = { report_id: id, upload_key: key, submitted: stamp(), fields: fields, files: specs, signature: ctx.signature };
+        return post({ form_type: 'incident_report', upload_key: key, report_id: id, payload: JSON.stringify(payload) }, 2);
+      }).then(function () {
+        var done = form.parentNode.querySelector('.wf-done[data-wf-for="' + form.id + '"]');
+        if (done) done.querySelector('[data-ir-next-email]').hidden = !fields.reporter_email;
+        return { number: id };
+      }).catch(function (e) { if (e && e.user) throw e; throw { user: 'Sorry, your report didn\u2019t go through. Your answers are still here, so please try again, or call the Town Clerk at 715-686-2123.' }; });
+    }
+
+    WF.setup(form, { checks: checks, submit: submit });
+    // the shared screens say "application"; this one is a report
+    function words() {
+      $$('[data-wf-send], p, .wf-status, .wf-receipt p', form.parentNode).forEach(function (n) {
+        if (n.children.length) return;
+        var t = n.textContent, u = t.replace(/Submit application/g, 'Submit report').replace(/Sending your application/g, 'Sending your report')
+          .replace(/your application/g, 'your report').replace(/Application number/g, 'Report number');
+        if (u !== t) n.textContent = u;
+      });
+    }
+    new MutationObserver(words).observe(form.parentNode, { childList: true, subtree: true, characterData: true });
+  }
+
+  (window.wfQueue = window.wfQueue || []).push(function (WF) {
+    var form = document.getElementById('wf-ir-form');
+    if (form) setup(WF, form);
+  });
+})();
+</script>
