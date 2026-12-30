@@ -79,7 +79,7 @@ check(title and title[0]["x0"] > (l + w) * IN, "the title and tag number stay ri
 panel_top = 11 * IN - (D.LAYOUT["panel"][1] + D.LAYOUT["panel"][3])
 check(panel_top > D.FOLD_IN * IN, "the certificate starts below the first fold, so it stays inside the folded page")
 
-check(abs(B["top"] - (0.28 + 0.75)) < 1e-6, "the return address and logo print 3/4 in lower than before (Dec 30)")
+check(abs(B["top"] - (0.28 + 0.5)) < 1e-6, "the return address and logo print 1/2 in lower than the Dec 28 layout (Dec 30)")
 addr_left = min(x["x0"] for x in found) / IN if found else 0
 old_left = D.window_on_page(D.LOWER_WINDOW)[0] + (D.LOWER_WINDOW[2] - (max(x["x1"] for x in found) - min(x["x0"] for x in found)) / IN) / 2
 check(abs(addr_left - (old_left - 0.5)) < 0.02, "the owner's address prints 1/2 in further left than before (Dec 30)")
