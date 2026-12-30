@@ -1,0 +1,770 @@
+"""
+incident_reports.py: incident reports from Town employees, officials and Fire Department members, from the
+website form to the Clerk's log. Built Dec 30, 2026 (Luke: "incident report form and log with the option to
+upload documentation up to 10MB"; filled in by staff, officials and volunteers, not the public).
+
+Where everything is (Records Archive > Documents > Internal Only > Incident Reports, private; the portal sync
+never publishes anything in an "Internal Only" folder):
+
+  Incident Report Log.xlsx       the log: one row per report
+  Incoming/                      what Make saves from the website form:
+                                   <upload_key>.json            the report itself (saved last)
+                                   <upload_key>-f<N>-p<M>.b64   piece M of attached file N, as base64 text
+                                 Make takes at most 5 MB per webhook call, so the form sends each file in pieces
+                                 of under 3.6 MB of text and this script joins them again.
+  Hub notes/                     notes the Clerk Hub saves (note-IR-...-<ms>.json): reviewed, closed, reopened,
+                                 a note, an insurance claim number. Each is filed in Hub notes/Processed.
+  Reports/<year>/<number>/       the report as a PDF, its answers as JSON, and every attached file
+  incidents-view.json            what the Clerk Hub's Incident reports section shows (written every run)
+
+Each run:
+  1. HUB NOTES from the Clerk Hub.
+  2. INTAKE: each report in Incoming whose pieces have all arrived (or that has waited 30 minutes for missing
+     ones) is checked, numbered, filed and added to the log.
+  3. EMAILS: the Clerk gets each new report in full; the person who reported it gets a receipt if they gave an
+     email address.
+  4. HUB VIEW.
+
+Reference numbers: IR-YYYYMMDD-NN (two digits at the end, Luke's rule for every workflow, Dec 27 2026). The form
+draws the two digits; if that number is already in the log, this script gives the report a free one and the
+receipt says so.
+
+PRIVACY: winclerk.github.io is a PUBLIC repo, so its Actions logs are public. This script never commits anything
+and prints report numbers only, never names or what happened.
+
+Runs from .github/workflows/incident_reports.yml. Env: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET
+(existing secrets). DRY_RUN=1 builds everything but sends and writes nothing. No Claude and no API keys other
+than the Town's own Microsoft app.
+"""
+
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import secrets
+import sys
+import urllib.parse
+from datetime import datetime, timedelta
+from html import escape
+
+import records_requests as R
+from records_requests import s, clean, clean_block, as_date, chicago_now, now_stamp, today, col_letter, cell
+
+# ── Settings ──────────────────────────────────────────────────────────
+DRIVE_ID = R.DRIVE_ID                                   # Records Archive > Documents
+BASE     = ["Internal Only", "Incident Reports"]
+LOG_NAME = "Incident Report Log.xlsx"
+SHEET    = "Reports"
+TABLE    = "IncidentReports"
+INCOMING, PROCESSED, REJECTED = "Incoming", "Processed", "Rejected"
+NOTES, NOTES_DONE = "Hub notes", "Processed"
+REPORTS  = "Reports"
+VIEW_FILE = "incidents-view.json"
+HUB_URL  = R.HUB_URL
+ALERT_TO = R.ALERT_TO
+
+MAX_FILES       = 5
+MAX_TOTAL_BYTES = 10 * 1024 * 1024       # "documentation up to 10MB" (Luke, Dec 30 2026), all files together
+MAX_PIECES      = 8                      # per file: 10 MB of base64 is about 3.7 pieces of 3.6 MB
+PIECE_WAIT_MIN  = 30                     # a report waits this long for pieces that haven't arrived
+REVIEW_DAYS     = 2                      # business days; the Hub shows a report as waiting after this
+
+STATUSES = ("New", "Reviewed", "Closed")
+ROLES = ("Town employee", "Town Board member or official", "Fire Department member", "Election worker",
+         "Volunteer", "Other")
+TYPES = ("Injury or illness", "Vehicle or equipment damage", "Damage to Town property",
+         "Damage to someone else's property", "Near miss or safety concern", "Other")
+HURT_WHO = ("Me", "Another Town worker or volunteer", "Someone from the public")
+TREATMENT = ("None needed", "First aid at the scene", "Clinic or doctor", "Emergency room", "Ambulance")
+YES_NO = ("Yes", "No")
+YES_NO_UNSURE = ("Yes", "No", "Not sure yet")
+FILE_KINDS = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png",
+              "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+
+COLUMNS = ["report_id", "received", "source", "status", "reporter_name", "reporter_role", "reporter_phone",
+           "reporter_email", "told", "incident_date", "incident_time", "location", "incident_types", "description",
+           "injured_who", "injured_name", "injury", "treatment", "work_missed", "damage", "vehicle_unit",
+           "property_owner", "police_called", "police_report", "witnesses", "actions_taken", "files",
+           "missing_files", "signed_name", "signed_how", "receipt_sent", "reviewed", "closed", "claim_number",
+           "notes", "folder_link", "intake_file"]
+
+GRAPH = R.GRAPH
+DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
+IR_ID = r"IR-\d{8}-\d{2,3}"
+ID_RE = re.compile(r"^" + IR_ID + r"$")
+KEY_RE = re.compile(r"^[A-Za-z0-9]{16}$")
+REPORT_NAME_RE = re.compile(r"^([A-Za-z0-9]{16})\.json$")
+PIECE_NAME_RE = re.compile(r"^([A-Za-z0-9]{16})-f([1-5])-p([1-8])\.b64$")
+NOTE_RE = re.compile(r"^note-(" + IR_ID + r")-(\d{1,15})\.json$")
+EMAIL_RE = R.EMAIL_RE
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+LIMITS = {"reporter_name": 120, "role_other": 80, "reporter_phone": 40, "reporter_email": 120, "told": 200,
+          "location": 300, "type_other": 120, "description": 4000, "injured_name": 120, "injury": 1000,
+          "damage": 1000, "vehicle_unit": 80, "property_owner": 300, "police_report": 120, "witnesses": 1000,
+          "actions_taken": 2000, "signed_name": 120, "note": 1000, "claim_number": 60}
+
+
+# ── Graph, pointed at Internal Only/Incident Reports ──────────────────
+def path_url(*parts):
+    return "/".join(urllib.parse.quote(p, safe="") for p in parts)
+
+
+class Graph(R.Graph):
+    def path(self, *parts):
+        return f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(*BASE, *parts)}:"
+
+    def ensure_folder(self, *parts):
+        if DRY_RUN or self.item(*parts):
+            return
+        if len(parts) > 1:
+            self.ensure_folder(*parts[:-1])
+        parent = self.path(*parts[:-1]) if len(parts) > 1 else f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(*BASE)}:"
+        r = self.send("POST", parent + "/children",
+                      json={"name": parts[-1], "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})
+        if not r.ok and r.status_code != 409:
+            r.raise_for_status()
+
+    def ensure_base(self):
+        if DRY_RUN:
+            return
+        for i in range(1, len(BASE) + 1):
+            if self.get(f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(*BASE[:i])}:").ok:
+                continue
+            parent = (f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(*BASE[:i - 1])}:" if i > 1
+                      else f"{GRAPH}/drives/{DRIVE_ID}/root")
+            r = self.send("POST", parent + "/children",
+                          json={"name": BASE[i - 1], "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})
+            if not r.ok and r.status_code != 409:
+                r.raise_for_status()
+
+    def move(self, item_id, *folder_parts):
+        if DRY_RUN:
+            return True
+        self.ensure_folder(*folder_parts)
+        dest = self.item(*folder_parts)
+        r = self.send("PATCH", f"{GRAPH}/drives/{DRIVE_ID}/items/{item_id}",
+                      json={"parentReference": {"id": dest["id"]}, "@microsoft.graph.conflictBehavior": "rename"})
+        return r.ok
+
+
+# ── The log (Incident Report Log.xlsx) ────────────────────────────────
+class Log:
+    """Rows as dicts, newest first. Writes single cells (so the Clerk's own edits in Excel are kept) and adds
+       new rows at the top."""
+
+    def __init__(self, g):
+        self.g = g
+        self.item = g.item(LOG_NAME)
+        if not self.item:
+            self.create()
+        self.url = f"{GRAPH}/drives/{DRIVE_ID}/items/{self.item['id']}" if self.item.get("id") else ""
+        self.headers, self.rows = list(COLUMNS), []
+        self.load()
+
+    def create(self):
+        from openpyxl import Workbook
+        from openpyxl.worksheet.table import Table, TableStyleInfo
+        wb = Workbook()
+        ws = wb.active
+        ws.title = SHEET
+        ws.append(COLUMNS)
+        ws.append([""] * len(COLUMNS))          # an Excel table needs one row; it is ignored
+        t = Table(displayName=TABLE, ref=f"A1:{col_letter(len(COLUMNS) - 1)}2")
+        t.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+        ws.add_table(t)
+        ws.freeze_panes = "B2"
+        for i in range(len(COLUMNS)):
+            ws.column_dimensions[col_letter(i)].width = 18
+        buf = io.BytesIO()
+        wb.save(buf)
+        print(f"Creating {LOG_NAME}")
+        self.item = self.g.upload([LOG_NAME], buf.getvalue(),
+                                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    def load(self):
+        from openpyxl import load_workbook
+        if not self.url:
+            return
+        wb = load_workbook(io.BytesIO(self.g.download(self.item["id"])), data_only=True)
+        vals = list(wb[SHEET].iter_rows(values_only=True)) if SHEET in wb.sheetnames else []
+        heads = [s(h) for h in vals[0]] if vals else []
+        self.rows = [{h: v for h, v in zip(heads, r)} for r in vals[1:]
+                     if any(x not in (None, "") for x in r) and s(r[0])]
+        self.headers = heads or list(COLUMNS)
+        missing = [c for c in COLUMNS if c not in self.headers]
+        if missing:
+            print(f" ! the log is missing {len(missing)} column(s); add them at the right end of the table: "
+                  + ", ".join(missing))
+
+    def patch(self, address, values):
+        if DRY_RUN:
+            return True
+        url = self.url + f"/workbook/worksheets/{urllib.parse.quote(SHEET)}/range(address='{address}')"
+        r = self.g.send("PATCH", url, json={"values": values})
+        if not r.ok:
+            print(f"   ! write {address} failed ({r.status_code})")
+        return r.ok
+
+    def find(self, rid):
+        return next((r for r in self.rows if s(r.get("report_id")) == rid), None)
+
+    def add_row(self, values):
+        row = [cell(values.get(h, "")) for h in self.headers]
+        if DRY_RUN:
+            print(f"   [dry run] would add log row {values.get('report_id')}")
+        else:
+            r = self.g.send("POST", self.url + f"/workbook/tables/{TABLE}/rows", json={"index": 0, "values": [row]})
+            r.raise_for_status()
+        self.rows.insert(0, dict(values))
+
+    def sheet_row(self, rid):
+        r = self.g.get(self.url + f"/workbook/tables/{TABLE}/columns/report_id")
+        r.raise_for_status()
+        for i, v in enumerate(r.json().get("values", [])):
+            if v and s(v[0]) == rid:
+                return i + 1
+        return None
+
+    def write(self, row, updates):
+        row.update(updates)
+        rid = s(row.get("report_id"))
+        if DRY_RUN:
+            print(f"   [dry run] would write {sorted(updates)} for {rid}")
+            return True
+        n = self.sheet_row(rid)
+        if not n:
+            print(f"   ! {rid}: row not found when writing back")
+            return False
+        ok = True
+        for col, value in updates.items():
+            if col not in self.headers:
+                ok = False
+                continue
+            ok &= self.patch(f"{col_letter(self.headers.index(col))}{n}", [[cell(value)]])
+        return ok
+
+
+# ── Checking a report ─────────────────────────────────────────────────
+def one_of(v, allowed):
+    t = clean(v, 80).lower()
+    return next((a for a in allowed if a.lower() == t), "")
+
+
+def many_of(v, allowed):
+    vals = v if isinstance(v, list) else re.split(r"[;\n]", s(v))
+    low = {s(x).lower() for x in vals}
+    return [a for a in allowed if a.lower() in low]
+
+
+def free_id(wanted, rows, on=None):
+    """The form's number if nobody has it yet, otherwise a free one for the same day."""
+    used = {s(r.get("report_id")) for r in rows}
+    if ID_RE.match(s(wanted)) and wanted not in used:
+        return wanted
+    m = re.match(r"^IR-(\d{8})-", s(wanted))
+    head = "IR-" + (m.group(1) if m else (on or today()).strftime("%Y%m%d")) + "-"
+    free = [f"{n:02d}" for n in range(100) if head + f"{n:02d}" not in used]
+    if not free:
+        free = [f"{n:03d}" for n in range(100, 1000) if head + f"{n:03d}" not in used]
+    return head + secrets.choice(free)
+
+
+def check_fields(f, signature=None):
+    """Returns (cleaned answers, problems)."""
+    problems = []
+    if not isinstance(f, dict):
+        return {}, ["no answers"]
+    if s(f.get("website")):
+        problems.append("the hidden box was filled in (a robot)")
+    o = {}
+    o["reporter_name"] = clean(f.get("reporter_name"), LIMITS["reporter_name"])
+    if not o["reporter_name"]:
+        problems.append("no name")
+    role = one_of(f.get("reporter_role"), ROLES)
+    if not role:
+        problems.append("no role")
+    other = clean(f.get("role_other"), LIMITS["role_other"])
+    o["reporter_role"] = f"Other: {other}" if role == "Other" and other else role
+    o["reporter_phone"] = clean(f.get("reporter_phone"), LIMITS["reporter_phone"])
+    if len(re.sub(r"\D", "", o["reporter_phone"])) < 10:
+        problems.append("no phone number")
+    o["reporter_email"] = clean(f.get("reporter_email"), LIMITS["reporter_email"])
+    if o["reporter_email"] and not EMAIL_RE.match(o["reporter_email"]):
+        problems.append("email address doesn't look right")
+    o["told"] = clean(f.get("told"), LIMITS["told"])
+    d = as_date(f.get("incident_date"))
+    if not d:
+        problems.append("no date")
+    elif d > today():
+        problems.append("the date is in the future")
+    o["incident_date"] = d.isoformat() if d else ""
+    t = clean(f.get("incident_time"), 5)
+    o["incident_time"] = t if TIME_RE.match(t) else ""
+    o["location"] = clean_block(f.get("location"), LIMITS["location"])
+    if not o["location"]:
+        problems.append("no location")
+    types = many_of(f.get("incident_types"), TYPES)
+    tother = clean(f.get("type_other"), LIMITS["type_other"])
+    if "Other" in types and tother:
+        types = [x for x in types if x != "Other"] + [f"Other: {tother}"]
+    if not types:
+        problems.append("no kind of incident checked")
+    o["incident_types"] = "; ".join(types)
+    o["description"] = clean_block(f.get("description"), LIMITS["description"])
+    if not o["description"]:
+        problems.append("no description")
+    hurt = any(x.startswith("Injury") for x in types)
+    o["injured_who"] = one_of(f.get("injured_who"), HURT_WHO) if hurt else ""
+    o["injured_name"] = clean(f.get("injured_name"), LIMITS["injured_name"]) if hurt else ""
+    if o["injured_who"] == "Me":
+        o["injured_name"] = o["reporter_name"]
+    o["injury"] = clean_block(f.get("injury"), LIMITS["injury"]) if hurt else ""
+    o["treatment"] = one_of(f.get("treatment"), TREATMENT) if hurt else ""
+    o["work_missed"] = one_of(f.get("work_missed"), YES_NO_UNSURE) if hurt else ""
+    if hurt and not o["injured_who"]:
+        problems.append("injury checked, but not who was hurt")
+    if hurt and not o["injury"]:
+        problems.append("injury checked, but no description of the injury")
+    damage = any("damage" in x.lower() for x in types)
+    o["damage"] = clean_block(f.get("damage"), LIMITS["damage"]) if damage else ""
+    o["vehicle_unit"] = clean(f.get("vehicle_unit"), LIMITS["vehicle_unit"]) if damage else ""
+    o["property_owner"] = clean_block(f.get("property_owner"), LIMITS["property_owner"]) if damage else ""
+    if damage and not o["damage"]:
+        problems.append("damage checked, but nothing says what was damaged")
+    o["police_called"] = one_of(f.get("police_called"), YES_NO)
+    o["police_report"] = clean(f.get("police_report"), LIMITS["police_report"]) if o["police_called"] == "Yes" else ""
+    o["witnesses"] = clean_block(f.get("witnesses"), LIMITS["witnesses"])
+    o["actions_taken"] = clean_block(f.get("actions_taken"), LIMITS["actions_taken"])
+    if f.get("true_ack") not in (True, "Yes", "yes", "on", "true"):
+        problems.append("the statement wasn't checked")
+    sig = signature if isinstance(signature, dict) else {}
+    drawn = s(sig.get("method")) == "drawn" and bool(s(sig.get("png")))
+    o["signed_name"] = o["reporter_name"] if drawn else clean(sig.get("name") or f.get("signed_name"), LIMITS["signed_name"])
+    o["signed_how"] = "Drawn" if drawn else ("Typed" if o["signed_name"] else "")
+    if not o["signed_name"]:
+        problems.append("not signed")
+    return o, problems
+
+
+# ── Files ─────────────────────────────────────────────────────────────
+def kind_of(data):
+    """The file's real type from its first bytes (not from its name)."""
+    if data[:5] == b"%PDF-":
+        return "pdf"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"PK\x03\x04" and b"word/" in data[:4000]:
+        return "docx"
+    return ""
+
+
+def file_name(n, name, kind):
+    stem = R.safe_filename(re.sub(r"\.[A-Za-z0-9]{1,5}$", "", s(name)))[:80] or "file"
+    return f"{n:02d}-{stem}.{kind}"
+
+
+def join_file(spec, pieces):
+    """spec: the form's description of one file. pieces: {piece number: base64 text}. Returns (bytes, problem)."""
+    try:
+        count = int(spec.get("pieces"))
+    except (TypeError, ValueError):
+        return None, "piece count missing"
+    if not 1 <= count <= MAX_PIECES:
+        return None, "too many pieces"
+    missing = [p for p in range(1, count + 1) if p not in pieces]
+    if missing:
+        return None, f"{len(missing)} of {count} piece(s) never arrived"
+    try:
+        data = base64.b64decode("".join(re.sub(r"\s+", "", pieces[p]) for p in range(1, count + 1)), validate=True)
+    except (ValueError, TypeError):
+        return None, "the file didn't come through whole"
+    want = s(spec.get("sha256")).lower()
+    if want and hashlib.sha256(data).hexdigest() != want:
+        return None, "the file didn't come through whole"
+    if not kind_of(data):
+        return None, "not a PDF, photo or Word file"
+    return data, ""
+
+
+# ── The report as a PDF (the record to print or send to the insurance agent) ──
+def report_pdf(row):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import LETTER
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    teal, gold = colors.HexColor("#193C3C"), colors.HexColor("#A59664")
+    st = {"k": ParagraphStyle("k", fontName="Helvetica-Bold", fontSize=8, textColor=gold, leading=11),
+          "h": ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=18, textColor=teal, leading=22),
+          "sub": ParagraphStyle("sub", fontName="Helvetica", fontSize=10, textColor=colors.HexColor("#444444"), leading=13),
+          "lab": ParagraphStyle("lab", fontName="Helvetica-Bold", fontSize=9, textColor=teal, leading=12),
+          "val": ParagraphStyle("val", fontName="Helvetica", fontSize=9.5, leading=12.5)}
+
+    def para(t, style="val"):
+        return Paragraph(escape(s(t)).replace("\n", "<br/>") or "&nbsp;", st[style])
+
+    def section(title, pairs):
+        rows = [[para(a, "lab"), para(b)] for a, b in pairs if s(b)]
+        if not rows:
+            return []
+        t = Table(rows, colWidths=[1.8 * inch, 4.9 * inch])
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOX", (0, 0), (-1, -1), 0.75, gold),
+                               ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D9D2BF")),
+                               ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F5F2EC")),
+                               ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+        return [Spacer(1, 10), para(title.upper(), "k"), Spacer(1, 3), t]
+
+    r = row
+    when = R.long_date(r.get("incident_date")) + (f" at {nice_time(r.get('incident_time'))}" if s(r.get("incident_time")) else "")
+    story = [para("TOWN OF WINCHESTER, VILAS COUNTY, WISCONSIN", "k"), para("Incident Report " + s(r.get("report_id")), "h"),
+             para(f"Received {s(r.get('received'))} ({s(r.get('source')) or 'Online'}). Internal record: not for public posting.", "sub")]
+    story += section("Reported by", [("Name", r.get("reporter_name")), ("Role", r.get("reporter_role")),
+                                     ("Phone", r.get("reporter_phone")), ("Email", r.get("reporter_email")),
+                                     ("Who they told", r.get("told"))])
+    story += section("What happened", [("When", when), ("Where", r.get("location")), ("Kind", r.get("incident_types")),
+                                       ("What happened", r.get("description"))])
+    story += section("Injury or illness", [("Who was hurt", r.get("injured_who")), ("Name", r.get("injured_name")),
+                                           ("The injury", r.get("injury")), ("Treatment", r.get("treatment")),
+                                           ("Missed work", r.get("work_missed"))])
+    story += section("Damage", [("What was damaged", r.get("damage")), ("Vehicle or unit", r.get("vehicle_unit")),
+                                ("Owner (not the Town)", r.get("property_owner"))])
+    story += section("Other details", [("Police or sheriff called", r.get("police_called")),
+                                       ("Their report number", r.get("police_report")), ("Witnesses", r.get("witnesses")),
+                                       ("Done since / could prevent it", r.get("actions_taken")),
+                                       ("Files attached", r.get("files")), ("Files that didn't arrive", r.get("missing_files"))])
+    story += section("Statement", [("Statement", "The person reporting checked: \u201cThe information in this report is true "
+                                                 "and complete to the best of my knowledge.\u201d"),
+                                   ("Signed", f"{s(r.get('signed_name'))} ({s(r.get('signed_how')).lower()} signature)")])
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=LETTER, leftMargin=0.9 * inch, rightMargin=0.9 * inch, topMargin=0.8 * inch,
+                      bottomMargin=0.8 * inch, title="Incident Report " + s(r.get("report_id"))).build(story)
+    return buf.getvalue()
+
+
+# ── 1. Hub notes ──────────────────────────────────────────────────────
+def process_notes(g, log, results):
+    for it in sorted(g.children(NOTES), key=lambda x: x.get("name", "")):
+        name = it.get("name", "")
+        if "file" not in it:
+            continue
+        m = NOTE_RE.match(name)
+        if not m:
+            print("   skipping a note with an unexpected name")
+            g.move(it["id"], NOTES, NOTES_DONE)
+            continue
+        rid = m.group(1)
+        try:
+            note = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+        except Exception:
+            note = {}
+        row = log.find(rid)
+        result = apply_note(log, row, note) if row else "No such report in the log."
+        print(f" Hub note for {rid}: {result.split('.')[0]}")
+        results.insert(0, {"report_id": rid, "at": now_stamp(), "result": result, "note": name})
+        g.move(it["id"], NOTES, NOTES_DONE)
+
+
+def apply_note(log, row, note):
+    kind = s(note.get("kind"))
+    stamp = now_stamp()
+    text = clean_block(note.get("note"), LIMITS["note"])
+    notes = s(row.get("notes"))
+    add = (lambda t: (notes + "\n" if notes else "") + f"{stamp}: {t}")
+    if kind == "reviewed":
+        upd = {"status": "Reviewed", "reviewed": stamp}
+        if text:
+            upd["notes"] = add(text)
+        log.write(row, upd)
+        return "Marked reviewed."
+    if kind == "closed":
+        upd = {"status": "Closed", "closed": stamp}
+        if not s(row.get("reviewed")):
+            upd["reviewed"] = stamp
+        claim = clean(note.get("claim_number"), LIMITS["claim_number"])
+        if claim:
+            upd["claim_number"] = claim
+        if text:
+            upd["notes"] = add(text)
+        log.write(row, upd)
+        return "Closed."
+    if kind == "reopen":
+        log.write(row, {"status": "Reviewed" if s(row.get("reviewed")) else "New", "closed": "",
+                        "notes": add("Reopened" + (f": {text}" if text else ""))})
+        return "Reopened."
+    if kind == "note":
+        upd = {}
+        claim = clean(note.get("claim_number"), LIMITS["claim_number"])
+        if claim:
+            upd["claim_number"] = claim
+        if text:
+            upd["notes"] = add(text)
+        if not upd:
+            return "Nothing to add."
+        log.write(row, upd)
+        return "Note added."
+    return "Unknown kind of note; nothing changed."
+
+
+# ── 2. Intake ─────────────────────────────────────────────────────────
+def received_at(item):
+    t = s(item.get("createdDateTime"))
+    try:
+        return datetime.strptime(t[:19], "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return datetime.utcnow()
+
+
+def intake(g, log, alerts):
+    items = [i for i in g.children(INCOMING) if "file" in i]
+    reports = {}
+    pieces = {}
+    for it in items:
+        name = it.get("name", "")
+        m = REPORT_NAME_RE.match(name)
+        if m:
+            reports[m.group(1)] = it
+            continue
+        m = PIECE_NAME_RE.match(name)
+        if m:
+            pieces.setdefault(m.group(1), {}).setdefault(int(m.group(2)), {})[int(m.group(3))] = it
+            continue
+        print("   an unexpected file in Incoming goes to Rejected")
+        g.move(it["id"], INCOMING, REJECTED)
+    now = datetime.utcnow()
+    for key, it in sorted(reports.items(), key=lambda kv: kv[1].get("createdDateTime", "")):
+        try:
+            raw = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+        except Exception:
+            raw = None
+        if not isinstance(raw, dict) or not isinstance(raw.get("fields"), dict):
+            print("   a report that couldn't be read goes to Rejected")
+            g.move(it["id"], INCOMING, REJECTED)
+            continue
+        specs = [f for f in (raw.get("files") or []) if isinstance(f, dict)][:MAX_FILES]
+        have = pieces.get(key, {})
+        waiting = any(len(have.get(i + 1, {})) < int(s(sp.get("pieces")) or 0) for i, sp in enumerate(specs))
+        if waiting and now - received_at(it) < timedelta(minutes=PIECE_WAIT_MIN):
+            print(f"   a report is waiting for its files to finish arriving")
+            continue
+        take_report(g, log, alerts, key, it, raw, specs, have)
+    # pieces whose report never came: kept a day, then filed in Rejected
+    for key, files in pieces.items():
+        if key in reports:
+            continue
+        for fn in files.values():
+            for p in fn.values():
+                if now - received_at(p) > timedelta(hours=24):
+                    g.move(p["id"], INCOMING, REJECTED)
+
+
+def take_report(g, log, alerts, key, it, raw, specs, have):
+    fields, problems = check_fields(raw.get("fields"), raw.get("signature"))
+    if problems:
+        print(f"   a report was refused ({len(problems)} problem(s)); it goes to Rejected")
+        alerts.append(("Refused", "", "A report from the website was refused: " + "; ".join(problems)
+                       + ". It is in Incident Reports/Incoming/Rejected."))
+        g.move(it["id"], INCOMING, REJECTED)
+        return
+    wanted = s(raw.get("report_id"))
+    rid = free_id(wanted, log.rows)
+    renumbered = rid != wanted
+    year = (as_date(raw.get("submitted")) or today()).year
+    folder = [REPORTS, str(year), rid]
+    g.ensure_folder(*folder)
+    saved, missing, total = [], [], 0
+    for n, spec in enumerate(specs, start=1):
+        label = R.safe_filename(spec.get("name"))[:80] or f"file {n}"
+        texts = {}
+        for p, pit in sorted(have.get(n, {}).items()):
+            try:
+                texts[p] = g.download(pit["id"]).decode("ascii", "ignore")
+            except Exception:
+                pass
+        data, why = join_file(spec, texts)
+        if data is not None and total + len(data) > MAX_TOTAL_BYTES:
+            data, why = None, "over the 10 MB total"
+        if data is None:
+            missing.append(f"{label} ({why})")
+            continue
+        total += len(data)
+        kind = kind_of(data)
+        fname = file_name(n, spec.get("name"), kind)
+        g.upload(folder + [fname], data, FILE_KINDS[kind])
+        saved.append(f"{fname} ({size_text(len(data))})")
+    row = dict(fields)
+    row.update({"report_id": rid, "received": s(raw.get("submitted"))[:16] or now_stamp(), "source": "Online",
+                "status": "New", "files": "; ".join(saved), "missing_files": "; ".join(missing),
+                "intake_file": key})
+    try:
+        folder_item = g.item(*folder) or {}
+        row["folder_link"] = s(folder_item.get("webUrl"))
+    except Exception:
+        row["folder_link"] = ""
+    g.upload(folder + [f"{rid}-answers.json"],
+             json.dumps({"report_id": rid, "form_number": wanted, "fields": fields, "files": saved,
+                         "missing_files": missing, "received": row["received"]}, indent=1).encode("utf-8"),
+             "application/json")
+    sig = raw.get("signature") if isinstance(raw.get("signature"), dict) else {}
+    if fields["signed_how"] == "Drawn":
+        try:
+            png = base64.b64decode(s(sig.get("png")), validate=True)
+            if kind_of(png) == "png" and len(png) < 500_000:
+                g.upload(folder + [f"{rid}-signature.png"], png, "image/png")
+        except (ValueError, TypeError):
+            pass
+    try:
+        g.upload(folder + [f"{rid}-report.pdf"], report_pdf(row), "application/pdf")
+    except Exception as e:
+        print(f"   ! the PDF couldn't be made ({type(e).__name__}); the answers are saved")
+    log.add_row(row)
+    print(f" Logged {rid}" + (" (renumbered)" if renumbered else "") + f": {len(saved)} file(s)"
+          + (f", {len(missing)} missing" if missing else ""))
+    alerts.append(("New report", rid, "Renumbered from " + wanted if renumbered else ""))
+    if row["reporter_email"]:
+        send_receipt(g, log, row, wanted if renumbered else "")
+    g.move(it["id"], INCOMING, PROCESSED)
+    for fn in have.values():
+        for p in fn.values():
+            g.delete(p["id"])
+
+
+def nice_time(t):
+    """14:30 -> 2:30 PM (the form's time box gives 24-hour times)."""
+    m = TIME_RE.match(s(t))
+    if not m:
+        return s(t)
+    h, mi = int(s(t).split(":")[0]), s(t).split(":")[1]
+    return f"{(h % 12) or 12}:{mi} {'AM' if h < 12 else 'PM'}"
+
+
+def size_text(n):
+    return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+# ── 3. Emails ─────────────────────────────────────────────────────────
+def wrap(headline, body_html):
+    return R.wrap(headline, body_html).replace(">Public Records Request<", ">Incident Report<")
+
+
+def summary_html(row):
+    def line(label, key):
+        v = s(row.get(key))
+        return (f'<tr><td style="padding:4px 10px 4px 0;color:#193C3C;font-weight:700;vertical-align:top;white-space:nowrap;">'
+                f'{escape(label)}</td><td style="padding:4px 0;">{escape(v).replace(chr(10), "<br>")}</td></tr>') if v else ""
+    when = R.short_date(row.get("incident_date")) + (f" at {nice_time(row.get('incident_time'))}" if s(row.get("incident_time")) else "")
+    return ('<table style="border-collapse:collapse;font-size:14px;margin:8px 0;">'
+            + line("Reported by", "reporter_name") + line("Role", "reporter_role") + line("Phone", "reporter_phone")
+            + line("Email", "reporter_email") + line("Told", "told")
+            + (f'<tr><td style="padding:4px 10px 4px 0;color:#193C3C;font-weight:700;">When</td><td>{escape(when)}</td></tr>' if when else "")
+            + line("Where", "location") + line("Kind", "incident_types") + line("What happened", "description")
+            + line("Who was hurt", "injured_who") + line("Name", "injured_name") + line("Injury", "injury")
+            + line("Treatment", "treatment") + line("Missed work", "work_missed") + line("Damage", "damage")
+            + line("Vehicle or unit", "vehicle_unit") + line("Owner", "property_owner") + line("Police called", "police_called")
+            + line("Police report", "police_report") + line("Witnesses", "witnesses") + line("Done since", "actions_taken")
+            + line("Files", "files") + line("Didn't arrive", "missing_files") + "</table>")
+
+
+def send_receipt(g, log, row, old_number):
+    rid = s(row.get("report_id"))
+    first = s(row.get("reporter_name")).split(" ")[0] or "there"
+    renum = (f"<p>The website showed {escape(old_number)}, but another report had that number, so yours is "
+             f"<strong>{escape(rid)}</strong>.</p>" if old_number else "")
+    files = s(row.get("files"))
+    body = (f"<p>Hi {escape(first)},</p><p>The Clerk&#8217;s office received your incident report "
+            f"<strong>{escape(rid)}</strong>.</p>{renum}"
+            + (f"<p>Files received: {escape(files)}.</p>" if files else "")
+            + (f"<p>These files didn&#8217;t come through: {escape(s(row.get('missing_files')))}. Please email them to "
+               f"{R.CLERK_EMAIL} with your report number.</p>" if s(row.get("missing_files")) else "")
+            + "<p>The Clerk reviews every report and will contact you if anything else is needed. If you were hurt and "
+              "haven&#8217;t told your supervisor or the Clerk yet, please call 715-686-2123.</p>" + R.signature())
+    ok = g.send_mail(s(row.get("reporter_email")), f"Incident report {rid} received", wrap("Incident report received", body))
+    if ok:
+        log.write(row, {"receipt_sent": now_stamp()})
+
+
+def clerk_email(g, log, alerts):
+    if not alerts:
+        return
+    lis = []
+    new = [rid for a, rid, _ in alerts if a == "New report"]
+    for a, rid, text in alerts:
+        row = log.find(rid) if rid else None
+        if a == "New report" and row:
+            link = s(row.get("folder_link"))
+            hurt = s(row.get("injured_who"))
+            flag = ("<p style=\"margin:4px 0;color:#7a3b00;\"><strong>Someone was hurt.</strong> The Town&#8217;s insurance "
+                    "agent may need to hear about it soon (Policy section 5.2).</p>" if hurt else "")
+            lis.append(f'<li style="margin-bottom:16px;"><strong>Incident report {escape(rid)}</strong>'
+                       + (f" <span style=\"color:#7a5a00;\">({escape(text)})</span>" if text else "")
+                       + flag + summary_html(row)
+                       + (f'<p style="margin:4px 0;"><a href="{escape(link)}" style="color:#00505A;">Open its folder</a> '
+                          "(report PDF, answers and files)</p>" if link else "") + "</li>")
+        else:
+            lis.append(f'<li style="margin-bottom:8px;"><strong>{escape(a)}</strong>: {escape(text)}</li>')
+    html = wrap(f"{len(new)} new incident report(s)" if new else "Incident reports",
+                f'<ul style="padding-left:20px;">{"".join(lis)}</ul>'
+                f"<p>{R.button(HUB_URL, 'Open the Clerk Hub (Incident reports)')}</p>")
+    subj = (f"New incident report {new[0]}" if len(new) == 1 and len(alerts) == 1
+            else f"Incident reports: {len(alerts)} item(s)")
+    g.send_mail(ALERT_TO, subj, html)
+
+
+# ── 4. What the Hub shows ─────────────────────────────────────────────
+VIEW_FIELDS = [c for c in COLUMNS if c != "intake_file"]
+
+
+def write_view(g, log, results):
+    old = {}
+    it = g.item(VIEW_FILE)
+    if it and it.get("id"):
+        try:
+            old = json.loads(g.download(it["id"]).decode("utf-8"))
+        except Exception:
+            old = {}
+    cal = R.Calendar()
+    rows = []
+    for r in log.rows[:300]:
+        v = {k: s(r.get(k)) for k in VIEW_FIELDS}
+        d = as_date(r.get("incident_date"))
+        v["incident_date"] = d.isoformat() if d else v["incident_date"]
+        rec = as_date(r.get("received"))
+        if rec and v["status"] == "New":
+            v["review_by"] = cal.day_n(rec, REVIEW_DAYS).isoformat()
+        rows.append(v)
+    kept = [x for x in (old.get("results") or []) if isinstance(x, dict)]
+    view = {"generated": now_stamp(), "reports": rows, "results": (results + kept)[:60],
+            "log_link": s((log.item or {}).get("webUrl")),
+            "max_total_mb": MAX_TOTAL_BYTES // (1024 * 1024), "max_files": MAX_FILES}
+    g.upload([VIEW_FILE], json.dumps(view, indent=1).encode("utf-8"), "application/json")
+
+
+def main():
+    print("Incident reports run" + (" (dry run)" if DRY_RUN else ""))
+    g = Graph()
+    g.ensure_base()
+    for parts in ([INCOMING], [INCOMING, PROCESSED], [INCOMING, REJECTED], [NOTES], [NOTES, NOTES_DONE], [REPORTS]):
+        g.ensure_folder(*parts)
+    log = Log(g)
+    alerts, results = [], []
+    steps = (("hub notes", lambda: process_notes(g, log, results)),
+             ("intake", lambda: intake(g, log, alerts)),
+             ("clerk email", lambda: clerk_email(g, log, alerts)),
+             ("hub view", lambda: write_view(g, log, results)))
+    failed = False
+    for name, fn in steps:
+        try:
+            fn()
+        except Exception as e:          # keep going; one bad step shouldn't stop the rest
+            failed = True
+            print(f" ! {name} failed: {type(e).__name__}")
+    print("Done")
+    if failed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
