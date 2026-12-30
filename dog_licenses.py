@@ -1524,6 +1524,11 @@ LOWER_WINDOW = (0.875, ENVELOPE_H - 0.5 - 1.125, 4.5, 1.125)
 PAGE_SHIFT_X = (9.5 - 8.5) / 2          # the folded page sits in the middle, left to right
 PAGE_DROP_Y = ENVELOPE_H - FOLD_IN      # and rests on the bottom of the envelope
 SLIDE_IN = 0.5                          # the page can slide this far either way, so text keeps clear
+# Moves from Luke's test print in his envelopes (Dec 30, 2026): "the winchester header/logo need to
+# be down about 3/4 inch and the to: address needs to be shifted left about 1/2 inch".
+# Added to where the parts printed before; change these if a later test print is still off.
+HEADER_DOWN_IN = 0.75                   # return address and logo, down
+TO_LEFT_IN = 0.5                        # owner's address, left
 
 
 def window_on_page(win):
@@ -1587,6 +1592,7 @@ def window_header(c, r, yr):
     x = ul + (uw - (lw_in + gap + tw)) / 2
     y = max(0.28, ut + (uh - lh_in) / 2)            # top of the block, inches from the top of the page;
                                                     # most printers leave the outer 1/4 in blank
+    y += HEADER_DOWN_IN                             # Luke's test print, Dec 30
     if lw_in:
         c.drawImage(ImageReader(logo), x * inch, H - (y + lh_in) * inch, lw_in * inch, lh_in * inch, mask="auto")
     for i, (f, col, t) in enumerate(ret):
@@ -1621,7 +1627,7 @@ def window_header(c, r, yr):
         size = max(8, size * TO_MAX_WIDTH_IN / widest)
         widest = max(stringWidth(t, "Helvetica", size) for t in lines) / inch
     lead = TO_LEADING * size / TO_SIZE
-    x = ll + (lw - widest) / 2
+    x = max(0.3, ll + (lw - widest) / 2 - TO_LEFT_IN)   # Luke's test print, Dec 30; never past the printable edge
     cap = 0.72 * size                               # Helvetica's capital height
     first = (lt + lh / 2) * inch + cap / 2 - (len(lines) - 1) * lead / 2
     c.setFont("Helvetica", size); c.setFillColor(black)
