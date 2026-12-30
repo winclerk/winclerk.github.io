@@ -1,4 +1,4 @@
-"""Checks: every dog certificate fits the Town's double-window #10 envelope (Dec 28, 2026).
+"""Checks: every dog certificate fits the Town's double-window #10 envelope (Dec 28, 2026; moved Dec 30).
 No network. Run: python tools/test_cert_window.py"""
 import io
 import os
@@ -40,6 +40,7 @@ worst = dict(base, **dict(mail, mail_address1="12345 North Winchester Lake Shore
 
 def lower_window():
     l, t, w, h = D.window_on_page(D.LOWER_WINDOW)
+    l -= D.TO_LEFT_IN                     # Luke's Dec 30 test print: address 1/2 in further left
     return (l + D.SLIDE_IN) * IN, t * IN, (l + w - D.SLIDE_IN) * IN, (t + h) * IN   # x0, top, x1, bottom
 
 
@@ -67,15 +68,23 @@ ok, found = in_window(ws, ["Bea Snow", "PO Box 9", "Naples, FL 34102"])
 check(ok, "Mail it to me: name and mailing address sit inside the lower window")
 check(ok and centred_left_aligned(found), "the address lines are left-aligned and the block is centered both ways")
 l, t, w, h = D.window_on_page(D.UPPER_WINDOW)
+t += D.HEADER_DOWN_IN                     # Luke's Dec 30 test print: header 3/4 in further down
 B = D.RETURN_BOX
 check(l + D.SLIDE_IN <= B["left"] and B["right"] <= l + w - D.SLIDE_IN and t <= B["top"] and B["bottom"] <= t + h
       and B["top"] >= 0.25, "the return address fits the upper window and stays clear of the paper's edge")
-ret = [x for x in ws if x["text"] in ("TOWN OF WINCHESTER", "7228 County Hwy W", "Winchester, WI 54557") and x["top"] < 1.2 * IN]
+ret = [x for x in ws if x["text"] in ("TOWN OF WINCHESTER", "7228 County Hwy W", "Winchester, WI 54557") and x["top"] < 2.0 * IN]
 check(len(ret) == 3, "the return address reads Town of Winchester, 7228 County Hwy W, Winchester, WI 54557")
 title = [x for x in ws if "Dog License" in x["text"] and x["top"] < D.FOLD_IN * IN]
 check(title and title[0]["x0"] > (l + w) * IN, "the title and tag number stay right of the upper window")
 panel_top = 11 * IN - (D.LAYOUT["panel"][1] + D.LAYOUT["panel"][3])
 check(panel_top > D.FOLD_IN * IN, "the certificate starts below the first fold, so it stays inside the folded page")
+
+check(abs(B["top"] - (0.28 + 0.75)) < 1e-6, "the return address and logo print 3/4 in lower than before (Dec 30)")
+addr_left = min(x["x0"] for x in found) / IN if found else 0
+old_left = D.window_on_page(D.LOWER_WINDOW)[0] + (D.LOWER_WINDOW[2] - (max(x["x1"] for x in found) - min(x["x0"] for x in found)) / IN) / 2
+check(abs(addr_left - (old_left - 0.5)) < 0.02, "the owner's address prints 1/2 in further left than before (Dec 30)")
+check(B["bottom"] * IN < min(x["top"] for x in found), "the return address stays above the owner's address")
+check(min(x["x0"] for x in ws) >= 0.25 * IN and min(x["top"] for x in ws) >= 0.25 * IN, "no text within 1/4 in of the paper's left or top edge")
 
 # 2. no mailing address: home address in the window
 pdf = D.build_certificate(dict(base))
