@@ -58,6 +58,26 @@ Modules (copied from the records request route, modules 93, 95, 99, 96, 101):
 Every value that goes into a file path is limited by the filter to letters and digits, so nothing can reach
 another folder.
 
+### Route C: "Incident chat notice" (added Dec 31, 2026)
+
+Posts each new report, and each Clerk Hub change (reviewed, closed, reopened, a note or claim number), to the
+"Incident Reports" group chat in Teams, with the report PDF attached. incident_reports.py builds the message and
+only calls this route from 8 AM to 6 PM Central; outside those hours the posts wait in
+Internal Only/Incident Reports/chat-queue.json for the first run after 8 AM.
+
+Filter:
+- `{{2.form_type}}` equals `incident_chat_notice`
+- `{{2.report_id}}` matches `^IR-\d{8}-\d{2,3}$`
+- `{{2.message_html}}` exists
+
+Modules:
+1. Microsoft Teams "Send a Message" (Clerk Microsoft connection, Chat Message, the Incident Reports chat
+   `19:322faddeaf844e4d8bce28923e6e62e4@thread.v2`), HTML `{{2.message_html}}`, attachment `{{2.pdf_url}}`.
+2. Webhook response 200, body `{"ok":true}`.
+- Error handler on step 1 (the attachment didn't take): the same message without the attachment (it still links
+  the PDF), then a webhook response 200 `{"ok":true,"attached":false}`. Its own error handler: webhook response 500
+  `{"ok":false}`, so the post stays in the queue and is tried again next run.
+
 ## Order of steps
 
 1. Merge the pull request. The first run creates Internal Only/Incident Reports and its folders and the log.

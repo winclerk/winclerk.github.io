@@ -7,7 +7,8 @@ name: Incident reports
 #  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started, which covers the
 #    Clerk Hub's buttons and Make's hourly Portal sync schedule.
 #  - It also runs every hour on weekdays during the work day, so a report whose files arrived late is
-#    still logged.
+#    still logged, and at 8:20 AM on weekends, so Teams posts held overnight go out in the morning
+#    (Teams posts only go out 8 AM to 6 PM Central; incident_reports.py holds the rest).
 # Runs never overlap. Nothing is committed and logs show report numbers only (public repo).
 # No Claude and no credits.
 
@@ -18,6 +19,7 @@ on:
     types: [requested]
   schedule:
     - cron: '20 12-23 * * 1-5'
+    - cron: '20 14 * * 0,6'
 
 concurrency:
   group: incident-reports
