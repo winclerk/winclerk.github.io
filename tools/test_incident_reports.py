@@ -181,13 +181,48 @@ check("after 30 minutes it is logged, with the missing file named",
       log2.rows and "never arrived" in log2.rows[0]["missing_files"] and log2.rows[0]["files"] == "")
 I.datetime = real
 
-# a refused report
+# a report with a missing answer is logged anyway, with its problems (Luke, Dec 31 2026)
 g3, log3, al3 = FakeGraph(), FakeLog(), []
 submission(g3, "C" * 16, "IR-20261230-12", [], fields=dict(FIELDS, description=""))
 with quiet:
     I.intake(g3, log3, al3)
-check("a report with problems goes to Rejected and the Clerk is told", not log3.rows
-      and any(k[:2] == (I.INCOMING, I.REJECTED) for k in g3.files) and al3 and al3[0][0] == "Refused")
+check("a report with a problem is logged with the problem named, and the Clerk is told",
+      log3.rows and log3.rows[0]["problems"] == "no description" and log3.rows[0]["status"] == "New"
+      and al3 and al3[0][0] == "New report")
+with quiet:
+    I.clerk_email(g3, log3, al3)
+check("the Clerk's email says what's missing", "Something&#8217;s missing" in g3.mail[-1][2] and "no description" in g3.mail[-1][2])
+g3r, log3r = FakeGraph(), FakeLog()
+submission(g3r, "R" * 16, "IR-20261230-15", [], fields=dict(FIELDS, website="http://spam"))
+with quiet:
+    I.intake(g3r, log3r, [])
+check("a robot's report is still refused", not log3r.rows and any(k[:2] == (I.INCOMING, I.REJECTED) for k in g3r.files))
+
+# Dec 31 2026: "Other" with the word damage in its text, and nothing else checked, is not a damage report
+derek = dict(FIELDS, incident_types=["Other"], type_other="Possible paint chip damage to a resident's vehicle",
+             injured_who="", injury="", treatment="", work_missed="", damage="")
+o, p = I.check_fields(derek, {"method": "typed", "name": "D"})
+check("words typed under Other don't make it a damage or injury report", p == [] and o["damage"] == "" and
+      o["incident_types"].startswith("Other: Possible paint chip damage"))
+o, p = I.check_fields(dict(derek, incident_types=["Other", "Vehicle or equipment damage"]), {"method": "typed", "name": "D"})
+check("a damage box checked still needs what was damaged", "damage checked, but nothing says what was damaged" in p)
+
+# a report an older version refused, still in Incoming/Rejected, is logged once, with no receipt
+g7, log7, al7 = FakeGraph(), FakeLog(), []
+submission(g7, "K" * 16, "IR-20261231-34", [("photo.pdf", pdf(300))], fields=derek)
+for k in [k for k in g7.files if k[0] == I.INCOMING and len(k) == 2]:
+    g7.files[(I.INCOMING, I.REJECTED, k[-1])] = g7.files.pop(k)
+g7.put([I.INCOMING, I.REJECTED, "S" * 16 + ".json"], json.dumps({"fields": dict(FIELDS, website="x"), "files": []}).encode())
+with quiet:
+    I.intake(g7, log7, al7)
+check("a report refused before is logged with its number and file", log7.rows and log7.rows[0]["report_id"] == "IR-20261231-34"
+      and log7.rows[0]["files"].startswith("01-photo.pdf") and log7.rows[0]["problems"] == "")
+check("no receipt goes out for it", not any(to == "pat@example.com" for to, _, _ in g7.mail))
+check("it moves to Processed; the robot's stays in Rejected",
+      (I.INCOMING, I.PROCESSED, "K" * 16 + ".json") in g7.files and (I.INCOMING, I.REJECTED, "S" * 16 + ".json") in g7.files)
+with quiet:
+    I.intake(g7, log7, al7)
+check("it's logged only once", len(log7.rows) == 1)
 
 # over 10 MB together (a doctored form)
 g4, log4 = FakeGraph(), FakeLog()
