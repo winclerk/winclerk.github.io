@@ -1,0 +1,286 @@
+<!-- SHORT TERM RENTAL TAX QUARTERLY RETURN (Town form design guidelines, December 19, 2026; built December 31, 2026)
+     The online version of the paper Short Term Rental Tax Quarterly Return (forms/paper/Short-Term-Rental-Tax-Quarterly-Return.pdf),
+     Ordinance 2026-08. The Town Treasurer is the contact (Luke, Dec 31 2026; switch back to the Clerk once the positions
+     are combined). Paste into ONE Beaver Builder HTML module on the Short-Term Rental page. Needs the two snippets
+     from Simple Custom CSS and JS that the license forms already use: "Town forms CSS" and "Town forms JS". This
+     module's own script is at the bottom, so there's no new snippet. No title is built in: add the heading in Beaver
+     Builder. Sends to Make ("Permit email workflow", route "Quarterly return", see QUARTERLY-RETURNS-SETUP.md), which
+     saves it in SharePoint (Internal Only > Short Term Rental Tax Returns > Incoming) for quarterly_returns.py on GitHub.
+     The math here is shown to the filer; quarterly_returns.py works it out again for the record. Nothing here is
+     secret: the webhook address is already public on the license forms. Save, then clear the Beaver Builder cache. -->
+<style>#wf-qr-app .qr-quarters{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 12px}
+#wf-qr-app .qr-money{max-width:220px}
+#wf-qr-app .qr-line{display:flex;align-items:baseline;gap:10px}
+#wf-qr-app .qr-n{font-weight:700;min-width:1.6em;color:var(--wf-teal-dark)}
+#wf-qr-app .wf-fee-row span:first-child,#wf-qr-app .wf-fee-total span:first-child{flex:1}</style>
+<div class="wf" id="wf-qr-app">
+<form class="wf-box wf-form" id="wf-qr-form" novalidate>
+
+  <div class="wf-start">
+    <h3>Before you start</h3>
+    <ul>
+      <li>File one return for each place of business, every quarter, even if no tax is due (Ordinance 2026-08).</li>
+      <li>Returns are due April 30, July 31, October 31 and January 31. A late return owes a $50.00 late fee plus interest of 1% a month on the unpaid balance.</li>
+      <li>Have your Town license number and your room receipts for the quarter. If a marketplace like Airbnb or VRBO paid the tax for some stays, attach its statement.</li>
+      <li>You pay by check or money order after you file. You don&#8217;t need to mail a paper copy of the return.</li>
+    </ul>
+    <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Short-Term-Rental-Tax-Quarterly-Return.pdf" target="_blank" rel="noopener">Print the quarterly return (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and mail it with your payment to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557.</p>
+    <p>Questions? Call the Town Treasurer at 608-772-2671 or email <a href="mailto:John@winchester.wi.gov">John@winchester.wi.gov</a>.</p>
+    <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
+  </div>
+  <p class="wf-req-note">Fields marked <span class="wf-req" aria-hidden="true">*</span> are required.</p>
+
+  <fieldset class="wf-sec">
+    <legend>1. Quarter</legend>
+    <div class="wf-field"><label for="qr-year">Tax year<span class="wf-req" aria-hidden="true">*</span></label>
+      <select id="qr-year" name="tax_year" class="wf-w-mid" required data-wf-msg="Please choose the tax year."></select></div>
+    <fieldset class="wf-field wf-choices">
+      <legend class="wf-label">Quarter&#8288;<span class="wf-req" aria-hidden="true">*</span></legend>
+      <div class="qr-quarters">
+        <label class="wf-card"><input type="radio" name="quarter" value="1" required data-wf-msg="Please choose the quarter."><span class="wf-card-text"><span class="wf-card-main">1st quarter</span><span class="wf-card-desc">January to March, due April 30</span></span></label>
+        <label class="wf-card"><input type="radio" name="quarter" value="2"><span class="wf-card-text"><span class="wf-card-main">2nd quarter</span><span class="wf-card-desc">April to June, due July 31</span></span></label>
+        <label class="wf-card"><input type="radio" name="quarter" value="3"><span class="wf-card-text"><span class="wf-card-main">3rd quarter</span><span class="wf-card-desc">July to September, due October 31</span></span></label>
+        <label class="wf-card"><input type="radio" name="quarter" value="4"><span class="wf-card-text"><span class="wf-card-main">4th quarter</span><span class="wf-card-desc">October to December, due January 31</span></span></label>
+      </div>
+    </fieldset>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>2. Business</legend>
+    <div class="wf-field"><label for="qr-auth">Town license number<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="qr-auth-hint">It&#8217;s on your Short Term Rental license.</span>
+      <input type="text" id="qr-auth" name="license_number" class="wf-w-mid" maxlength="40" required aria-describedby="qr-auth-hint" data-wf-msg="Please enter your Town license number."></div>
+    <div class="wf-field"><label for="qr-bname">Business or property name<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="qr-bname" name="business_name" maxlength="120" required data-wf-msg="Please enter the business or property name."></div>
+    <div class="wf-field"><label for="qr-baddr">Property address<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="qr-baddr" name="business_address" maxlength="200" required autocomplete="street-address" data-wf-msg="Please enter the property address."></div>
+    <div class="wf-field"><label for="qr-owner">Owner or resident manager<span class="wf-req" aria-hidden="true">*</span></label>
+      <input type="text" id="qr-owner" name="owner_name" maxlength="120" required autocomplete="name" data-wf-msg="Please enter the owner&#8217;s or resident manager&#8217;s name."></div>
+    <div class="wf-row">
+      <div class="wf-field"><label for="qr-phone">Phone<span class="wf-req" aria-hidden="true">*</span></label>
+        <input type="tel" id="qr-phone" name="phone" class="wf-w-phone" maxlength="30" required autocomplete="tel" data-wf-msg="Please enter a phone number."></div>
+      <div class="wf-field"><label for="qr-email">Email<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="qr-email-hint">Your receipt goes here.</span>
+        <input type="email" id="qr-email" name="email" maxlength="120" required autocomplete="email" aria-describedby="qr-email-hint" data-wf-msg="Please enter your email address."></div>
+    </div>
+  </fieldset>
+
+  <fieldset class="wf-sec">
+    <legend>3. Room receipts for the quarter</legend>
+    <div class="wf-field"><label for="qr-l1"><span class="qr-n">1</span>Gross room receipts<span class="wf-req" aria-hidden="true">*</span></label>
+      <span class="wf-hint" id="qr-l1-hint">Everything charged for rooms or lodging this quarter, before any deductions. Enter 0 if you had no rentals.</span>
+      <input type="text" id="qr-l1" name="line1" class="qr-money" inputmode="decimal" maxlength="14" required aria-describedby="qr-l1-hint" data-wf-msg="Please enter your gross room receipts, or 0."></div>
+    <div class="wf-field"><label for="qr-l2"><span class="qr-n">2</span>Exempt sales<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="qr-l2-hint">Stays of 30 days or more in a row, and other stays the ordinance exempts.</span>
+      <input type="text" id="qr-l2" name="line2" class="qr-money" inputmode="decimal" maxlength="14" aria-describedby="qr-l2-hint"></div>
+    <div class="wf-field"><label for="qr-l3"><span class="qr-n">3</span>Receipts where a marketplace paid the tax<span class="wf-opt">(optional)</span></label>
+      <span class="wf-hint" id="qr-l3-hint">Stays booked through a marketplace, like Airbnb or VRBO, that collected and paid the Town&#8217;s tax for you.</span>
+      <input type="text" id="qr-l3" name="line3" class="qr-money" inputmode="decimal" maxlength="14" aria-describedby="qr-l3-hint"></div>
+    <div data-qr-docs hidden>
+      <div class="wf-field"><label for="qr-doc1">Marketplace statement<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint">The marketplace&#8217;s report showing the tax it paid for this quarter.</span>
+        <div class="wf-drop" data-wf-drop>
+          <input id="qr-doc1" type="file" data-wf-file="marketplace_docs" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" data-wf-msg="Please attach the marketplace statement, since line 3 is used.">
+          <p class="wf-drop-text"><strong>Click to choose a file</strong> or drag it here</p>
+          <p class="wf-drop-rules">PDF, JPG or PNG. All files together up to 3.5 MB.</p>
+          <p class="wf-drop-name"></p>
+        </div></div>
+      <div class="wf-field"><label for="qr-doc2">Second marketplace statement<span class="wf-opt">(optional)</span></label>
+        <span class="wf-hint">If you use more than one marketplace.</span>
+        <div class="wf-drop" data-wf-drop>
+          <input id="qr-doc2" type="file" data-wf-file="marketplace_docs_2" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*">
+          <p class="wf-drop-text"><strong>Click to choose a file</strong> or drag it here</p>
+          <p class="wf-drop-rules">PDF, JPG or PNG. All files together up to 3.5 MB.</p>
+          <p class="wf-drop-name"></p>
+        </div></div>
+    </div>
+  </fieldset>
+
+  <div class="wf-fee" aria-live="polite">
+    <h3>Tax due</h3>
+    <div class="wf-fee-row"><span>4. Taxable room receipts (line 1 minus lines 2 and 3)</span><span data-qr-out="4">$0.00</span></div>
+    <div class="wf-fee-row"><span>5. Gross tax (4.5% of line 4)</span><span data-qr-out="5">$0.00</span></div>
+    <div class="wf-fee-row"><span>6. Late fee and interest</span><span data-qr-out="6">$0.00</span></div>
+    <div class="wf-fee-total"><span>7. Total tax due</span><span data-qr-out="7">$0.00</span></div>
+    <p class="wf-fee-note" data-qr-late-note>You pay by check or money order after you file.</p>
+    <input type="hidden" name="total_text" data-wf-label="Total tax due">
+  </div>
+
+  <fieldset class="wf-sec">
+    <legend>4. Statement and signature</legend>
+    <div class="wf-field">
+      <label class="wf-card"><input type="checkbox" name="certify" required data-wf-msg="Please check the statement to file your return."><span class="wf-card-text"><span class="wf-card-main">I declare that this return is true, correct and complete to the best of my knowledge.<span class="wf-req" aria-hidden="true">*</span></span></span></label>
+    </div>
+    <div class="wf-field" data-wf-sign>
+      <div class="wf-sign-typed">
+        <label for="qr-sign">Signature: type your full name<span class="wf-req" aria-hidden="true">*</span></label>
+        <span class="wf-hint" id="qr-sign-hint">Typing your name here counts as your signature.</span>
+        <input type="text" id="qr-sign" name="signed_name" maxlength="120" autocomplete="name" aria-describedby="qr-sign-hint" data-wf-msg="Please type your full name as your signature.">
+        <button type="button" class="wf-linkbtn" data-wf-sign-to="drawn" hidden>Sign with your finger instead</button>
+      </div>
+      <div class="wf-sign-drawn" hidden>
+        <p class="wf-label" id="qr-pad-label">Signature: sign with your finger<span class="wf-req" aria-hidden="true">*</span></p>
+        <div class="wf-sign-pad"><canvas aria-labelledby="qr-pad-label" role="img"></canvas></div>
+        <div class="wf-sign-tools">
+          <button type="button" class="wf-linkbtn" data-wf-sign-clear>Clear signature</button>
+          <button type="button" class="wf-linkbtn" data-wf-sign-to="typed">Type your name instead</button>
+        </div>
+      </div>
+    </div>
+  </fieldset>
+
+  <p class="wf-public">Quarterly returns are confidential under Ordinance 2026-08, Section VI.L.</p>
+  <div class="wf-actions"><button type="submit" class="wf-btn">Review my return</button></div>
+  <div class="wf-hp" aria-hidden="true"><label for="qr-web">Leave this empty</label><input id="qr-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+</form>
+
+<section class="wf-box wf-done" data-wf-for="wf-qr-form" tabindex="-1" hidden>
+  <h3>Return received</h3>
+  <p>Your return number is</p>
+  <p class="wf-num" data-wf-num></p>
+  <p><strong>What happens next</strong></p>
+  <ol>
+    <li data-qr-pay>Mail a check or money order for <strong data-qr-total></strong>, payable to the Town of Winchester, to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557. Write your return number on the check&#8217;s memo line.</li>
+    <li data-qr-nopay hidden>No tax is due for this quarter, so there&#8217;s nothing to pay.</li>
+    <li>You filed online, so you don&#8217;t need to mail a paper copy of the return.</li>
+    <li>We email you a receipt with your return number. If it isn&#8217;t in your inbox in a few minutes, check your junk mail.</li>
+  </ol>
+  <p>Questions? Call the Town Treasurer at 608-772-2671 or email <a href="mailto:John@winchester.wi.gov">John@winchester.wi.gov</a> and give your return number.</p>
+  <div class="wf-actions"><button type="button" class="wf-btn2" data-wf-print="receipt">Print or save a receipt</button></div>
+</section>
+<noscript><p>This form needs JavaScript. Please print the paper return from records.winchesterwi.com or call the Town Treasurer at 608-772-2671.</p></noscript>
+</div>
+<script>
+/* Quarterly return: what this form adds to "Town forms JS". Fills in the tax years, works out lines 4 to 7
+   (late fee and interest from today's date), asks for the marketplace statement when line 3 is used, and
+   sends the return to Make. quarterly_returns.py works the lines out again for the record. */
+(function () {
+  'use strict';
+  var HOOK = 'https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr';
+  var RATE = 0.045, LATE_FEE = 50, INTEREST = 0.01, MAX_TOTAL = 3500000;
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // QTR-YYYYMMDD-NN: two digits at the end (Luke, Dec 27 2026). A clash gets a free number at intake.
+  function newId() {
+    var d = new Date(), r = new Uint16Array(1);
+    (window.crypto || window.msCrypto).getRandomValues(r);
+    return 'QTR-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(r[0] % 100);
+  }
+  function stamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function num(v) {
+    var t = String(v || '').replace(/[$,\s]/g, '');
+    if (!t) return 0;
+    return /^\d{1,9}(\.\d{1,2})?$/.test(t) ? parseFloat(t) : NaN;
+  }
+  function cents(x) { return Math.floor(x * 100 + 0.5 + 1e-9) / 100; }
+  function money(x) { return '$' + x.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function dueDate(y, q) { return [null, new Date(y, 3, 30), new Date(y, 6, 31), new Date(y, 9, 31), new Date(y + 1, 0, 31)][q]; }
+  // each month or part of a month after the due date (same as quarterly_returns.py)
+  function monthsLate(due, on) {
+    if (on <= due) return 0;
+    var n = (on.getFullYear() - due.getFullYear()) * 12 + (on.getMonth() - due.getMonth());
+    if (on.getDate() > due.getDate()) n++;
+    return Math.max(1, n);
+  }
+
+  function setup(WF, form) {
+    var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // January's returns are usually for the 4th quarter of last year
+    var sel = form.elements.tax_year, def = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+    [now.getFullYear(), now.getFullYear() - 1].forEach(function (y) {
+      var o = document.createElement('option'); o.value = String(y); o.textContent = String(y);
+      if (y === def) o.selected = true;
+      sel.appendChild(o);
+    });
+    var docs = form.querySelector('[data-qr-docs]'), doc1 = document.getElementById('qr-doc1');
+    var lines = { l4: 0, l5: 0, l6: 0, l7: 0 };
+
+    function work() {
+      var a = WF.values(form), l1 = num(a.line1), l2 = num(a.line2), l3 = num(a.line3);
+      var ok = !isNaN(l1) && !isNaN(l2) && !isNaN(l3);
+      var y = parseInt(a.tax_year, 10), q = parseInt(a.quarter, 10);
+      var l4 = ok ? Math.max(0, cents(l1 - l2 - l3)) : 0, l5 = cents(l4 * RATE);
+      var m = q ? monthsLate(dueDate(y, q), today) : 0, l6 = m ? cents(LATE_FEE + l5 * INTEREST * m) : 0;
+      lines = { l4: l4, l5: l5, l6: l6, l7: cents(l5 + l6) };
+      form.querySelector('[data-qr-out="4"]').textContent = money(l4);
+      form.querySelector('[data-qr-out="5"]').textContent = money(l5);
+      form.querySelector('[data-qr-out="6"]').textContent = money(l6);
+      form.querySelector('[data-qr-out="7"]').textContent = money(lines.l7);
+      form.querySelector('[data-qr-late-note]').textContent = m
+        ? 'This return is past its due date, so line 6 adds the $50.00 late fee and ' + m + ' month' + (m > 1 ? 's' : '') + ' of interest. You pay by check or money order after you file.'
+        : 'You pay by check or money order after you file.';
+      form.elements.total_text.value = money(lines.l7);
+      var used = ok && l3 > 0;
+      docs.hidden = !used;
+      if (used) doc1.setAttribute('required', ''); else doc1.removeAttribute('required');
+    }
+    form.addEventListener('change', work);
+    form.addEventListener('input', work);
+    work();
+
+    function files() { return $$('input[type=file][data-wf-file]', form).filter(function (el) { return !docs.hidden && el.files && el.files[0]; }); }
+
+    function checks() {
+      var errs = [], a = WF.values(form);
+      [['line1', 'line 1'], ['line2', 'line 2'], ['line3', 'line 3']].forEach(function (p) {
+        if (isNaN(num(a[p[0]]))) errs.push({ el: form.elements[p[0]], msg: 'Please enter ' + p[1] + ' as a dollar amount, like 1250.00.' });
+      });
+      var l1 = num(a.line1), l2 = num(a.line2), l3 = num(a.line3);
+      if (!isNaN(l1 + l2 + l3) && l2 + l3 > l1 + 0.005) errs.push({ el: form.elements.line2, msg: 'Lines 2 and 3 together can&#8217;t be more than line 1.'.replace('&#8217;', '\u2019') });
+      var total = files().reduce(function (s0, el) { return s0 + el.files[0].size; }, 0);
+      if (total > MAX_TOTAL) errs.push({ el: doc1, msg: 'Your files add up to more than 3.5 MB. Please use smaller files, for example scans in black and white.' });
+      return errs;
+    }
+
+    function submit(ctx) {
+      var a = ctx.values, id = newId(), list = files();
+      ctx.status(list.length ? 'Getting your files ready\u2026' : 'Sending your return\u2026');
+      return Promise.all(list.map(function (el) { return ctx.prepareFile(el.files[0]); })).then(function (ready) {
+        var attachments = ready.map(function (f) { return { field: 'marketplace_docs', name: f.name.slice(0, 100), type: f.type, data: f.data }; });
+        var size = attachments.reduce(function (s0, x) { return s0 + Math.floor(x.data.length * 3 / 4); }, 0);
+        if (size > MAX_TOTAL) throw { user: 'Your files add up to ' + (size / 1000000).toFixed(1) + ' MB. Please go back and use smaller files (under 3.5 MB together).' };
+        var fields = {
+          tax_year: a.tax_year || '', quarter: a.quarter || '', license_number: a.license_number || '',
+          business_name: a.business_name || '', business_address: a.business_address || '', owner_name: a.owner_name || '',
+          phone: a.phone || '', email: a.email || '', line1: a.line1 || '0', line2: a.line2 || '', line3: a.line3 || '',
+          line7: lines.l7.toFixed(2), certify: !!a.certify, signed_name: a.signed_name || '', website: a.website || ''
+        };
+        ctx.status('Sending your return\u2026');
+        var payload = { return_id: id, submitted: stamp(), fields: fields, signature: ctx.signature, attachments: attachments };
+        return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ form_type: 'quarterly_return', return_id: id, email: fields.email, payload: JSON.stringify(payload) }) })
+          .then(function (r) {
+            return r.text().then(function (t) {
+              var j = {}; try { j = JSON.parse(t); } catch (e) {}
+              if (!r.ok || !j.ok) throw {};
+              var done = form.parentNode.querySelector('.wf-done[data-wf-for="' + form.id + '"]');
+              if (done) {
+                done.querySelector('[data-qr-total]').textContent = money(lines.l7);
+                done.querySelector('[data-qr-pay]').hidden = !(lines.l7 > 0);
+                done.querySelector('[data-qr-nopay]').hidden = lines.l7 > 0;
+              }
+              return { number: id };
+            });
+          });
+      }).catch(function (e) { if (e && e.user) throw e; throw { user: 'Sorry, your return didn\u2019t go through. Your answers are still here, so please try again, or call the Town Treasurer at 608-772-2671.' }; });
+    }
+
+    WF.setup(form, { checks: checks, submit: submit });
+    // the shared screens say "application"; this one is a return
+    function words() {
+      $$('[data-wf-send], p, .wf-status, .wf-receipt p', form.parentNode).forEach(function (n) {
+        if (n.children.length) return;
+        var t = n.textContent, u = t.replace(/Submit application/g, 'Submit return').replace(/Sending your application/g, 'Sending your return')
+          .replace(/your application/g, 'your return').replace(/Application number/g, 'Return number');
+        if (u !== t) n.textContent = u;
+      });
+    }
+    new MutationObserver(words).observe(form.parentNode, { childList: true, subtree: true, characterData: true });
+  }
+
+  (window.wfQueue = window.wfQueue || []).push(function (WF) {
+    var form = document.getElementById('wf-qr-form');
+    if (form) setup(WF, form);
+  });
+})();
+</script>
