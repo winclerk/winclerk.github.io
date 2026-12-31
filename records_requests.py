@@ -1339,6 +1339,10 @@ BODY_LAW_RE = re.compile(r"\b(?:public|open)[\s-]+records?\s+(?:law|request|act)
                          r"freedom\s+of\s+information|\b19\.3[1-9]\b", re.I)
 BODY_ASK_RE = re.compile(r"\brequest(?:ing|ed)?\b|\bplease\s+(?:send|e-?mail|provide|forward|share|mail)\b|\bcop(?:y|ies)\s+of\b|"
                          r"\bwould\s+like\s+(?:a\s+copy|copies|to\s+(?:obtain|receive|get|see))\b|\bi\s+am\s+(?:asking|seeking)\b", re.I)
+LIST_SUBJECT_RE = re.compile(r"\brecords?[\s-]+request|\b(?:foia|freedom\s+of\s+information(?:\s+act)?|open\s+records|public\s+records)"
+                             r"\b.{0,40}\brequest|\brequest\b.{0,40}\b(?:public|open)\s+records?\b", re.I)
+LIST_ASK_RE = re.compile(r"\brequesting\b|\bi\s+(?:would\s+like\s+to\s+)?request\b|\bplease\s+(?:send|e-?mail|provide|forward|share|mail)\b|"
+                         r"\bwould\s+like\s+(?:a\s+copy|copies|to\s+(?:obtain|receive|get|see))\b|\bi\s+am\s+(?:asking|seeking)\b", re.I)
 REPLY_RE    = re.compile(r"^\s*(?:re|fw|fwd|aw|sv|wg|tr)\s*(?:\[\d+\])?\s*:|^\s*(?:automatic\s+reply|auto(?:matic)?[\s-]*reply|"
                          r"out\s+of\s+(?:the\s+)?office|undeliverable|delivery\s+(?:status|failure|has\s+failed)|returned\s+mail|"
                          r"read\s*:|accepted\s*:|declined\s*:|tentative\s*:)", re.I)
@@ -1400,16 +1404,23 @@ def looks_like_request(msg):
         return False, "automatic sender"
     if REPLY_RE.match(subject):
         return False, "reply or forward"
-    if header(msg, "List-Unsubscribe") or header(msg, "List-Id") or \
-            header(msg, "Precedence").lower() in ("bulk", "list", "junk") or \
-            header(msg, "Auto-Submitted").lower() not in ("", "no"):
-        return False, "mailing list or automatic message"
+    if header(msg, "Auto-Submitted").lower() not in ("", "no"):
+        return False, "automatic message"
+    # Some people send requests through services that add mailing-list headers (Millie Vance's Dec 29
+    # request came that way and was skipped). Mail with those headers is kept only when its subject
+    # names a request and its body asks for records in so many words; a newsletter or webinar about the law is still skipped.
+    listy = bool(header(msg, "List-Unsubscribe") or header(msg, "List-Id") or
+                 header(msg, "Precedence").lower() in ("bulk", "list", "junk"))
     body = mail_text(msg)
     if re.search(r"\bRR-\d{8}-", subject + " " + body):
         return False, "about a request already logged"
+    head = body[:2500]
+    if listy:
+        if LIST_SUBJECT_RE.search(subject) and LIST_ASK_RE.search(head):
+            return True, ""
+        return False, "mailing list"
     if SUBJECT_RE.search(subject):
         return True, ""
-    head = body[:2500]
     if BODY_LAW_RE.search(head) and BODY_ASK_RE.search(head):
         return True, ""
     return False, "doesn't read like a records request"
@@ -1489,12 +1500,14 @@ def email_intake(g, reg, cal, settings, alerts):
     seen = list(state.get("seen") or [])
     logged_hashes = {s(r.get("intake_file"))[6:] for r in reg.rows if s(r.get("intake_file")).startswith("email ")}
     counts = {"looked": len(msgs), "logged": 0}
+    skipped = {}
     for msg in msgs:
         h = mail_hash(msg.get("internetMessageId") or msg.get("id"))
         if h in seen or h in logged_hashes:
             continue
         ok, why = looks_like_request(msg)
         if not ok:
+            skipped[why] = skipped.get(why, 0) + 1
             continue
         seen.append(h)
         fields = email_fields(msg)
@@ -1529,6 +1542,8 @@ def email_intake(g, reg, cal, settings, alerts):
                   "checked": now_stamp()})
     save_mail_state(g, state)
     print(f"Email: looked at {counts['looked']} message(s), logged {counts['logged']}")
+    if skipped:
+        print("Email: skipped " + ", ".join(f"{n} {why}" for why, n in sorted(skipped.items(), key=lambda x: -x[1])))
 
 
 def save_mail_state(g, state):
