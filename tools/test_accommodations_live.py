@@ -1,0 +1,57 @@
+"""Accommodations permits going live (Luke, Dec 31 2026): authorization numbers like 2027-01 that start
+over each permit year, the check memo line in the confirmation email, and the paper-application copy check
+using the property and owner email (the Clerk Hub's new Accommodations section).
+Run: python tools/test_accommodations_live.py"""
+import os, re, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import licenses as L
+from license_types import LICENSE_TYPES
+
+acc = LICENSE_TYPES["accommodations"]
+fails = 0
+def check(name, ok):
+    global fails
+    print(("PASS " if ok else "FAIL ") + name)
+    fails += 0 if ok else 1
+
+# ── authorization numbers ─────────────────────────────────────────────
+fmt = lambda seq, y: acc["number_format"].format(seq=seq, yy=y[-2:], yyyy=y, issued_yyyy=y, start=int(y) - 1)
+seq = L.next_number(acc, [], {"license_year": "2027"})
+check("first 2027 permit is 2027-01", seq == 1 and fmt(seq, "2027") == "2027-01")
+rows = [{"license_year": "2027", "authorization_number": "2027-01"}, {"license_year": "2027", "authorization_number": "2027-02"}]
+check("next 2027 permit is 2027-03", fmt(L.next_number(acc, rows, {"license_year": "2027"}), "2027") == "2027-03")
+check("2028 starts over at 2028-01", fmt(L.next_number(acc, rows, {"license_year": "2028"}), "2028") == "2028-01")
+check("a 2026 permit waits for the Clerk (no starting number)", L.next_number(acc, [], {"license_year": "2026"}) is None)
+check("number pattern reads 2027-12", re.match(acc["number_regex"], "2027-12").group(1) == "12")
+
+# ── memo line in the confirmation email ───────────────────────────────
+row = {"application_id": "ACC-20261231-07", "license_year": "2027", "property_name": "X", "property_address": "1 Lake Rd",
+       "fee": "25", "owner_name": "Pat"}
+check("mail: asks for the number in the memo line",
+      "ACC-20261231-07, in its memo line" in L.confirmation_email(acc, dict(row, payment_type="Mail (cash or check)")))
+check("drop off: asks for the number in the memo line",
+      "ACC-20261231-07, in its memo line" in L.confirmation_email(acc, dict(row, payment_type="Drop off (cash or check)")))
+check("online: no memo line", "memo line" not in L.confirmation_email(acc, dict(row, payment_type="Online (QuickBooks)")))
+
+# ── paper applications from the Hub ───────────────────────────────────
+fields = dict(license_year="2027", application_type="New", property_name="Loon Cottage", property_address="9 Shore Rd",
+              owner_name="Ann Owner", owner_mailing="PO Box 2", owner_email="ann@example.com", owner_phone="715-555-0101",
+              legal_org="LLC", seller_permit="456-1", trh_permit="TRH-1", trh_license="TRL-1", marketplace="No", marketplaces="",
+              agent_name="Ann Owner", agent_address="PO Box 2", agent_phone="715-555-0101", agent_email="ann@example.com",
+              pay_plan="Mail", notes="")
+probs = L.check_application({"license_type": "accommodations", "application_id": "ACC-20261231-07", "fields": fields}, paper=True)[3]
+check("the Hub's paper fields are accepted", not probs)
+class Reg:
+    def __init__(self, rows): self.rows = {"accommodations": rows}
+note = {"kind": "paper-application", "application_id": "ACC-20261231-07", "received": L.today().isoformat(),
+        "fields": fields, "scan": "x", "files": {}}
+same = [{"source": "Paper", "property_address": "9 Shore Rd", "owner_email": "ann@example.com",
+         "submitted": L.today().isoformat(), "application_id": "ACC-20261231-03"}]
+res = L.paper_application(None, Reg(same), "accommodations", acc, "ACC-20261231-07", note, [])
+check("the same paper application twice is caught", res == "not changed: already in the register as ACC-20261231-03")
+other = [dict(same[0], property_address="1 Other Rd", owner_email="z@example.com")]
+res = L.paper_application(None, Reg(other), "accommodations", acc, "ACC-20261231-07", note, [])
+check("another property that day isn't taken for a copy", "already in the register" not in res)
+
+print(f"\n{fails} failure(s)")
+sys.exit(1 if fails else 0)

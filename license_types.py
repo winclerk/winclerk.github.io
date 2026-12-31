@@ -43,14 +43,15 @@ LICENSE_TYPES = {
             ("clerk_validated", "Clerk validation"),
             ("treasurer_validated", "Treasurer validation"),
         ],
-        # Authorization number given at issue. {seq} counts up from the highest number
-        # already in the register (or from first_number if there is none yet).
-        # Set first_number before the first permit is issued, or leave it None and the
-        # script waits and tells the Clerk to set it.
+        # Authorization numbers like 2027-01: the permit year, then a count in the order
+        # permits are issued, starting over each permit year (Luke, Dec 31, 2026: "2027-01").
+        # first_number = {year: first count} for the year this system started in; later
+        # years start at 01 by themselves.
         "number_column": "authorization_number",
-        "number_format": "WIN{seq}-{yy}",
-        "number_regex": r"^WIN(\d+)-\d{2}$",
-        "first_number": None,
+        "number_format": "{yyyy}-{seq:02d}",
+        "number_regex": r"^\d{4}-(\d+)$",
+        "number_per_year": True,
+        "first_number": {"2027": 1},
         # What the owner gets when it's issued: a copy of the form with the Town's
         # section filled in (the form's own instructions).
         "issue_docs": ["form"],

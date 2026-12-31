@@ -1194,7 +1194,8 @@ def confirmation_email(cfg, row):
         where = cfg.get("pay_offline") or {"payee": "the Town of Winchester", "address": "7228 County Hwy W, Winchester, WI 54557"}
         body += (f"<p>You chose to {'mail' if chose == 'Mail' else 'drop off'} the {escape(money(fee))} fee, cash or a check. "
                  f"Make checks payable to {escape(where['payee'])} and {'mail them' if chose == 'Mail' else 'bring them'} "
-                 f"to {escape(where['address'])}.</p>")
+                 f"to {escape(where['address'])}. If you pay by check, please write your application number, "
+                 f"{escape(s(row.get('application_id')))}, in its memo line.</p>")
         link = offline = None
     else:
         offline = cfg.get("pay_offline")                    # check or cash: who to pay and where
@@ -1499,9 +1500,10 @@ def paper_application(g, reg, key, cfg, app_id, note, items):
     if problems:
         return "refused: " + "; ".join(problems)[:300]
     rows = reg.rows.get(key, [])
+    same = cfg.get("renewal_key") or ["name", "dob"]   # who the application is for (operator: name + dob; accommodations: property + owner email)
     for r in rows:              # the same note twice (a run stopped before filing it)
-        if (s(r.get("source")) == "Paper" and norm(r.get("name")) == norm(vals.get("name"))
-                and as_date(r.get("dob")) == as_date(vals.get("dob"))
+        if (s(r.get("source")) == "Paper"
+                and all((as_date(r.get(f)) == as_date(vals.get(f))) if f == "dob" else (norm(r.get(f)) == norm(vals.get(f))) for f in same)
                 and as_date(r.get("submitted")) == received):
             return "not changed: already in the register as " + s(r.get("application_id"))
     if any(s(r.get("application_id")) == app_id for r in rows):
