@@ -386,6 +386,15 @@ check("email: a forward is skipped", not L(mail("Fw: Public records request: pho
 check("email: mail from the Town is skipped", not L(mail("Public records request", ASK, frm="nicholas@winchester.wi.gov"))[0])
 check("email: automatic senders are skipped", not L(mail("Public records request", ASK, frm="no-reply@example.org"))[0])
 check("email: mailing lists are skipped", not L(mail("Public records law webinar", ASK, headers=[{"name": "List-Unsubscribe", "value": "<mailto:x@example.org>"}]))[0])
+LU = [{"name": "List-Unsubscribe", "value": "<mailto:x@example.org>"}]
+check("email: a request sent through a mailing service is kept (Millie Vance, Dec 29)",
+      L(mail("Public records request: telecom invoices", ASK, headers=LU))[0]
+      and L(mail("FOIA Request - Newly issued business licenses", ASK, headers=[{"name": "Precedence", "value": "bulk"}]))[0])
+check("email: mailing-list mail about the law is still skipped",
+      not L(mail("Open records training for clerks", ASK, headers=LU))[0]
+      and not L(mail("Public records request: tips", "This month: how to answer a records request.", headers=LU))[0])
+check("email: automatic messages are still skipped",
+      not L(mail("Public records request: phone invoices", ASK, headers=[{"name": "Auto-Submitted", "value": "auto-generated"}]))[0])
 check("email: out of office is skipped", not L(mail("Automatic reply: Public records request", ASK))[0])
 check("email: mail about a logged request is skipped", not L(mail("Public records request RR-20261224-07", ASK))[0])
 check("email: ordinary mail is skipped", not L(mail("Dog license question", "Is the dog license due in January? Thanks"))[0])
