@@ -1,0 +1,6 @@
+{
+  "title": "Notices leave the window sign 30 days after they were posted; they stay on the portal (sign 1.25)",
+  "when": "anytime",
+  "restart": "none",
+  "timeout_minutes": 10
+}

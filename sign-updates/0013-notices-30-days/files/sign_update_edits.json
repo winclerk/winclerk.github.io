@@ -1,0 +1,20 @@
+{
+ "edits": [
+  [
+   "    \"show_election_notices\": False,\n    \"portal_url\":",
+   "    \"show_election_notices\": False,\n    \"notice_max_days\": 30,   # 1.25: a notice leaves the window this many days after it was posted (0 = no limit)\n    \"portal_url\":"
+  ],
+  [
+   "def choose_items(data, cfg):\n",
+   "def notice_last_day(ddate, posted, cfg):\n    \"\"\"1.25 (Luke, Dec 31 2026): the last day a notice shows on the window. That is its own date,\n    but never more than notice_max_days days in all, counting the day it was posted (SharePoint's\n    \"created\" date, the \"Posted\" date the sign shows). Posted Dec 4 with 30 days: Jan 2 is the\n    last day, and it comes down at 12:01 AM Jan 3. It stays on the records portal and the news\n    post. notice_max_days 0 in config.json, or no posted date: its own date only, as before 1.25.\"\"\"\n    if not ddate:\n        return ddate\n    try:\n        days = int(cfg.get(\"notice_max_days\", 30) or 0)\n    except (TypeError, ValueError):\n        days = 30\n    p = parse_date(posted)\n    if days > 0 and p:\n        ddate = min(ddate, p + dt.timedelta(days=days - 1))\n    return ddate\n\n\ndef choose_items(data, cfg):\n"
+  ],
+  [
+   "            for d in iter_docs(lib):\n                ddate = parse_date(d.get(\"date\"))\n                if not d.get(\"url\") or d.get(\"draft\") or not ddate or ddate < t:\n                    continue\n                items.append({\n                    \"kind\": \"notice\",",
+   "            for d in iter_docs(lib):\n                ddate = notice_last_day(parse_date(d.get(\"date\")), d.get(\"posted\"), cfg)   # 1.25: 30 days at most\n                if not d.get(\"url\") or d.get(\"draft\") or not ddate or ddate < t:\n                    continue\n                items.append({\n                    \"kind\": \"notice\","
+  ],
+  [
+   "        it[\"id\"] = item_id\n        it[\"ratios\"] = src.get(\"ratios\", [])\n",
+   "        it[\"id\"] = item_id\n        if it[\"kind\"] == \"notice\":   # 1.25: 30 days at most, as in choose_items\n            last = notice_last_day(parse_date(it[\"date\"]), it.get(\"posted\"), cfg)\n            if not last or last.isoformat() < t:\n                continue\n            it[\"date\"] = last.isoformat()\n        it[\"ratios\"] = src.get(\"ratios\", [])\n"
+  ]
+ ]
+}
