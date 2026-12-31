@@ -23,7 +23,10 @@ Sources for the accommodations settings:
 LICENSE_TYPES = {
     "accommodations": {
         "enabled": True,
-        "prefix": "ACC",                          # application numbers: ACC-20261212-AB12
+        # Application numbers STR-YYMMDD-NN (Luke, Dec 31, 2026: "STR-xxxxxx-xx instead of ACC").
+        # Numbers already given out (ACC-20261227-07, ACC-20261218-AB12) stay valid.
+        "prefix": "STR",
+        "old_prefixes": ["ACC"],
         # Short Term Rental wording in place of "accommodations tax" and "room tax", and "license" in place
         # of "permit" and "authorization" (Luke, Dec 31, 2026). The register sheet, table, folder and its
         # authorization_number column keep their old names so nothing already saved moves.
@@ -42,6 +45,10 @@ LICENSE_TYPES = {
         # Treasurer) is emailed with the approved application; the Clerk mails a formal copy with the
         # Town seal (Luke, Dec 31, 2026). Delete "license_doc" to send only the approved application.
         "license_doc": "str_license",
+        # The Clerk also mails a formal copy (Luke, Dec 31, 2026): the Clerk Hub lists approved licenses
+        # to print and mail, like dog licenses, and records the mailing ("mailed" note). Adds the
+        # register columns license_pdf (link to the license PDF) and mailed.
+        "mail_copy": True,
         "issued_attached": ("Your Short Term Rental License and your approved application are attached. "
                             "You'll also receive a formal, complete copy of your license in the mail."),
         "issued_note": "Please put your license number on each quarterly Short Term Rental return. "
