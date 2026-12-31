@@ -82,6 +82,7 @@ REQUESTS_DONE   = "Processed"                        # in REQUESTS: each note, w
 SIGNATURE_FOLDER = "Dog License Certificates"        # the Clerk's signature and name files (same as dogs)
 SIGNATURE_FILE  = "Clerk signature.png"
 CLERK_NAME_FILE = "Clerk name.txt"
+TREASURER_SIGNATURE_FILE = "Treasurer signature.png"  # printed on the Short-Term Rental License (Dec 31, 2026)
 
 SEND_FROM   = "luke@winchester.wi.gov"    # real mailbox (clerk@ is a forward, not a mailbox)
 ALERT_TO    = "clerk@winchester.wi.gov"   # change when notify@winchester.wi.gov is live
@@ -682,7 +683,7 @@ def check_application(p, paper=False):
 
 
 # ── PDFs ──────────────────────────────────────────────────────────────
-SIGNATURE = {"png": None, "name": ""}
+SIGNATURE = {"png": None, "name": "", "treasurer_png": None}
 APPLICANT_SIGNATURES = {}      # application number -> the drawn signature (PNG bytes) seen this run
 
 
@@ -717,6 +718,9 @@ def load_signature(g):
         r = g.get(g.path(SIGNATURE_FOLDER, CLERK_NAME_FILE) + "/content")
         if r.ok and r.content.strip():
             SIGNATURE["name"] = r.content.decode("utf-8-sig", "replace").strip().splitlines()[0][:60]
+        r = g.get(g.path(SIGNATURE_FOLDER, TREASURER_SIGNATURE_FILE) + "/content")
+        if r.ok and r.content[:8] == b"\x89PNG\r\n\x1a\n":
+            SIGNATURE["treasurer_png"] = r.content
     except requests.RequestException:
         pass
 
@@ -1132,6 +1136,35 @@ def license_sheet(cfg, row):
         "clerk_name": SIGNATURE["name"],
     }
     return getattr(license_card, cfg["license_sheet"] + "_sheet")(v)
+
+
+def license_doc(cfg, row):
+    """The license document emailed with the approved form, for a license type with "license_doc"
+       in license_types.py (Short Term Rental, Dec 31, 2026: str_license.py, the gold version of the
+       liquor license, signed by the Town Treasurer). None for other license types."""
+    if cfg.get("license_doc") != "str_license":
+        return None
+    import str_license
+    issued = as_date(row.get("issued_date")) or today()
+    ends = as_date(row.get("expires")) or expires_for(cfg, row.get("license_year"))
+    fee = s(row.get("fee")) or f"{cfg['fee']:.2f}"
+    try:
+        f = float(fee)
+        fee = f"{f:,.0f}" if f == int(f) else f"{f:,.2f}"
+    except ValueError:
+        pass
+    addr = s(row.get("property_address")).lstrip("'")
+    # "1234 Sample Rd, Winchester, WI 54557" -> two lines, split at the first comma
+    lines = [x.strip() for x in addr.split(",", 1)] if "," in addr else [addr]
+    v = {
+        "number": s(row.get(cfg["number_column"])),
+        "holder": s(row.get("owner_name")).lstrip("'"),
+        "property": s(row.get("property_name")).lstrip("'"),
+        "address": [x for x in lines if x] or [""],
+        "issued": issued, "ends": ends, "fee": fee,
+        "treasurer_sig": SIGNATURE["treasurer_png"],
+    }
+    return str_license.short_term_rental_license(v)
 
 
 # ── Email HTML ────────────────────────────────────────────────────────
@@ -1766,13 +1799,19 @@ def remake(g, reg, key, cfg, row):
         return "refused: the license hasn't been issued and saved yet"
     if (cfg.get("license_sheet") or (cfg.get("license_pdf") or {}).get("signature")) and not SIGNATURE["png"]:
         return "refused: the clerk signature picture couldn't be read this run; try again"
+    if cfg.get("license_doc") and not SIGNATURE["treasurer_png"]:
+        return "refused: the Treasurer signature picture couldn't be read this run; try again"
     pdf, doc = issued_document(g, cfg, row)
     app_id = s(row.get("application_id"))
     it = g.upload([APPS_FOLDER, cfg["folder"], s(row.get("license_year")), f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+    extra = license_doc(cfg, row)
+    if extra:
+        g.upload([APPS_FOLDER, cfg["folder"], s(row.get("license_year")), f"{app_id} - License.pdf"], extra, "application/pdf")
     link = it.get("webUrl", "")
     if link and link != "(dry run)" and link != s(row.get("issued_pdf")):
         reg.write(key, cfg, row, {"issued_pdf": link})
-    return f"done: {doc.lower()} made again and saved over the old PDF (not emailed)"
+    return (f"done: {doc.lower()}{' and license' if extra else ''} made again and saved over the old "
+            f"PDF{'s' if extra else ''} (not emailed)")
 
 
 def issue(g, reg, alerts):
@@ -1806,13 +1845,23 @@ def issue(g, reg, alerts):
                 status = "Issued"
                 print(f" * {app_id}: issued")
             if status == "Issued" and not s(row.get("license_sent")):
+                if cfg.get("license_doc") and not SIGNATURE["treasurer_png"]:
+                    # Not sent without the Treasurer's signature; tried again on the next run
+                    alerts.append(("License not sent yet", app_id,
+                                   f"The Treasurer signature picture ({TREASURER_SIGNATURE_FILE} in "
+                                   f"{SIGNATURE_FOLDER}) couldn't be read this run, so the {cfg['name']} "
+                                   "wasn't emailed. It goes out on the next run that can read it."))
+                    continue
                 pdf, doc = issued_document(g, cfg, row)
+                extra = license_doc(cfg, row)
                 if cfg.get("license_sheet") and not s(cfg.get("apply_url")):
                     alerts.append(("Renewal QR code left off", app_id,
                                    f"Set apply_url for {cfg['name']} in license_types.py to the "
                                    "online form's page; until then the cards say to contact the Clerk."))
                 year = s(row.get("license_year"))
                 it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+                if extra:
+                    g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - License.pdf"], extra, "application/pdf")
                 if cfg.get("handover"):
                     # Saved for printing; the Clerk contacts the holder and hands it over
                     if reg.write(key, cfg, row, {"license_sent": "Saved for pickup " + now_stamp(),
@@ -1827,7 +1876,10 @@ def issue(g, reg, alerts):
                 if EMAIL_RE.match(to):
                     sent = g.send_mail(to, f"{cfg.get('issued_subject', 'Approved')}: {cfg['name']} {s(row.get(cfg['number_column']))}",
                                        issued_email(cfg, row, reissue=bool(s(row.get("issued_pdf")))),
-                                       [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)],
+                                       ([(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", extra),
+                                         (f"{s(row.get(cfg['number_column']))} - Approved application.pdf", pdf)]
+                                        if extra else
+                                        [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)]),
                                        reply_to=contact(cfg)["email"])
                 if sent:
                     reg.write(key, cfg, row, {"license_sent": now_stamp(), "issued_pdf": it.get("webUrl", "")})

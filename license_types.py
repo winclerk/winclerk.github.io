@@ -12,8 +12,8 @@ website form. Nothing here is secret (this repository is public).
 Sources for the accommodations settings:
   - Ordinance 2026-08, Short Term Rental Tax (adopted Nov 9, 2026 as "Accommodations Tax"; effective Dec 9, 2026;
     Luke, Dec 31, 2026: the ordinance's name is being updated to Short Term Rental Tax):
-    $25 initial and annual renewal fee, one permit per place of business, calendar
-    year permits that end Dec 31, renew before Dec 15.
+    $25 initial and annual renewal fee, one license per place of business, calendar
+    year licenses that end Dec 31, renew before Dec 15.
   - Application for Accommodation Tax Authorization, Revision 2 July 2025
     (forms/RoomTaxPermit_rev2-2025.pdf): the questions, the three copies to attach,
     and "The Clerk and Treasurer will review the form for completeness, assign an
@@ -38,6 +38,12 @@ LICENSE_TYPES = {
         # paper form (Luke, Dec 31, 2026). FOLLOW UP: switch back to the Clerk's details once the Clerk
         # and Treasurer positions are combined (delete this "contact" entry to use the Clerk's again).
         "contact": {"title": "the Town Treasurer", "phone": "608-772-2671", "email": "John@winchester.wi.gov"},
+        # The license itself (str_license.py, the gold version of the liquor license, signed by the
+        # Treasurer) is emailed with the approved application; the Clerk mails a formal copy with the
+        # Town seal (Luke, Dec 31, 2026). Delete "license_doc" to send only the approved application.
+        "license_doc": "str_license",
+        "issued_attached": ("Your Short Term Rental License and your approved application are attached. "
+                            "You'll also receive a formal, complete copy of your license in the mail."),
         "issued_note": "Please put your license number on each quarterly Short Term Rental return. "
                        "Returns and payment go to the Town Treasurer.",
         "sheet": "Accommodations",                # sheet and table in License Register.xlsx
@@ -77,7 +83,7 @@ LICENSE_TYPES = {
         "title_field": "property_name",
         "fields": [
             # key, label, kind, required, max length / options
-            ("license_year",      "Permit year",                          "year",   True,  None),
+            ("license_year",      "License year",                          "year",   True,  None),
             ("application_type",  "New or renewal",                       "choice", True,  ["New", "Renewal"]),
             ("property_name",     "Name of property to be rented",        "text",   True,  120),
             ("property_address",  "Physical address of rental property",  "text",   True,  200),

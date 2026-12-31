@@ -68,5 +68,29 @@ op = LICENSE_TYPES["operator"]
 oh = L.confirmation_email(op, {"application_id": "OPR-261231-07", "license_year": "2027", "name": "Pat", "fee": "20"})
 check("operator's emails keep the Clerk's contact", "715-686-2123" in oh and "608-772-2671" not in oh)
 
+# ── the license document emailed with the approved application (Luke, Dec 31 2026) ──
+check("license_doc is the Short-Term Rental License", acc.get("license_doc") == "str_license")
+check("approved email says a formal copy comes in the mail",
+      "formal, complete copy of your license in the mail" in L.issued_email(acc, {"license_year": "2027", "property_name": "X",
+                                                                                  "authorization_number": "2027-01", "expires": "2027-12-31"}))
+sig = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "forms", "operator", "winchester-logo.png"), "rb").read()
+L.SIGNATURE["treasurer_png"] = sig
+lrow = {"authorization_number": "2027-01", "owner_name": "Ann Owner", "property_name": "Loon Cottage",
+        "property_address": "9 Shore Rd, Winchester, WI 54557", "issued_date": "2027-01-04", "expires": "2027-12-31",
+        "license_year": "2027", "fee": "25"}
+pdf = L.license_doc(acc, lrow)
+check("license PDF is made", bool(pdf) and pdf[:5] == b"%PDF-")
+try:
+    from pypdf import PdfReader
+    import io as _io
+    txt = PdfReader(_io.BytesIO(pdf)).pages[0].extract_text()
+    for want in ("SHORT-TERM RENTAL LICENSE", "2027-01", "Ann Owner", "Loon Cottage", "9 Shore Rd", "Winchester, WI 54557",
+                 "January 4, 2027", "$25", "66.0615", "Ordinance 2026-08", "TOWN TREASURER", "608-772-2671"):
+        check("license shows " + want, want in txt)
+    check("license has no liquor statutes", "125." not in txt)
+except ImportError:
+    print("SKIP pypdf not installed")
+check("operator licenses get no extra document", L.license_doc(op, {}) is None)
+
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)
