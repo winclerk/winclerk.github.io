@@ -88,6 +88,21 @@ ALERT_TO    = "clerk@winchester.wi.gov"   # change when notify@winchester.wi.gov
 ALERT_HOUR, ALERT_LATEST, ALERT_WEEKDAYS = 9, 12, (0, 1, 2, 3, 4)
 CLERK_EMAIL = "clerk@winchester.wi.gov"
 CLERK_PHONE = "715-686-2123"
+
+
+def contact(cfg):
+    """Who an applicant contacts about this license: the license's own "contact" in license_types.py
+       (Short Term Rental: the Town Treasurer, Dec 31, 2026), or the Clerk."""
+    c = cfg.get("contact") or {}
+    return {"title": c.get("title", ""), "phone": c.get("phone", CLERK_PHONE), "email": c.get("email", CLERK_EMAIL)}
+
+
+def questions(cfg):
+    c = contact(cfg)
+    if c["title"]:
+        return (f"<p>For any questions, please call {escape(c['title'])} at {escape(c['phone'])} or email "
+                f'<a href="mailto:{escape(c["email"])}">{escape(c["email"])}</a>.</p>')
+    return f"<p>For any questions, please call {escape(c['phone'])} or reply to this email.</p>"
 TOWN_ADDR   = "7228 CTH W, Winchester, WI 54557"
 # Make's webhook (same one the website forms use): "license_ready_notice" posts to the
 # Licenses chat in Teams when a handed-over license is ready
@@ -386,13 +401,13 @@ class Graph:
         r = self.send("DELETE", f"{GRAPH}/drives/{DRIVE_ID}/items/{item_id}")
         return r.ok or r.status_code == 404
 
-    def send_mail(self, to_addr, subject, html, attachments=()):
+    def send_mail(self, to_addr, subject, html, attachments=(), reply_to=CLERK_EMAIL):
         if DRY_RUN:
             print(f"   [dry run] would email: {subject[:60]}")
             return True
         msg = {"subject": subject, "body": {"contentType": "HTML", "content": html},
                "toRecipients": [{"emailAddress": {"address": to_addr}}],
-               "replyTo": [{"emailAddress": {"address": CLERK_EMAIL}}]}
+               "replyTo": [{"emailAddress": {"address": reply_to or CLERK_EMAIL}}]}
         if attachments:
             msg["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment", "name": n,
                                    "contentType": "application/pdf",
@@ -1139,8 +1154,8 @@ def wrap(cfg, headline, body_html):
         f'<div style="padding:28px 26px;"><h1 style="margin:0 0 14px 0;color:#193C3C;font-size:22px;line-height:1.25;">{escape(headline)}</h1>'
         f'<div style="color:#222;font-size:15px;line-height:1.55;">{body_html}</div></div>'
         '<div style="background:#F5F2EC;padding:16px 26px;color:#6b5f3e;font-size:11px;line-height:1.55;text-align:center;">'
-        f'Town of Winchester &middot; {escape(TOWN_ADDR)}<br>{escape(CLERK_PHONE)} &middot; '
-        f'<a href="mailto:{CLERK_EMAIL}" style="color:#00505A;">{CLERK_EMAIL}</a></div>'
+        f'Town of Winchester &middot; {escape(TOWN_ADDR)}<br>{escape(contact(cfg)["phone"])} &middot; '
+        f'<a href="mailto:{escape(contact(cfg)["email"])}" style="color:#00505A;">{escape(contact(cfg)["email"])}</a></div>'
         '</div></body></html>')
 
 
@@ -1212,7 +1227,7 @@ def confirmation_email(cfg, row):
     body += ("<p>" + escape(cfg.get("review_text", "The Town Clerk and Treasurer will review your application and "
              "attachments. Once it's approved, you'll get an email with your authorization number and a copy of the "
              "approved form.")) + "</p>"
-             f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>")
+             + questions(cfg))
     return wrap(cfg, "Application received", body)
 
 
@@ -1226,11 +1241,11 @@ def issued_email(cfg, row, reissue=False):
     body += detail_rows([(cfg.get("number_label", "Authorization number"), row.get(cfg["number_column"]))]
                         + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])]
                         + [("Valid through", fmt_date(row.get("expires")))])
-    note = cfg.get("issued_note", "Please put your authorization number on each quarterly accommodations tax return. "
+    note = cfg.get("issued_note", "Please put your authorization number on each quarterly tax return. "
                                   "Returns and payment go to the Town Treasurer.")
     if note:
         body += f"<p>{escape(note)}</p>"
-    body += f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>"
+    body += questions(cfg)
     return wrap(cfg, cfg.get("issued_headline", "Your authorization is approved"), body)
 
 
@@ -1254,7 +1269,7 @@ def renewal_email(cfg, row, next_year):
     body += detail_rows([(cfg.get("number_label", "Authorization number"), row.get(cfg["number_column"]))]
                         + [(lbl, row.get(k)) for lbl, k in cfg.get("email_rows", [("Property", "property_address")])])
     body += button(cfg["apply_url"], "Renew online")
-    body += f"<p>For any questions, please call {escape(CLERK_PHONE)} or reply to this email.</p>"
+    body += questions(cfg)
     return wrap(cfg, f"Time to renew for {next_year}", body)
 
 
@@ -1643,7 +1658,7 @@ def confirmations(g, reg):
             app_id = s(row.get("application_id"))
             pdf = fill_form(cfg, dict(row, _signature_png=applicant_signature(g, cfg, row)))
             if g.send_mail(to, f"Application received: {cfg['name']} {app_id}", confirmation_email(cfg, row),
-                           [(f"{app_id} - Application.pdf", pdf)]):
+                           [(f"{app_id} - Application.pdf", pdf)], reply_to=contact(cfg)["email"]):
                 reg.write(key, cfg, row, {"confirmation_sent": now_stamp()})
                 print(f" > {app_id}: confirmation sent")
 
@@ -1812,7 +1827,8 @@ def issue(g, reg, alerts):
                 if EMAIL_RE.match(to):
                     sent = g.send_mail(to, f"{cfg.get('issued_subject', 'Approved')}: {cfg['name']} {s(row.get(cfg['number_column']))}",
                                        issued_email(cfg, row, reissue=bool(s(row.get("issued_pdf")))),
-                                       [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)])
+                                       [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)],
+                                       reply_to=contact(cfg)["email"])
                 if sent:
                     reg.write(key, cfg, row, {"license_sent": now_stamp(), "issued_pdf": it.get("webUrl", "")})
                     print(f" > {app_id}: {doc.lower()} copy sent")
@@ -1838,7 +1854,7 @@ def renewals(g, reg):
                 continue
             to = s(row.get(cfg["email_field"]))
             if EMAIL_RE.match(to) and g.send_mail(to, f"Time to renew: {cfg['name']} for {nxt}",
-                                                  renewal_email(cfg, row, nxt)):
+                                                  renewal_email(cfg, row, nxt), reply_to=contact(cfg)["email"]):
                 reg.write(key, cfg, row, {"renewal_notice_sent": now_stamp()})
                 print(f" > {s(row.get('application_id'))}: renewal reminder sent")
 
