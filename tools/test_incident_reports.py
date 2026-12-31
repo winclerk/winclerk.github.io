@@ -30,7 +30,7 @@ class FakeGraph:
     def item(self, *parts):
         v = self.files.get(tuple(parts))
         if v:
-            return dict(v)
+            return dict(v, webUrl="https://example.sharepoint.com/" + "/".join(parts))
         if any(k[:len(parts)] == tuple(parts) for k in self.files) or parts and parts[0] in (I.REPORTS,):
             return {"id": "folder", "webUrl": "https://example.sharepoint.com/" + "/".join(parts)}
         return None
@@ -257,6 +257,75 @@ with quiet:
     I.process_notes(gn, lg, res)
 check("Hub notes are applied and filed in Processed", "Called Pat" in r["notes"] and not gn.children(I.NOTES)
       and len([k for k in gn.files if k[:2] == (I.NOTES, I.NOTES_DONE)]) == 2)
+
+# ── Teams: the Incident Reports chat (Luke, Dec 31 2026) ──────────────
+posted, answer = [], [True]
+def fake_post(payload):
+    posted.append(payload)
+    return answer[0]
+I.post_one = fake_post
+del I.CHAT_EVENTS[:]
+gt, lt = FakeGraph(), FakeLog()
+submission(gt, "T" * 16, "IR-20261230-40", [("scene.pdf", pdf(200))], fields=dict(FIELDS, reporter_name="Pat <b>Tester</b>"))
+os.environ["RECORDS_NOW"] = "2026-12-30 19:30"
+with quiet:
+    I.intake(gt, lt, [])
+    I.post_chat(gt, lt)
+queued = json.loads(gt.files[(I.CHAT_QUEUE,)]["data"])
+check("after 6 PM nothing is posted; the new report waits in the queue",
+      posted == [] and [q["kind"] for q in queued] == ["new"] and queued[0]["report_id"] == "IR-20261230-40")
+os.environ["RECORDS_NOW"] = "2026-12-31 07:59"
+with quiet:
+    I.post_chat(gt, lt)
+check("before 8 AM it still waits", posted == [])
+os.environ["RECORDS_NOW"] = "2026-12-31 08:20"
+with quiet:
+    I.post_chat(gt, lt)
+pl = posted[0] if posted else {}
+check("at 8:20 AM it's posted and the queue is empty",
+      len(posted) == 1 and json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+check("the post goes to Make's incident chat route with the PDF's link",
+      pl.get("form_type") == "incident_chat_notice" and pl.get("kind") == "new"
+      and pl.get("pdf_url", "").endswith("IR-20261230-40-report.pdf") and "Open the report PDF" in pl.get("message_html", ""))
+check("the post says what happened, who reported it and who was hurt, with names escaped",
+      "New incident report IR-20261230-40" in pl.get("message_html", "") and "Fire station bay 2" in pl["message_html"]
+      and "Pat &lt;b&gt;Tester&lt;/b&gt;" in pl["message_html"] and "<b>Tester" not in pl["message_html"]
+      and "Me (First aid at the scene)" in pl["message_html"])
+
+# a Hub change remakes the PDF and is posted
+row_t = lt.find("IR-20261230-40")
+pdf_path = (I.REPORTS, "2026", "IR-20261230-40", "IR-20261230-40-report.pdf")
+first_pdf = gt.files[pdf_path]["data"]
+gt.put([I.NOTES, "note-IR-20261230-40-1798650000001.json"],
+       json.dumps({"kind": "closed", "claim_number": "WC-77", "note": "Sent to the agent"}).encode())
+gt.put([I.NOTES, "note-IR-20261230-40-1798650000002.json"], json.dumps({"kind": "note", "note": ""}).encode())
+with quiet:
+    I.process_notes(gt, lt, [])
+check("closing it remakes the report PDF", gt.files[pdf_path]["data"] != first_pdf)
+check("a note that changed nothing isn't posted", [e["kind"] for e in I.CHAT_EVENTS] == ["closed"])
+answer[0] = False
+with quiet:
+    I.post_chat(gt, lt)
+q = json.loads(gt.files[(I.CHAT_QUEUE,)]["data"])
+check("if Make doesn't answer, the post stays in the queue for the next run", len(q) == 1 and q[0]["tries"] == 1)
+answer[0] = True
+with quiet:
+    I.post_chat(gt, lt)
+pl = posted[-1]
+check("the next run posts the closing with its note and claim number",
+      pl["kind"] == "closed" and "Incident report IR-20261230-40 closed" in pl["message_html"]
+      and "Sent to the agent" in pl["message_html"] and "WC-77" in pl["message_html"] and "Closed" in pl["message_html"]
+      and json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+answer[0] = False
+I.CHAT_EVENTS.append({"kind": "reviewed", "report_id": "IR-20261230-40", "at": "x", "note": "", "claim_number": ""})
+with quiet:
+    for _ in range(I.CHAT_TRIES):
+        I.post_chat(gt, lt)
+check("a post Make keeps refusing is dropped after its last try", json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+answer[0] = True
+check("the report PDF shows its status and notes", b"%PDF-" == I.report_pdf(dict(row_t))[:5])
+os.environ["RECORDS_NOW"] = "2026-12-30 11:00"
+del I.CHAT_EVENTS[:]
 
 # ── the browser test's own calls, if given ────────────────────────────
 if len(sys.argv) > 1:
