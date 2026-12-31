@@ -1,11 +1,9 @@
 {
   "last_run": {
     "created": [],
-    "errors": [
-      "Could not list news posts: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
-    ],
+    "errors": [],
     "hidden": [],
-    "time": "2026-12-31T12:48:25Z",
+    "time": "2026-12-31T13:49:01Z",
     "updated": []
   },
   "news": {},
