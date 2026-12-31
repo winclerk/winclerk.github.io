@@ -83,7 +83,7 @@ YES_NO_UNSURE = ("Yes", "No", "Not sure yet")
 FILE_KINDS = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png",
               "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
-COLUMNS = ["report_id", "received", "source", "status", "reporter_name", "reporter_role", "reporter_phone",
+COLUMNS = ["report_id", "received", "source", "status", "problems", "reporter_name", "reporter_role", "reporter_phone",
            "reporter_email", "told", "incident_date", "incident_time", "location", "incident_types", "description",
            "injured_who", "injured_name", "injury", "treatment", "work_missed", "damage", "vehicle_unit",
            "property_owner", "police_called", "police_report", "witnesses", "actions_taken", "files",
@@ -192,11 +192,25 @@ class Log:
         heads = [s(h) for h in vals[0]] if vals else []
         self.rows = [{h: v for h, v in zip(heads, r)} for r in vals[1:]
                      if any(x not in (None, "") for x in r) and s(r[0])]
-        self.headers = heads or list(COLUMNS)
-        missing = [c for c in COLUMNS if c not in self.headers]
-        if missing:
-            print(f" ! the log is missing {len(missing)} column(s); add them at the right end of the table: "
-                  + ", ".join(missing))
+        self.headers = self.ensure_columns(heads or list(COLUMNS))
+
+    def ensure_columns(self, headers):
+        """A column added to COLUMNS later (problems, Dec 31 2026) is added at the right end of the table."""
+        for name in COLUMNS:
+            if name in headers:
+                continue
+            if DRY_RUN:
+                headers = headers + [name]
+                continue
+            r = self.g.send("POST", self.url + f"/workbook/tables/{TABLE}/columns/add", json={"index": None})
+            if not r.ok:
+                print(f" ! could not add column {name} ({r.status_code})")
+                return headers
+            idx = r.json().get("index", len(headers))
+            if self.patch(f"{col_letter(idx)}1", [[name]]):
+                headers = headers + [name]
+                print(f" Added column {name} to the log")
+        return headers
 
     def patch(self, address, values):
         if DRY_RUN:
@@ -305,8 +319,9 @@ def check_fields(f, signature=None):
     o["location"] = clean_block(f.get("location"), LIMITS["location"])
     if not o["location"]:
         problems.append("no location")
-    types = many_of(f.get("incident_types"), TYPES)
+    kinds = many_of(f.get("incident_types"), TYPES)     # the boxes checked, from the list
     tother = clean(f.get("type_other"), LIMITS["type_other"])
+    types = list(kinds)
     if "Other" in types and tother:
         types = [x for x in types if x != "Other"] + [f"Other: {tother}"]
     if not types:
@@ -315,7 +330,9 @@ def check_fields(f, signature=None):
     o["description"] = clean_block(f.get("description"), LIMITS["description"])
     if not o["description"]:
         problems.append("no description")
-    hurt = any(x.startswith("Injury") for x in types)
+    # The injury and damage parts go by the boxes checked, never by words typed under Other (Dec 31 2026:
+    # "Possible paint chip damage..." under Other made a report fail the damage check).
+    hurt = "Injury or illness" in kinds
     o["injured_who"] = one_of(f.get("injured_who"), HURT_WHO) if hurt else ""
     o["injured_name"] = clean(f.get("injured_name"), LIMITS["injured_name"]) if hurt else ""
     if o["injured_who"] == "Me":
@@ -327,7 +344,8 @@ def check_fields(f, signature=None):
         problems.append("injury checked, but not who was hurt")
     if hurt and not o["injury"]:
         problems.append("injury checked, but no description of the injury")
-    damage = any("damage" in x.lower() for x in types)
+    damage = any(x in kinds for x in ("Vehicle or equipment damage", "Damage to Town property",
+                                       "Damage to someone else's property"))
     o["damage"] = clean_block(f.get("damage"), LIMITS["damage"]) if damage else ""
     o["vehicle_unit"] = clean(f.get("vehicle_unit"), LIMITS["vehicle_unit"]) if damage else ""
     o["property_owner"] = clean_block(f.get("property_owner"), LIMITS["property_owner"]) if damage else ""
@@ -551,6 +569,7 @@ def intake(g, log, alerts):
             print(f"   a report is waiting for its files to finish arriving")
             continue
         take_report(g, log, alerts, key, it, raw, specs, have)
+    rescue_rejected(g, log, alerts)
     # pieces whose report never came: kept a day, then filed in Rejected
     for key, files in pieces.items():
         if key in reports:
@@ -561,14 +580,48 @@ def intake(g, log, alerts):
                     g.move(p["id"], INCOMING, REJECTED)
 
 
-def take_report(g, log, alerts, key, it, raw, specs, have):
-    fields, problems = check_fields(raw.get("fields"), raw.get("signature"))
-    if problems:
-        print(f"   a report was refused ({len(problems)} problem(s)); it goes to Rejected")
-        alerts.append(("Refused", "", "A report from the website was refused: " + "; ".join(problems)
-                       + ". It is in Incident Reports/Incoming/Rejected."))
-        g.move(it["id"], INCOMING, REJECTED)
+def is_robot(raw):
+    f = raw.get("fields") if isinstance(raw, dict) else None
+    return isinstance(f, dict) and bool(s(f.get("website")))
+
+
+def rescue_rejected(g, log, alerts):
+    """Reports that an older version of this script refused for a missing answer are still in Incoming/Rejected.
+       Each one that isn't in the log yet is logged with its problems, once, and no receipt goes out (the person
+       sent it days ago). Robots' reports and files that aren't reports stay where they are."""
+    logged = {s(r.get("intake_file")) for r in log.rows}
+    for it in g.children(INCOMING, REJECTED):
+        m = REPORT_NAME_RE.match(it.get("name", ""))
+        if "file" not in it or not m or m.group(1) in logged:
+            continue
+        try:
+            raw = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+        except Exception:
+            continue
+        if not isinstance(raw, dict) or not isinstance(raw.get("fields"), dict) or is_robot(raw):
+            continue
+        key = m.group(1)
+        specs = [f for f in (raw.get("files") or []) if isinstance(f, dict)][:MAX_FILES]
+        have = {}
+        for folder in ((INCOMING,), (INCOMING, REJECTED)):          # its file pieces, wherever they ended up
+            for p in g.children(*folder):
+                pm = PIECE_NAME_RE.match(p.get("name", ""))
+                if pm and pm.group(1) == key and "file" in p:
+                    have.setdefault(int(pm.group(2)), {})[int(pm.group(3))] = p
+        print(" A report refused earlier is being logged")
+        take_report(g, log, alerts, key, it, raw, specs, have, receipt=False, from_folder=(INCOMING, REJECTED))
+
+
+def take_report(g, log, alerts, key, it, raw, specs, have, receipt=True, from_folder=(INCOMING,)):
+    """Logs one report. A report with problems (a missing answer, say) is still logged, with its problems in
+       the log's problems column, so the Clerk sees it in the Hub (Luke, Dec 31 2026). Only a robot's report
+       (the hidden box filled in) is refused."""
+    if is_robot(raw):
+        print("   a robot's report goes to Rejected")
+        if tuple(from_folder) != (INCOMING, REJECTED):
+            g.move(it["id"], INCOMING, REJECTED)
         return
+    fields, problems = check_fields(raw.get("fields"), raw.get("signature"))
     wanted = s(raw.get("report_id"))
     rid = free_id(wanted, log.rows)
     renumbered = rid != wanted
@@ -597,8 +650,8 @@ def take_report(g, log, alerts, key, it, raw, specs, have):
         saved.append(f"{fname} ({size_text(len(data))})")
     row = dict(fields)
     row.update({"report_id": rid, "received": s(raw.get("submitted"))[:16] or now_stamp(), "source": "Online",
-                "status": "New", "files": "; ".join(saved), "missing_files": "; ".join(missing),
-                "intake_file": key})
+                "status": "New", "problems": "; ".join(problems), "files": "; ".join(saved),
+                "missing_files": "; ".join(missing), "intake_file": key})
     try:
         folder_item = g.item(*folder) or {}
         row["folder_link"] = s(folder_item.get("webUrl"))
@@ -622,9 +675,9 @@ def take_report(g, log, alerts, key, it, raw, specs, have):
         print(f"   ! the PDF couldn't be made ({type(e).__name__}); the answers are saved")
     log.add_row(row)
     print(f" Logged {rid}" + (" (renumbered)" if renumbered else "") + f": {len(saved)} file(s)"
-          + (f", {len(missing)} missing" if missing else ""))
+          + (f", {len(missing)} missing" if missing else "") + (f", {len(problems)} problem(s)" if problems else ""))
     alerts.append(("New report", rid, "Renumbered from " + wanted if renumbered else ""))
-    if row["reporter_email"]:
+    if row["reporter_email"] and receipt:
         send_receipt(g, log, row, wanted if renumbered else "")
     g.move(it["id"], INCOMING, PROCESSED)
     for fn in have.values():
@@ -698,6 +751,10 @@ def clerk_email(g, log, alerts):
             hurt = s(row.get("injured_who"))
             flag = ("<p style=\"margin:4px 0;color:#7a3b00;\"><strong>Someone was hurt.</strong> The Town&#8217;s insurance "
                     "agent may need to hear about it soon (Policy section 5.2).</p>" if hurt else "")
+            if s(row.get("problems")):
+                flag += ("<p style=\"margin:4px 0;color:#7a3b00;\"><strong>Something&#8217;s missing:</strong> "
+                         f"{escape(s(row.get('problems')))}. It&#8217;s logged anyway; you may want to ask the person "
+                         "who reported it.</p>")
             lis.append(f'<li style="margin-bottom:16px;"><strong>Incident report {escape(rid)}</strong>'
                        + (f" <span style=\"color:#7a5a00;\">({escape(text)})</span>" if text else "")
                        + flag + summary_html(row)
