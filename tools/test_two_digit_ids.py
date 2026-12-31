@@ -50,7 +50,7 @@ check("dog: nothing is renumbered once its confirmation went out", not WRITES)
 import re
 rid = re.compile(r"^[A-Z]{3}-" + L.ID_TAIL + r"$")
 check("license: new two-digit numbers and the older ones are valid",
-      all(rid.match(x) for x in ("OPR-261227-07", "ACC-20261227-07", "OPR-261218-KM", "ACC-20261218-AB12")))
+      all(rid.match(x) for x in ("OPR-261227-07", "ACC-20261227-07", "OPR-261218-KM", "ACC-20261218-AB12", "STR-261231-07")))
 new = L.fresh_id("OPR-261227-07", [{"application_id": "OPR-261227-07"}])
 check("license: a clashing number gets two free digits", re.match(r"^OPR-261227-\d{2}$", new) and new != "OPR-261227-07")
 new = L.fresh_id("ACC-20261227-07", [{"application_id": "ACC-20261227-%02d" % n} for n in range(100)])

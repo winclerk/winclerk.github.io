@@ -108,5 +108,27 @@ check("Hub can mark it paid with cash",
 check("operator still takes QuickBooks",
       L.check_request({"kind": "mark-paid", "application_id": "OPR-261231-07", "payment_type": "QuickBooks"}, "OPR-261231-07", op)[0] is not None)
 
+# ── STR- application numbers and the mailed copy (Luke, Dec 31 2026) ──
+check("prefix is STR", acc["prefix"] == "STR" and "ACC" in acc.get("old_prefixes", []))
+def probs_for(app_id):
+    return L.check_application({"license_type": "accommodations", "application_id": app_id, "fields": fields}, paper=True)[3]
+check("STR-261231-07 is accepted", not probs_for("STR-261231-07"))
+check("old ACC-20261231-07 is still accepted", not probs_for("ACC-20261231-07"))
+check("OPR number is refused for this license", bool(probs_for("OPR-261231-07")))
+check("register gets license_pdf and mailed", {"license_pdf", "mailed"} <= set(L.columns_for(acc)))
+check("operator register doesn't", not ({"license_pdf", "mailed"} & set(L.columns_for(op))))
+req, why = L.check_request({"kind": "mailed", "application_id": "STR-261231-07", "date": L.today().isoformat()}, "STR-261231-07", acc)
+check("mailed note is accepted", req is not None and why is None)
+check("mailed note refused for operator", L.check_request({"kind": "mailed", "application_id": "OPR-261231-07"}, "OPR-261231-07", op)[0] is None)
+upd, res = L.apply_request({"status": "Issued", "clerk_notes": ""}, req, acc)
+check("mailed is recorded", upd and upd["mailed"].startswith("Mailed ") and res == "done: mailed recorded")
+check("mailed twice isn't", L.apply_request({"status": "Issued", "mailed": "Mailed 2027-01-05"}, req, acc)[0] is None)
+check("mailed before approval isn't", L.apply_request({"status": "Received"}, req, acc)[0] is None)
+class R2:
+    def __init__(self, rows): self.rows = {"accommodations": rows}
+w = L.waiting_items(R2([{"application_id": "STR-261231-07", "status": "Issued", "license_sent": "x"}]))
+check("approved and not mailed shows as ready to mail", w and "Ready to mail" in w[0][2])
+check("mailed doesn't", not L.waiting_items(R2([{"application_id": "STR-261231-07", "status": "Issued", "license_sent": "x", "mailed": "Mailed 2027-01-05"}])))
+
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)
