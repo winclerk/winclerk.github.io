@@ -691,10 +691,10 @@ def build_operator(path, d, total=None):
 
 
 ACC_DEFS = [
-    ("Application for a Short Term Rental Authorization",
+    ("Application for a Short Term Rental License",
      "Every person or organization furnishing rooms or lodging or owning or operating a hotel or a motel or "
      "short-term rental in the Town of Winchester shall file an application for a Short Term Rental "
-     "Authorization for each place of business. Every application for a Short Term Rental Authorization "
+     "License for each place of business. Every application for a Short Term Rental License "
      "shall be made upon this form prescribed and provided by the Town."),
     ("1. Wisconsin Seller's Permit",
      "A seller's permit is required for every individual, partnership, corporation, or other organization with "
@@ -735,7 +735,7 @@ def build_accommodations(path, d, total=None):
     fee = float(cfg["fee"])
     contact = cfg.get("contact") or {}   # the Town Treasurer for Short Term Rentals (Luke, Dec 31, 2026)
     f = Form(path, cfg["name"], "accommodations", cfg["apply_url"],
-             "Permit year", str(acc_year(d)), total)
+             "License year", str(acc_year(d)), total)
     f.header()
     f.before_box(["Copies of your Wisconsin Seller Permit, Vilas County Tourist Rooming House Permit and "
                   "Tourist Rooming House License (or their applications) are attached.",
@@ -743,10 +743,10 @@ def build_accommodations(path, d, total=None):
                   "The form is signed and dated. Use one application for each place of business."],
                  extra="Definitions for the numbered items are on the back.",
                  send_to=contact.get("title", "the Town Clerk"), phone=contact.get("phone", PHONE), email=contact.get("email", EMAIL))
-    f.heading(1, "Permit", keep=90)
-    f.cards("Is this a new permit or a renewal?", [
-        ("New", "This property hasn't had a Town of Winchester Short Term Rental permit before."),
-        ("Renewal", "This property had a Town of Winchester Short Term Rental permit last year.")], name="kind")
+    f.heading(1, "License", keep=90)
+    f.cards("Is this a new license or a renewal?", [
+        ("New", "This property hasn't had a Town of Winchester Short Term Rental license before."),
+        ("Renewal", "This property had a Town of Winchester Short Term Rental license last year.")], name="kind")
     f.heading(2, "Property and owner", keep=4 * CELL_H)
     f.row([{"label": "Name of property to be rented", "name": "property_name"},
            {"label": "Physical address of rental property", "name": "property_address"}])
@@ -785,11 +785,11 @@ def build_accommodations(path, d, total=None):
         f.para(t, font="Helvetica-Bold", gap=0)
         f.para(body, gap=5)
     f.heading(8, "Instructions", keep=60)
-    for t in [f"The cost for this Short Term Rental Authorization is {money(fee)} and should be returned with the form.",
-              "The purpose of this Short Term Rental Authorization is to prepare the Town and the Owner for the "
+    for t in [f"The cost for this Short Term Rental License is {money(fee)} and should be returned with the form.",
+              "The purpose of this Short Term Rental License is to prepare the Town and the Owner for the "
               "collection and reporting of the Short Term Rental tax.",
               "Please complete this form and mail to the address listed on the form.",
-              "The Clerk and Treasurer will review the form for completeness, assign an authorization number and "
+              "The Clerk and Treasurer will review the form for completeness, assign a license number and "
               "return a copy of the form to the owner.",
               "Additional information and forms can be found on the town website."]:
         f.para(t, gap=2)
