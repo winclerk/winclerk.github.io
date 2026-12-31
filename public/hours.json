@@ -1,6 +1,6 @@
 {
  "_about": "Town Hall hours for winchesterwi.com, from the Clerk Hub (public_hours.py). Don't edit: change the hours in the Clerk Hub.",
- "generated": "2026-12-30T09:29:15+00:00",
+ "generated": "2026-12-31T06:43:48+00:00",
  "usual": {
   "office": {
    "days": [
@@ -56,31 +56,6 @@
  },
  "phone": "(715) 686-2123",
  "banners": {
-  "2026-12-30": {
-   "kind": "upcoming",
-   "of": "holiday",
-   "lines": [
-    "Town Hall office closed",
-    "Friday, January 1: New Year's Day",
-    "Reopens Monday, January 4:",
-    "Office 10 AM – 1 PM · Phone 9 AM – 3 PM",
-    "(715) 686-2123"
-   ],
-   "big": 1,
-   "more": [
-    {
-     "kind": "upcoming",
-     "of": "hours",
-     "lines": [
-      "Town Hall hours change",
-      "Thursday, December 31",
-      "Phone 9 AM – noon",
-      "(715) 686-2123"
-     ],
-     "big": 1
-    }
-   ]
-  },
   "2026-12-31": {
    "kind": "hours",
    "of": null,
