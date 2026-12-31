@@ -248,10 +248,10 @@ class Form:
         c.drawCentredString(bx + bw / 2, top - 38, self.year_text)
         self.y = top - bh - 12
 
-    def before_box(self, items, extra=None, send_to="the Town Clerk"):
+    def before_box(self, items, extra=None, send_to="the Town Clerk", phone=PHONE, email=EMAIL):
         c = self.c
         lines = [simpleSplit(t, "Helvetica", FS, W - 44) for t in items]
-        foot = [f"Mail or bring it to {send_to}, {OFFICE}.", f"Questions: {PHONE} or {EMAIL}"] + ([extra] if extra else [])
+        foot = [f"Mail or bring it to {send_to}, {OFFICE}.", f"Questions: {phone} or {email}"] + ([extra] if extra else [])
         flines = [simpleSplit(t, "Helvetica", FS, W - 24) for t in foot]
         h = 28 + sum(len(x) for x in lines) * 13 + 2 + sum(len(x) for x in flines) * 13 + 2
         self.need(h)
@@ -688,10 +688,10 @@ def build_operator(path, d, total=None):
 
 
 ACC_DEFS = [
-    ("Application for an Accommodation Tax Authorization",
+    ("Application for a Short Term Rental License",
      "Every person or organization furnishing rooms or lodging or owning or operating a hotel or a motel or "
-     "short-term rental in the Town of Winchester shall file an application for an Accommodations Tax "
-     "Authorization for each place of business. Every application for an Accommodations Tax Authorization "
+     "short-term rental in the Town of Winchester shall file an application for a Short Term Rental "
+     "License for each place of business. Every application for a Short Term Rental License "
      "shall be made upon this form prescribed and provided by the Town."),
     ("1. Wisconsin Seller's Permit",
      "A seller's permit is required for every individual, partnership, corporation, or other organization with "
@@ -730,18 +730,20 @@ ACC_DEFS = [
 def build_accommodations(path, d, total=None):
     cfg = LICENSE_TYPES["accommodations"]
     fee = float(cfg["fee"])
-    f = Form(path, "Accommodations Tax Authorization", "accommodations", cfg["apply_url"],
-             "Permit year", str(acc_year(d)), total)
+    contact = cfg.get("contact") or {}   # the Town Treasurer for Short Term Rentals (Luke, Dec 31, 2026)
+    f = Form(path, cfg["name"], "accommodations", cfg["apply_url"],
+             "License year", str(acc_year(d)), total)
     f.header()
     f.before_box(["Copies of your Wisconsin Seller Permit, Vilas County Tourist Rooming House Permit and "
                   "Tourist Rooming House License (or their applications) are attached.",
                   "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
                   "The form is signed and dated. Use one application for each place of business."],
-                 extra="Definitions for the numbered items are on the back.")
-    f.heading(1, "Permit", keep=90)
-    f.cards("Is this a new permit or a renewal?", [
-        ("New", "This property hasn't had a Town of Winchester accommodations permit before."),
-        ("Renewal", "This property had a Town of Winchester accommodations permit last year.")], name="kind")
+                 extra="Definitions for the numbered items are on the back.",
+                 send_to=contact.get("title", "the Town Clerk"), phone=contact.get("phone", PHONE), email=contact.get("email", EMAIL))
+    f.heading(1, "License", keep=90)
+    f.cards("Is this a new license or a renewal?", [
+        ("New", "This property hasn't had a Town of Winchester Short Term Rental license before."),
+        ("Renewal", "This property had a Town of Winchester Short Term Rental license last year.")], name="kind")
     f.heading(2, "Property and owner", keep=4 * CELL_H)
     f.row([{"label": "Name of property to be rented", "name": "property_name"},
            {"label": "Physical address of rental property", "name": "property_address"}])
@@ -767,7 +769,7 @@ def build_accommodations(path, d, total=None):
     f.row([{"label": "Phone number of agent", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "agent_phone"},
            {"label": "Email address of agent", "mark": OPT, "w": 1.75, "name": "agent_email"}])
     f.heading(5, "Fee and payment", keep=110)
-    f.fee_table([(f"Accommodations Tax Authorization, {acc_year(d)} (each place of business)", money(fee))])
+    f.fee_table([(f"{cfg['name']}, {acc_year(d)} (each place of business)", money(fee))])
     f.payment(hint=f"Make checks payable to {PAYEE}.")
     f.notes_box("Notes for the Clerk")
     f.heading(6, "Certification and signature", keep=130)
@@ -780,11 +782,11 @@ def build_accommodations(path, d, total=None):
         f.para(t, font="Helvetica-Bold", gap=0)
         f.para(body, gap=5)
     f.heading(8, "Instructions", keep=60)
-    for t in [f"The cost for this Accommodations Tax Authorization is {money(fee)} and should be returned with the form.",
-              "The purpose of this Accommodations Tax Authorization is to prepare the Town and the Owner for the "
-              "collection and reporting of the Accommodations Tax.",
+    for t in [f"The cost for this Short Term Rental License is {money(fee)} and should be returned with the form.",
+              "The purpose of this Short Term Rental License is to prepare the Town and the Owner for the "
+              "collection and reporting of the Short Term Rental tax.",
               "Please complete this form and mail to the address listed on the form.",
-              "The Clerk and Treasurer will review the form for completeness, assign an authorization number and "
+              "The Clerk and Treasurer will review the form for completeness, assign a license number and "
               "return a copy of the form to the owner.",
               "Additional information and forms can be found on the town website."]:
         f.para(t, gap=2)

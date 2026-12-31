@@ -10,7 +10,8 @@ To add a license later: copy a block, change it, set "enabled": True, and add it
 website form. Nothing here is secret (this repository is public).
 
 Sources for the accommodations settings:
-  - Ordinance 2026-08, Accommodations Tax (adopted Nov 9, 2026; effective Dec 9, 2026):
+  - Ordinance 2026-08, Short Term Rental Tax (adopted Nov 9, 2026 as "Accommodations Tax"; effective Dec 9, 2026;
+    Luke, Dec 31, 2026: the ordinance's name is being updated to Short Term Rental Tax):
     $25 initial and annual renewal fee, one permit per place of business, calendar
     year permits that end Dec 31, renew before Dec 15.
   - Application for Accommodation Tax Authorization, Revision 2 July 2025
@@ -23,8 +24,22 @@ LICENSE_TYPES = {
     "accommodations": {
         "enabled": True,
         "prefix": "ACC",                          # application numbers: ACC-20261212-AB12
-        "name": "Accommodations Tax Authorization",
-        "short": "accommodations permit",
+        # Short Term Rental wording in place of "accommodations tax" and "room tax", and "license" in place
+        # of "permit" and "authorization" (Luke, Dec 31, 2026). The register sheet, table, folder and its
+        # authorization_number column keep their old names so nothing already saved moves.
+        "name": "Short Term Rental License",
+        "short": "Short Term Rental license",
+        "year_label": "License year",
+        "number_label": "License number",
+        "issued_headline": "Your Short Term Rental License is approved",
+        "review_text": "The Town Clerk and Treasurer will review your application and attachments. Once it's "
+                       "approved, you'll get an email with your license number and a copy of the approved form.",
+        # Who owners contact about it: the Town Treasurer, in emails, the email reply address and the
+        # paper form (Luke, Dec 31, 2026). FOLLOW UP: switch back to the Clerk's details once the Clerk
+        # and Treasurer positions are combined (delete this "contact" entry to use the Clerk's again).
+        "contact": {"title": "the Town Treasurer", "phone": "608-772-2671", "email": "John@winchester.wi.gov"},
+        "issued_note": "Please put your license number on each quarterly Short Term Rental return. "
+                       "Returns and payment go to the Town Treasurer.",
         "sheet": "Accommodations",                # sheet and table in License Register.xlsx
         "table": "AccommodationsPermits",
         "folder": "Accommodations",               # License Applications/<folder>/<year>/
