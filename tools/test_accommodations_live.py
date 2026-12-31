@@ -53,8 +53,8 @@ other = [dict(same[0], property_address="1 Other Rd", owner_email="z@example.com
 res = L.paper_application(None, Reg(other), "accommodations", acc, "ACC-20261231-07", note, [])
 check("another property that day isn't taken for a copy", "already in the register" not in res)
 
-# ── Short Term Rental wording and the Treasurer as contact (Luke, Dec 31 2026) ──
-check("named Short Term Rental Authorization", acc["name"] == "Short Term Rental Authorization")
+# ── Short Term Rental License wording and the Treasurer as contact (Luke, Dec 31 2026) ──
+check("named Short Term Rental License", acc["name"] == "Short Term Rental License")
 c = L.contact(acc)
 check("contact is the Treasurer", c["phone"] == "608-772-2671" and c["email"] == "John@winchester.wi.gov")
 for label, html in [("confirmation", L.confirmation_email(acc, dict(row, payment_type="Online (QuickBooks)"))),
@@ -63,6 +63,7 @@ for label, html in [("confirmation", L.confirmation_email(acc, dict(row, payment
     check(label + " email names the Treasurer's phone and email, not the Clerk's",
           "608-772-2671" in html and "John@winchester.wi.gov" in html and "686-2123" not in html and "clerk@" not in html)
     check(label + " email has no accommodations or room tax wording", not re.search(r"(?i)accommodation|room tax", html))
+    check(label + " email says license, not permit or authorization", not re.search(r"(?i)permit\b|authoriz", html))
 op = LICENSE_TYPES["operator"]
 oh = L.confirmation_email(op, {"application_id": "OPR-261231-07", "license_year": "2027", "name": "Pat", "fee": "20"})
 check("operator's emails keep the Clerk's contact", "715-686-2123" in oh and "608-772-2671" not in oh)

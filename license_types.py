@@ -24,15 +24,21 @@ LICENSE_TYPES = {
     "accommodations": {
         "enabled": True,
         "prefix": "ACC",                          # application numbers: ACC-20261212-AB12
-        # Short Term Rental wording in place of "accommodations tax" and "room tax" (Luke, Dec 31, 2026).
-        # The register sheet, table and folder keep their old names so nothing already saved moves.
-        "name": "Short Term Rental Authorization",
-        "short": "Short Term Rental permit",
+        # Short Term Rental wording in place of "accommodations tax" and "room tax", and "license" in place
+        # of "permit" and "authorization" (Luke, Dec 31, 2026). The register sheet, table, folder and its
+        # authorization_number column keep their old names so nothing already saved moves.
+        "name": "Short Term Rental License",
+        "short": "Short Term Rental license",
+        "year_label": "License year",
+        "number_label": "License number",
+        "issued_headline": "Your Short Term Rental License is approved",
+        "review_text": "The Town Clerk and Treasurer will review your application and attachments. Once it's "
+                       "approved, you'll get an email with your license number and a copy of the approved form.",
         # Who owners contact about it: the Town Treasurer, in emails, the email reply address and the
         # paper form (Luke, Dec 31, 2026). FOLLOW UP: switch back to the Clerk's details once the Clerk
         # and Treasurer positions are combined (delete this "contact" entry to use the Clerk's again).
         "contact": {"title": "the Town Treasurer", "phone": "608-772-2671", "email": "John@winchester.wi.gov"},
-        "issued_note": "Please put your authorization number on each quarterly Short Term Rental return. "
+        "issued_note": "Please put your license number on each quarterly Short Term Rental return. "
                        "Returns and payment go to the Town Treasurer.",
         "sheet": "Accommodations",                # sheet and table in License Register.xlsx
         "table": "AccommodationsPermits",
