@@ -17,3 +17,4 @@ a folder by itself once it is merged into main through a pull request by wincler
 - `0010-version-in-hub`: each check-in tells the Clerk Hub which software version the sign runs, for the Window sign light; nothing on the screen changes (sign 1.22).
 - `0011-week-hours-in-hub`: each check-in also sends this week's office and phone hours as the sign shows them, for the Clerk Hub's Window sign hover; nothing on the screen changes (sign 1.23).
 - `0012-meetings-coming-up`: a "Meetings coming up" page lists meetings on the Clerk's Outlook calendar that have no agenda posted yet (Luke's pick A); no page while the list is empty (sign 1.24).
+- `0013-notices-30-days`: notices leave the window 30 days after they were posted, counting the posting day; they stay on the records portal and the news post. Agendas unchanged. `notice_max_days` in config.json changes the 30 (0 = no limit) (sign 1.25).
