@@ -92,5 +92,21 @@ except ImportError:
     print("SKIP pypdf not installed")
 check("operator licenses get no extra document", L.license_doc(op, {}) is None)
 
+# ── no online payment for anything Short Term Rental (Luke, Dec 31 2026) ──
+check("no QuickBooks pay link", not acc.get("pay_link"))
+for plan in ("Mail (cash or check)", "Drop off (cash or check)", "", "Online (QuickBooks)"):
+    h = L.confirmation_email(acc, dict(row, payment_type=plan))
+    check(f"confirmation ({plan or 'no plan'}) has no online payment", not re.search(r"(?i)quickbooks|pay the .* online|intuit", h))
+check("mail: goes to the Town Treasurer", "the Town Treasurer, 7228 County Hwy W" in L.confirmation_email(acc, dict(row, payment_type="Mail (cash or check)")))
+check("no plan: asks for cash or check", "cash or check" in L.confirmation_email(acc, dict(row, payment_type="")))
+check("an application can't choose Online", "Online" not in dict((k, o) for k, _, _, _, o in acc["fields"])["pay_plan"])
+check("expected payment is never QuickBooks", L.expected_payment(acc, "Online", 25) == "")
+check("Hub can't mark it paid with QuickBooks",
+      L.check_request({"kind": "mark-paid", "application_id": "ACC-20261231-07", "payment_type": "QuickBooks"}, "ACC-20261231-07", acc)[0] is None)
+check("Hub can mark it paid with cash",
+      L.check_request({"kind": "mark-paid", "application_id": "ACC-20261231-07", "payment_type": "Cash"}, "ACC-20261231-07", acc)[0] is not None)
+check("operator still takes QuickBooks",
+      L.check_request({"kind": "mark-paid", "application_id": "OPR-261231-07", "payment_type": "QuickBooks"}, "OPR-261231-07", op)[0] is not None)
+
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

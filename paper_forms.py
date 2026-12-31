@@ -480,8 +480,9 @@ class Form:
     def notes_box(self, label="Anything the Clerk should know", h=36):
         self.row([{"label": label, "mark": "optional", "name": "notes"}], h=h)
 
-    def payment(self, hint=None):
-        self.simple_choice("How will you pay?", ["Pay online", "Mail cash or check", "Drop off cash or check"],
+    def payment(self, hint=None, online=True):
+        # online=False: no "Pay online" choice (Short Term Rental: mail or drop off only, Luke Dec 31, 2026)
+        self.simple_choice("How will you pay?", (["Pay online"] if online else []) + ["Mail cash or check", "Drop off cash or check"],
                            name="pay", hint=hint)
 
     def signature(self, statement, notice=PUBLIC_NOTICE):
@@ -739,7 +740,7 @@ def build_accommodations(path, d, total=None):
     f.header()
     f.before_box(["Copies of your Wisconsin Seller Permit, Vilas County Tourist Rooming House Permit and "
                   "Tourist Rooming House License (or their applications) are attached.",
-                  "Payment is enclosed, or you'll pay online or drop it off (see part 5).",
+                  "Payment is enclosed, or you'll drop it off (see part 5).",
                   "The form is signed and dated. Use one application for each place of business."],
                  extra="Definitions for the numbered items are on the back.",
                  send_to=contact.get("title", "the Town Clerk"), phone=contact.get("phone", PHONE), email=contact.get("email", EMAIL))
@@ -773,7 +774,7 @@ def build_accommodations(path, d, total=None):
            {"label": "Email address of agent", "mark": OPT, "w": 1.75, "name": "agent_email"}])
     f.heading(5, "Fee and payment", keep=110)
     f.fee_table([(f"{cfg['name']}, {acc_year(d)} (each place of business)", money(fee))])
-    f.payment(hint=f"Make checks payable to {PAYEE}.")
+    f.payment(hint=f"Mail or drop off cash or a check. Make checks payable to {PAYEE}.", online=False)
     f.notes_box("Notes for the Clerk")
     f.heading(6, "Certification and signature", keep=130)
     f.signature("I hereby certify that the answers to the above questions are true and correct to the best of my "
