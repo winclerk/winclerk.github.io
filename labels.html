@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Print address labels · Town of Winchester</title>
+<!--
+  Address label printer for the Clerk Hub (Dec 31, 2026).
+  Luke (Dec 31): the office printer can't take 9 x 13 clasp envelopes, so those addresses print on
+  address labels instead, with a picker to choose which label on the sheet to start from, so a partly
+  used sheet gets used up. Sheet (Luke): standard Avery 1 x 2 5/8 in address labels.
+    Layout used here: Avery 5160 / 8160 / 5260 / 5960 family, letter paper, 30 labels a sheet,
+    3 across and 10 down, 1/2 in top and bottom margin, 3/16 in side margin, 1/8 in between columns.
+    If the office sheet is laid out differently, change SHEET below.
+  The Hub's "Print address label" links open this page with the address after "#", for example
+    labels.html#to=Jane%20Doe%0A123%20Main%20St%0AWinchester%2C%20WI%2054557
+    to = one or more addresses, one line each, a blank line between addresses
+    n  = copies of each address (optional, 1 if left out)
+  The part after "#" stays in this browser: it is never sent to GitHub or anyone else.
+  Everything runs here in the page; nothing is saved except the "center each line" choice and the
+  label where the last print ended, which this browser remembers so the next print can start after it.
+  Look: Electrolize in Winchester teal (#00505A), the address block centered on each label.
+  Label outlines show on screen only; only the addresses print.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Electrolize&family=Inter:wght@400;500&display=swap">
+<style>@page { size: 8.5in 11in; margin: 0; }</style>
+<style>
+:root { --teal: #00505A; --deep: #193C3C; --tint: #E6F0F1; --line: #C9D6D4; --ink: #1a1a1a; --muted: #555; --gold: #A59664; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f5f7f7; }
+header { background: var(--deep); color: #fff; padding: 14px 20px; border-bottom: 3px solid var(--gold); }
+header h1 { font: 400 24px/1.2 Electrolize, "Segoe UI", sans-serif; margin: 0; letter-spacing: .01em; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 24px; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+form { display: grid; gap: 20px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend, label.top { display: block; font-weight: 500; margin-bottom: 6px; padding: 0; }
+textarea { font: 16px/1.45 Inter, "Segoe UI", sans-serif; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; resize: vertical; min-height: 150px; }
+input[type=number] { font: 16px Inter, "Segoe UI", sans-serif; width: 96px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; }
+textarea:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #E0B44C; outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+.sheetinfo { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; }
+.sheetinfo b { font-weight: 500; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--teal); flex: none; margin: 0; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+button { font: 500 16px/1 Inter, "Segoe UI", sans-serif; min-height: 48px; padding: 12px 22px; border-radius: 6px; border: 1px solid var(--teal); background: var(--teal); color: #fff; cursor: pointer; }
+button:hover { background: var(--deep); }
+button.ghost { background: #fff; color: var(--teal); }
+button.ghost:hover { background: var(--tint); }
+.msg { margin: 0; font-size: 14px; color: #A32D2D; }
+.msg:empty { display: none; }
+.note { margin: 0; font-size: 14px; color: var(--deep); }
+.note:empty { display: none; }
+
+/* the picker: one button per label, laid out like the sheet (3 across, 10 down) */
+.picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; max-width: 330px; }
+.picker label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 32px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+.picker input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.picker label.used { background: repeating-linear-gradient(135deg, #eef1f1 0 6px, #e2e7e7 6px 12px); color: #8a9494; }
+.picker label.fill { background: var(--tint); border-color: var(--teal); color: var(--teal); font-weight: 500; }
+.picker label.start { background: var(--teal); border-color: var(--teal); color: #fff; }
+.picker label:has(input:focus-visible) { outline: 3px solid #E0B44C; outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
+.legend i.used { background: repeating-linear-gradient(135deg, #eef1f1 0 4px, #e2e7e7 4px 8px); }
+.legend i.start { background: var(--teal); border-color: var(--teal); }
+.legend i.fill { background: var(--tint); border-color: var(--teal); }
+
+.side h2 { font: 400 18px/1.2 Electrolize, sans-serif; color: var(--teal); margin: 0 0 10px; }
+.stage { width: 100%; overflow: hidden; }
+.tips { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+
+/* the sheets themselves, drawn at their real size and scaled down on screen */
+.sheets { transform-origin: 0 0; display: grid; gap: 24px; width: 8.5in; }
+.sheet { position: relative; width: 8.5in; height: 11in; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.08); }
+.lab { position: absolute; display: flex; align-items: center; justify-content: center; padding: .06in .14in; border: 1px dashed #d5dddc; border-radius: .08in; overflow: hidden;
+       color: var(--teal); font-family: Electrolize, "Segoe UI", sans-serif; }
+.lab.used { background: repeating-linear-gradient(135deg, #f3f5f5 0 8px, #eaeeee 8px 16px); }
+.lab div { line-height: 1.18; white-space: pre; text-align: left; font-size: 10.5pt; }
+.center .lab div { text-align: center; }
+
+@media print {
+  header, form, .side h2, .tips, .msg, .note { display: none !important; }
+  html, body { background: #fff !important; }
+  main { display: block; padding: 0; max-width: none; }
+  .stage { overflow: visible; height: auto !important; }
+  .sheets { transform: none !important; display: block; }
+  .sheet { box-shadow: none !important; break-after: page; page-break-after: always; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+  .lab { border-color: transparent !important; background: none !important; }
+}
+</style>
+</head>
+<body>
+<header><h1>Print address labels</h1></header>
+<main>
+  <form id="f" autocomplete="off">
+    <p class="sheetinfo"><b>Label sheet:</b> Avery 1 × 2⅝ in address labels (5160 size), 30 on a letter sheet, 3 across and 10 down.</p>
+    <div>
+      <label class="top" for="to">Addresses</label>
+      <textarea id="to" rows="6" spellcheck="false" aria-describedby="toHint"></textarea>
+      <p class="hint" id="toHint">Name on the first line, then the street or PO box, then city, state and ZIP. Leave a blank line between addresses. Each address gets its own label.</p>
+    </div>
+    <div>
+      <label class="top" for="copies">Copies of each address</label>
+      <input type="number" id="copies" min="1" max="30" value="1" inputmode="numeric">
+    </div>
+    <fieldset>
+      <legend id="pickLegend">Start at label</legend>
+      <div class="picker" id="picker" role="radiogroup" aria-labelledby="pickLegend" aria-describedby="pickHint"></div>
+      <ul class="legend" aria-hidden="true"><li><i class="used"></i>Already used</li><li><i class="start"></i>First label</li><li><i class="fill"></i>Also prints</li></ul>
+      <p class="hint" id="pickHint">Pick the first empty label on your sheet. Labels before it are skipped. Label 1 is the top left, and the numbers go across each row.</p>
+      <p class="note" id="lastNote" role="status"></p>
+    </fieldset>
+    <div>
+      <label class="check"><input type="checkbox" id="mid" checked><span>Center each line of the address</span></label>
+    </div>
+    <div class="row">
+      <button type="submit" id="go">Print labels</button>
+      <button type="button" class="ghost" id="fresh">New sheet</button>
+    </div>
+    <p class="msg" id="msg" role="alert"></p>
+  </form>
+  <section class="side" aria-label="Preview">
+    <h2>Preview</h2>
+    <div class="stage" id="stage"><div class="sheets" id="sheets" aria-hidden="true"></div></div>
+    <ul class="tips">
+      <li>Put the label sheet in the paper tray the way your printer prints on the front of a page. Try plain paper first and hold it over a label sheet to check that it lines up.</li>
+      <li>In the print window, pick Letter paper, set the scale to 100% (Actual size or Default) and margins to None, and turn off headers and footers.</li>
+      <li>The dashed outlines and the shaded labels are only on screen. Nothing but the addresses prints.</li>
+    </ul>
+  </section>
+</main>
+<script>
+{
+/* Avery 5160 family (1 x 2 5/8 in, 30 per letter sheet). All sizes in inches. */
+const SHEET = { cols: 3, rows: 10, w: 2.625, h: 1, top: 0.5, left: 0.1875, gapX: 0.125, gapY: 0 };
+const PER = SHEET.cols * SHEET.rows;
+const $ = id => document.getElementById(id);
+const ta = $("to"), copies = $("copies"), picker = $("picker"), sheets = $("sheets"), stage = $("stage");
+const store = {
+  get(k){ try { return localStorage.getItem("wchLabels." + k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem("wchLabels." + k, v); } catch(e){} },
+};
+let start = 1;
+
+function cleanLines(t){ return String(t).split("\n").map(x => x.replace(/\s+/g, " ").trim()); }
+/* addresses = blocks of non-empty lines separated by blank lines; at most 8 lines each */
+function addresses(){
+  const out = []; let cur = [];
+  cleanLines(String(ta.value).replace(/\r/g, "")).concat([""]).forEach(l => {
+    if(l) cur.push(l); else if(cur.length){ out.push(cur.slice(0, 8).join("\n")); cur = []; }
+  });
+  return out;
+}
+function nCopies(){
+  const n = parseInt(copies.value, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n, 1), PER * 10) : 1;
+}
+function labelsToPrint(){
+  const out = [], k = nCopies();
+  addresses().forEach(a => { for(let i = 0; i < k; i++) out.push(a); });
+  return out;
+}
+
+/* read the address(es) and copies from the part after "#" (never sent to any server) */
+function fromHash(){
+  let p;
+  try { p = new URLSearchParams(location.hash.replace(/^#/, "")); } catch(e){ return; }
+  const to = p.get("to");
+  if(to != null) ta.value = String(to).replace(/\r/g, "").split(/\n\s*\n/).map(b => cleanLines(b).filter(Boolean).join("\n")).filter(Boolean).join("\n\n");
+  const n = parseInt(p.get("n"), 10);
+  if(Number.isFinite(n) && n > 0) copies.value = String(Math.min(n, PER));
+}
+
+/* picker: radio buttons in a 3 x 10 grid, numbered across each row like the sheet */
+function buildPicker(){
+  for(let i = 1; i <= PER; i++){
+    const r = Math.ceil(i / SHEET.cols), c = (i - 1) % SHEET.cols + 1;
+    const lab = document.createElement("label"); lab.id = "pick-" + i;
+    const inp = document.createElement("input"); inp.type = "radio"; inp.name = "start"; inp.value = String(i);
+    inp.setAttribute("aria-label", "Label " + i + ", row " + r + ", column " + c);
+    inp.addEventListener("change", () => { start = i; $("lastNote").textContent = ""; draw(); });
+    lab.append(inp, document.createTextNode(String(i)));
+    picker.append(lab);
+  }
+}
+function markPicker(count){
+  for(let i = 1; i <= PER; i++){
+    const lab = $("pick-" + i), inp = lab.querySelector("input");
+    inp.checked = i === start;
+    lab.classList.toggle("used", i < start);
+    lab.classList.toggle("start", i === start);
+    lab.classList.toggle("fill", i > start && i < start + count);
+  }
+}
+
+function pos(i){   // i = 0-based place on a sheet
+  const r = Math.floor(i / SHEET.cols), c = i % SHEET.cols;
+  return { left: SHEET.left + c * (SHEET.w + SHEET.gapX), top: SHEET.top + r * (SHEET.h + SHEET.gapY) };
+}
+function newSheet(){
+  const s = document.createElement("div"); s.className = "sheet";
+  for(let i = 0; i < PER; i++){
+    const p = pos(i), d = document.createElement("div"); d.className = "lab";
+    d.style.left = p.left + "in"; d.style.top = p.top + "in"; d.style.width = SHEET.w + "in"; d.style.height = SHEET.h + "in";
+    d.append(document.createElement("div"));
+    s.append(d);
+  }
+  sheets.append(s);
+  return s;
+}
+/* shrink a long name or address so it stays inside its label */
+function fitText(t, box){
+  t.style.fontSize = "";
+  const base = parseFloat(getComputedStyle(t).fontSize);
+  const maxW = box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) * 2;
+  const maxH = box.clientHeight - parseFloat(getComputedStyle(box).paddingTop) * 2;
+  let fs = base;
+  while(fs > base * 0.6 && (t.scrollWidth > maxW || t.scrollHeight > maxH)){ fs -= 0.5; t.style.fontSize = fs + "px"; }
+}
+
+function draw(){
+  const list = labelsToPrint();
+  markPicker(list.length);
+  sheets.textContent = "";
+  sheets.classList.toggle("center", $("mid").checked);
+  let s = newSheet(), place = start - 1;
+  for(let i = 0; i < place; i++) s.children[i].classList.add("used");
+  list.forEach(a => {
+    if(place >= PER){ s = newSheet(); place = 0; }
+    const box = s.children[place], t = box.firstChild;
+    t.textContent = a; place++;
+  });
+  sheets.querySelectorAll(".lab div").forEach(t => { if(t.textContent) fitText(t, t.parentNode); });
+  const n = sheets.children.length;
+  $("go").textContent = n > 1 ? "Print labels (" + n + " sheets)" : "Print labels";
+  fit();
+}
+function fit(){
+  const w = sheets.offsetWidth;
+  const k = Math.min(1, stage.clientWidth / w);
+  sheets.style.transform = k < 1 ? "scale(" + k + ")" : "";
+  stage.style.height = (sheets.offsetHeight * k) + "px";
+}
+function setStart(i, why){
+  start = Math.min(Math.max(i, 1), PER);
+  $("lastNote").textContent = why || "";
+  draw();
+}
+
+buildPicker();
+$("mid").checked = store.get("center") !== "0";
+fromHash();
+/* start after the label where this browser's last print ended, if that sheet still has room */
+{
+  const last = parseInt(store.get("next"), 10);
+  if(Number.isFinite(last) && last > 1 && last <= PER) { start = last; $("lastNote").textContent = "Your last print here ended at label " + (last - 1) + ", so this starts at label " + last + ". Pick another label if your sheet is different."; }
+}
+window.addEventListener("hashchange", () => { fromHash(); draw(); });
+ta.addEventListener("input", draw);
+copies.addEventListener("input", draw);
+$("mid").addEventListener("change", () => { store.set("center", $("mid").checked ? "1" : "0"); draw(); });
+$("fresh").addEventListener("click", () => setStart(1, "Starting at label 1 on a new sheet."));
+const ro = new ResizeObserver(fit); ro.observe(stage);
+
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const msg = $("msg");
+  const list = labelsToPrint();
+  if(!list.length){ msg.textContent = "Enter a name and address first."; ta.focus(); return; }
+  msg.textContent = "";
+  try { await document.fonts.load("10.5pt Electrolize"); await document.fonts.ready; } catch(e){}
+  draw();
+  window.print();
+  /* remember where this print ended, so the next one can start on the next empty label */
+  const end = (start - 1 + list.length) % PER;   // labels used on the last sheet
+  const next = end === 0 ? 1 : end + 1;
+  store.set("next", String(next));
+  setStart(next, next === 1
+    ? "That used up the sheet, so the next print starts at label 1 on a new sheet."
+    : "The next print starts at label " + next + ". If you cancelled the print, pick label " + (start) + " again.");
+});
+
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(draw);
+draw();
+}
+</script>
+</body>
+</html>
