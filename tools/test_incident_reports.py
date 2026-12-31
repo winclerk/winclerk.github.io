@@ -291,6 +291,8 @@ check("the post says what happened, who reported it and who was hurt, with names
       "New incident report IR-20261230-40" in pl.get("message_html", "") and "Fire station bay 2" in pl["message_html"]
       and "Pat &lt;b&gt;Tester&lt;/b&gt;" in pl["message_html"] and "<b>Tester" not in pl["message_html"]
       and "Me (First aid at the scene)" in pl["message_html"])
+check("the Teams post doesn't mention the Clerk Hub (Luke, Dec 31 2026)", "Clerk Hub" not in pl["message_html"]
+      and I.HUB_URL not in pl["message_html"])
 
 # a Hub change remakes the PDF and is posted
 row_t = lt.find("IR-20261230-40")
@@ -326,6 +328,53 @@ answer[0] = True
 check("the report PDF shows its status and notes", b"%PDF-" == I.report_pdf(dict(row_t))[:5])
 os.environ["RECORDS_NOW"] = "2026-12-30 11:00"
 del I.CHAT_EVENTS[:]
+
+# ── Microsoft slow or busy: calls are tried again (Luke, Dec 31 2026) ─
+import requests as _rq
+R = I.R
+class Resp:
+    def __init__(self, code, headers=None):
+        self.status_code, self.headers = code, headers or {}
+def calls(seq):
+    seq, log = list(seq), []
+    def do():
+        log.append(1)
+        x = seq.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        return Resp(x)
+    return do, log
+nosleep = lambda s: None
+with quiet:
+    do, n = calls([_rq.Timeout(), _rq.Timeout(), 200])
+    ok = R._retry(do, "GET", nosleep).status_code == 200
+check("a read that times out is tried again until it works", ok and len(n) == 3)
+with quiet:
+    do, n = calls([503, 429, 200])
+    ok = R._retry(do, "PUT", nosleep).status_code == 200
+check("a busy answer (503, 429) is tried again", ok and len(n) == 3)
+with quiet:
+    do, n = calls([_rq.Timeout(), 200])
+    try:
+        R._retry(do, "POST", nosleep); raised = False
+    except _rq.Timeout:
+        raised = True
+check("a POST that timed out isn't sent again (it may have gone through)", raised and len(n) == 1)
+with quiet:
+    do, n = calls([503, 202])
+    ok = R._retry(do, "POST", nosleep).status_code == 202
+check("a POST Microsoft refused as busy is sent again", ok and len(n) == 2)
+with quiet:
+    do, n = calls([_rq.Timeout()] * R.GRAPH_TRIES)
+    try:
+        R._retry(do, "GET", nosleep); raised = False
+    except _rq.Timeout:
+        raised = True
+check("after its last try the run stops as before", raised and len(n) == R.GRAPH_TRIES)
+with quiet:
+    do, n = calls([500] * R.GRAPH_TRIES)
+    last = R._retry(do, "GET", nosleep)
+check("a call still failing after its last try returns Microsoft's answer", last.status_code == 500 and len(n) == R.GRAPH_TRIES)
 
 # ── the browser test's own calls, if given ────────────────────────────
 if len(sys.argv) > 1:

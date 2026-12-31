@@ -848,7 +848,6 @@ def chat_html(row, ev, pdf_url):
         links.append(f'<a href="{escape(pdf_url)}">Open the report PDF</a>')
     if s(row.get("folder_link")):
         links.append(f'<a href="{escape(s(row.get("folder_link")))}">Open its folder</a>')
-    links.append(f'<a href="{escape(HUB_URL)}">Open the Clerk Hub</a>')
     return (f"<h3>{escape(CHAT_HEADLINES.get(kind, 'Incident report {rid}').format(rid=rid))}</h3>"
             f'<table style="border-collapse:collapse;font-size:14px">{rows}</table><br>' + " · ".join(links))
 
