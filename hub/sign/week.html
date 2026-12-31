@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, height=1920">
+<title>Window sign: This Week's Hours</title>
+<!-- The Clerk Hub's sign preview (hours.js). The window sign's own page and style sheets, copied
+     from winclerk/sign-live (sign 1.22), with only the hours page in it. See week.js. -->
+<link rel="stylesheet" href="sign.css">
+<link rel="stylesheet" href="status.css">
+</head>
+<body class="wx-on">
+<div class="sign" id="sign">
+  <header class="top">
+    <div class="seal-wrap"><img class="seal" src="img/seal.png" alt="Town of Winchester, Wisconsin"></div>
+    <div class="top-text">
+      <div class="top-name">Town of Winchester</div>
+      <div class="top-sub">Official Postings</div>
+    </div>
+    <div class="clock" aria-live="off">
+      <div class="clock-time" id="clockTime"></div>
+      <div class="clock-day" id="clockDay"></div>
+      <div class="clock-date" id="clockDate"></div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="slide wx on" data-layer="a"></section>
+  </main>
+
+  <footer class="bottom">
+    <div class="qr-wrap"><img class="qr" id="qr" src="img/qr.svg" alt=""></div>
+    <div class="portal">
+      <div class="portal-lead" id="portalLead">All agendas, minutes &amp; notices</div>
+      <div class="portal-url" id="portalLabel">records.winchesterwi.com</div>
+    </div>
+    <div class="meta">
+      <div class="counter" id="pageCount"></div>
+      <div class="counter" id="counter">Town Hall Hours</div>
+      <div class="updated" id="updated"></div>
+    </div>
+    <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress"></div></div>
+    <div class="progress-dot" id="progressDot" aria-hidden="true"></div>
+  </footer>
+</div>
+<script src="week.js"></script>
+</body>
+</html>

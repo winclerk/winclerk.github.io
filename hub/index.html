@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Staff Hub: Microsoft 365 sign-in in place of Claude (tools/build_staff_hub.py) -->
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="staff/staff.css">
+<script src="staff/config.js"></script>
+<script src="staff/msal-browser.min.js"></script>
+<script src="staff/graphmcp.js"></script>
+<script src="staff/staff.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clerk Hub</title><meta name="claude:search" content="A clerk's office dashboard with a side menu for home, dog and operator's licenses, Short Term Rental permits, the meeting agenda, agenda items, notices, hours and system status. Home opens on a Needs you list of what is waiting on the clerk, soonest first, beside tiles with upcoming dates and license and agenda-list counts. Each license type lists applications waiting on payment or checks with buttons to record them or print a mailing envelope. Agenda items holds reorderable Priority and Future lists to tick for the next agenda. Like an office admin console.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Electrolize&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* VOICE: a calm town-office control panel; plain words, no alarm unless something is actually down.
+   IDEA: the clerk's office board: workflows to run, and a status board like a utility's outage panel.
+   PICTURE: a status strip in the header (lights for each system, always on screen), with the full board further down.
+   COLOUR and TYPE: Winchester dark teal band with gold rule, Electrolize headings, EB Garamond body.
+   LAYOUT: one slim sticky top bar (logo, title, summary, status lights, Checked, Refresh; Luke picked "A. One line", Dec 26), then the side menu and page. */
+:root{
+  --bg:#F5F7F6; --surface:#FFFFFF; --ink:#1E2B2B; --muted:#5C6B6A; --line:#D9E1DF;
+  --teal:#00505A; --deep:#193C3C; --gold:#A59664; --tint:#E6F0F1;
+  --ok:#2E7D4F; --warn:#7F5800; --bad:#A23B2A; --off:#7C8B89;
+  --ok-bg:#E7F3EC; --warn-bg:#FBF1DC; --bad-bg:#F8E6E2; --off-bg:#EEF1F0;
+  --display:"Electrolize","Segoe UI",system-ui,sans-serif;
+  --body:"EB Garamond",Georgia,"Times New Roman",serif;
+  --ui:"Segoe UI",system-ui,-apple-system,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1C1C; --surface:#162727; --ink:#E4ECEA; --muted:#9DB0AD; --line:#2A403F;
+  --teal:#5FB3BC; --deep:#0B1616; --gold:#C4B584; --tint:#1C3333;
+  --ok:#6CC495; --warn:#E0B44C; --bad:#E58A79; --off:#8A9B98;
+  --ok-bg:#183326; --warn-bg:#33290F; --bad-bg:#3A1F1A; --off-bg:#1D2E2E; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1C1C; --surface:#162727; --ink:#E4ECEA; --muted:#9DB0AD; --line:#2A403F;
+  --teal:#5FB3BC; --deep:#0B1616; --gold:#C4B584; --tint:#1C3333;
+  --ok:#6CC495; --warn:#E0B44C; --bad:#E58A79; --off:#8A9B98;
+  --ok-bg:#183326; --warn-bg:#33290F; --bad-bg:#3A1F1A; --off-bg:#1D2E2E; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:var(--bar-h,90px)}
+body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+/* town logo in the top bar: the PNG has a see-through background (no box behind it) */
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand .logo{display:block;height:32px;width:auto;flex:none}
+.brand h1{font-family:var(--display);font-weight:400;font-size:20px;line-height:1;letter-spacing:.02em;margin:0;white-space:nowrap}
+/* connection to Claude: a small dot by the title, its words on hover; the words show only when something is wrong */
+.conn{font-family:var(--ui);font-size:13px;display:flex;align-items:center;gap:6px;color:#C9D6D4;white-space:nowrap}
+.conn:not(.show) #connText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#7C8B89;flex:none}
+.dot.on{background:#6CC495}.dot.off{background:#E58A79}
+/* the top bar: one slim row (56px) that stays at the top while the page scrolls. No border, only a shadow under it */
+.statusbar{position:sticky;top:0;z-index:20;background:var(--deep);color:#F2F5F4;box-shadow:0 2px 6px rgba(0,0,0,.16)}
+.statusbar .tb{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:8px 14px;min-height:56px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tbstat{display:flex;align-items:center;gap:8px 14px;flex:1 1 auto;min-width:0}
+.tbsep{flex:none;width:1px;height:28px;background:rgba(255,255,255,.22)}
+.statusbar .say{font-family:var(--display);font-size:16px;margin:0;flex:1 1 0;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.statusbar .say #sumSay{overflow:hidden;text-overflow:ellipsis}
+.statusbar .meta{font-family:var(--ui);font-size:13px;color:#C9D6D4;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.pills{display:flex;gap:6px;flex:none}
+.barsync{display:flex;align-items:center;justify-content:flex-end;gap:6px 8px;flex:none}
+.barsync .msg{font-size:13px;color:#C9D6D4;max-width:320px}
+.barsync .msg.ok{color:#8FD6AE}.barsync .msg.bad{color:#F4A595}.barsync .msg.warn{color:#EBC66E}
+.barbtn.go,:root:not([data-theme="light"]) .barbtn.go,:root[data-theme="light"] .barbtn.go{background:#F2F5F4;border-color:#F2F5F4;color:#1F3A3D}
+.spill{font-family:var(--ui);font-size:14px;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#F2F5F4;cursor:pointer;white-space:nowrap;flex:none}
+:root .spill,:root:not([data-theme="light"]) .spill,:root[data-theme="light"] .spill{color:#F2F5F4}
+.spill:hover{background:rgba(255,255,255,.12)}
+.spill .w{color:#C9D6D4;font-size:13px}
+/* the window sign's software version on its light (Luke, Dec 27 2026) */
+.spill .ver{color:#C9D6D4;font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+/* sync progress on the Portal sync / Window sign lights: a gold line runs round the outline, then a check */
+.spill{position:relative}
+.spill .ring{position:absolute;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none;overflow:visible}
+.spill .ring rect{fill:none;stroke:#D4C48A;stroke-width:2.5;stroke-linecap:round}
+.spill .ring.run rect{stroke-dasharray:28 72;animation:syncrun 1.6s linear infinite}
+.spill .ring.done rect{stroke-dasharray:100 0}
+.spill .ring.fail rect{stroke:#F08A78;stroke-dasharray:100 0}
+@keyframes syncrun{to{stroke-dashoffset:-100}}
+.spill .check{width:18px;height:18px;flex:none}
+.spill .check path{fill:none;stroke:#D4C48A;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:0;animation:syncchk .45s ease-out both}
+@keyframes syncchk{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.spill .ring.run rect{animation:none;stroke-dasharray:6 4}.spill .check path{animation:none}}
+.spill[data-level="red"]{border-color:#F08A78;background:rgba(240,138,120,.16)}
+.spill[data-level="yellow"]{border-color:#E0B44C;background:rgba(224,180,76,.14)}
+.barbtn,:root:not([data-theme="light"]) .barbtn,:root[data-theme="light"] .barbtn{background:transparent;border-color:rgba(255,255,255,.4);color:#F2F5F4;min-height:40px}
+/* Refresh keeps one size and its one word. While the lights are being checked, a gold line traces its outline as each step finishes, then fades (Luke, Dec 26) */
+#refreshBtn{position:relative;min-width:7em;text-align:center}
+#refreshBtn:disabled{opacity:1;cursor:progress}
+#refreshBtn .ring{position:absolute;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none;overflow:visible}
+#refreshBtn .ring rect{fill:none;stroke:#D4C48A;stroke-width:2.5;stroke-linecap:round;transition:stroke-dasharray .7s ease-out,opacity .4s}
+#refreshBtn .ring.fade rect{opacity:0}
+@media (prefers-reduced-motion:reduce){#refreshBtn .ring rect{transition:none}}
+.statusbar .light.green::before{background:#6CC495}
+.statusbar .light.yellow::before{border-bottom-color:#E0B44C}
+.statusbar .light.red::before{background:#F08A78}
+.statusbar .light.gray::before{border-color:#9DB0AD}
+.tip{position:fixed;z-index:40;max-width:min(420px,calc(100vw - 16px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px 14px;font-family:var(--ui);font-size:14px;pointer-events:none}
+.tip .tip-title{margin:0 0 8px;font-weight:600}
+.tip .tip-hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.pillmenu{position:fixed;z-index:41;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:var(--ui)}
+.pillmenu[hidden]{display:none}
+.pillmenu a,.pillmenu button,:root:not([data-theme="light"]) .pillmenu button,:root[data-theme="light"] .pillmenu button{display:flex;align-items:center;min-height:40px;padding:8px 12px;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;text-decoration:none;cursor:pointer}
+.pillmenu a:hover,.pillmenu button:hover{background:var(--tint)}
+.sys .sys-foot a.livelink{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--teal);border-radius:5px;color:var(--teal);text-decoration:none;font-size:14px}
+.sys .sys-foot a.livelink:hover{background:var(--tint)}
+.tip ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:18px auto 1fr;gap:6px 10px;align-items:center}
+.tip li{display:contents}
+.tip .tip-label{color:var(--muted);white-space:nowrap}
+.tip .tip-brief{color:var(--ink)}
+/* this week's hours in the Window sign hover summary, from the sign's own check-in (Luke, Dec 27 2026) */
+.tip .wk{margin:16px 0 0}
+.tip .wk-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 6px}
+.tip .wk-title{font-weight:600}
+.tip .wk-range{color:var(--muted);font-size:13px}
+.tip .wk-t{display:grid;grid-template-columns:auto 1fr 1fr;gap:2px;font-size:13px;line-height:1.25}
+.tip .wk-r{display:contents}
+.tip .wk-c{padding:4px 7px;background:var(--bg);border:1px solid transparent;border-radius:4px;white-space:nowrap}
+.tip .wk-th .wk-c{background:transparent;color:var(--muted);font-size:12px;padding-block:0 2px}
+.tip .wk-day b{font-weight:600}
+.tip .wk-day span{color:var(--muted);margin-left:5px}
+.tip .wk-off{color:var(--muted)}
+.tip .wk-span{grid-column:span 2}
+.tip .wk-teal .wk-c{background:#00505A;color:#fff}
+.tip .wk-red .wk-c{background:#8A1F24;color:#fff}
+.tip .wk-teal .wk-day span,.tip .wk-red .wk-day span,.tip .wk-teal .wk-off,.tip .wk-red .wk-off{color:#E3EEEF}
+.tip .wk-today .wk-c{border-color:#A89562;box-shadow:inset 0 0 0 1px #A89562}
+.tip .wk-note{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.status-section{display:flex;flex-direction:column;gap:16px;padding-top:8px;border-top:1px solid var(--line);margin-top:8px}
+.status-section > h2{font-family:var(--display);font-weight:400;font-size:24px;margin:0;color:var(--ink)}
+.sys{scroll-margin-top:var(--bar-h,90px)}
+main .wrap{padding-block:24px 40px;display:flex;flex-direction:column;gap:18px}
+.notice{font-family:var(--ui);font-size:14px;background:var(--tint);border:1px solid var(--line);padding:12px 14px;border-radius:6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.tile.dim{background:var(--bg)}
+.tile h2{font-family:var(--display);font-weight:400;font-size:20px;color:var(--teal);margin:0;letter-spacing:.01em}
+.tile .desc{margin:0}
+.steps{margin:0;padding-left:20px}
+.steps li{margin:2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--ui);font-size:13px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--bg)}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.chip.bad{border-color:var(--bad);color:var(--bad)}
+.statuses{display:flex;flex-direction:column;gap:4px}
+.status{font-family:var(--ui);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-variant-numeric:tabular-nums;min-height:20px}
+.status .who{font-weight:600;color:var(--ink);min-width:62px}
+.pill{font-size:13px;padding:1px 7px;border-radius:4px;border:1px solid currentColor}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.run{color:var(--warn)}
+.foot{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font-family:var(--ui);font-size:14px;border-radius:5px;padding:8px 14px;min-height:40px;cursor:pointer;border:1px solid var(--teal);background:var(--teal);color:#fff}
+:root:not([data-theme="light"]) button{color:var(--deep)}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) button{color:#fff}}
+:root[data-theme="light"] button{color:#fff}
+button.ghost,:root:not([data-theme="light"]) button.ghost,:root[data-theme="light"] button.ghost{background:transparent;color:var(--teal)}
+button:disabled{opacity:.45;cursor:not-allowed}
+a.openrun{display:inline-flex;align-items:center;font-family:var(--ui);font-size:14px;border-radius:5px;padding:8px 14px;min-height:40px;border:1px solid var(--teal);color:var(--teal);text-decoration:none}
+a.openrun:hover{background:var(--tint)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.msg{font-family:var(--ui);font-size:13px;margin:0}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+code{font-family:Consolas,"Courier New",monospace;font-size:13px;background:var(--tint);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.help{font-family:var(--ui);font-size:13px;color:var(--muted);margin:0}
+.help a,.sys a{color:var(--teal)}
+
+/* ---- status board ---- */
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+.sys{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sys header{display:flex;gap:14px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.sys[data-level="green"] header{background:var(--ok-bg)}
+.sys[data-level="yellow"] header{background:var(--warn-bg)}
+.sys[data-level="red"] header{background:var(--bad-bg)}
+.sys[data-level="gray"] header{background:var(--off-bg)}
+.sys h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0;color:var(--ink)}
+.sys .head-text{display:flex;flex-direction:column;gap:2px}
+.sys .verdict{font-family:var(--ui);font-size:14px;color:var(--muted)}
+.light{flex:none;width:34px;height:34px;display:grid;place-items:center}
+.light::before{content:"";display:block}
+.light.green::before{width:30px;height:30px;border-radius:50%;background:var(--ok)}
+.light.yellow::before{width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-bottom:30px solid var(--warn)}
+.light.red::before{width:28px;height:28px;border-radius:4px;background:var(--bad)}
+.light.gray::before{width:28px;height:28px;border-radius:50%;border:3px dashed var(--off)}
+.light.sm{width:18px;height:18px}
+.light.sm.green::before{width:14px;height:14px}
+.light.sm.yellow::before{border-left-width:9px;border-right-width:9px;border-bottom-width:15px}
+.light.sm.red::before{width:13px;height:13px;border-radius:2px}
+.light.sm.gray::before{width:13px;height:13px;border-width:2px}
+.checks{list-style:none;margin:0;padding:6px 18px 12px}
+.checks li{display:grid;grid-template-columns:18px 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.checks li:last-child{border-bottom:0}
+.checks .light{margin-top:3px}
+.checks .label{font-family:var(--ui);font-size:15px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.checks .word{font-weight:400;font-size:13px}
+.word.green{color:var(--ok)}.word.yellow{color:var(--warn)}.word.red{color:var(--bad)}.word.gray{color:var(--muted)}
+.checks .detail{grid-column:2;font-size:16px;margin:0;color:var(--ink)}
+.checks .sub{grid-column:2;font-family:var(--ui);font-size:13px;color:var(--muted);margin:2px 0 0;padding:0;list-style:none}
+.sub li{display:flex;gap:8px;padding:2px 0;border:0;grid-template-columns:none}
+.sub .s-name{flex:1}
+.sub .s-val{white-space:nowrap}
+.sys .sys-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 18px 16px;font-family:var(--ui);font-size:13px;color:var(--muted)}
+.legend{font-family:var(--ui);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+/* narrower windows: first the Checked time goes (it stays in Refresh's hover tip), then the lights show without their names (names stay on hover and for screen readers) */
+@media (max-width:1180px){.statusbar .meta .when{display:none}}
+@media (max-width:1020px){.statusbar .spill > span:nth-child(2){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.statusbar .spill{padding:6px 11px}}
+/* phone: two short rows, the title and summary on top, the lights and Refresh under them */
+@media (max-width:600px){.statusbar .tb{flex-wrap:wrap;gap:6px 10px;padding-block:6px}.tbsep{display:none}.brand h1{font-size:18px}.brand .logo{height:28px}.tbstat{display:contents}.statusbar .say{flex:1 1 140px;font-size:15px}.pills{order:5;flex:1 1 auto;flex-wrap:wrap}.statusbar .spill > span:nth-child(2){position:static;width:auto;height:auto;overflow:visible;clip:auto}.barsync{order:6}.spill{padding:4px 10px;gap:6px}.barbtn{padding:6px 10px}.spill .w{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.sys header{padding:14px}.checks{padding:4px 14px 10px}.sys .sys-foot{padding:0 14px 14px}}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s,opacity .15s}}
+</style>
+<link rel="stylesheet" href="licenses.css">
+<link rel="stylesheet" href="comm.css">
+<link rel="stylesheet" href="hours.css">
+<link rel="stylesheet" href="closure.css">
+<link rel="stylesheet" href="webnotices.css">
+<link rel="stylesheet" href="homebtns.css">
+<link rel="stylesheet" href="agendaitems.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="docintake.css">
+<link rel="stylesheet" href="incidents.css">
+<link rel="stylesheet" href="records.css">
+<link rel="stylesheet" href="tablinks.css">
+<link rel="stylesheet" href="sidemenu.css">
+</head>
+<body>
+
+<header class="statusbar" id="statusbar"><div class="tb">
+  <div class="brand">
+    <img class="logo" src="logo.png" width="49" height="32" alt="Town of Winchester, Wisconsin">
+    <h1>Clerk Hub</h1>
+    <span class="conn" id="conn" title="Connecting to Claude&hellip;"><span class="dot" id="connDot"></span><span id="connText">Connecting to Claude&hellip;</span></span>
+  </div>
+  <span class="tbsep" aria-hidden="true"></span>
+  <div class="tbstat" role="region" aria-label="System status">
+    <p class="say" aria-live="polite"><span class="light sm gray" id="sumLight" aria-hidden="true"></span><span id="sumSay">Checking systems&hellip;</span></p>
+    <div class="pills" id="pills" aria-label="Systems"></div>
+    <div class="barsync" id="barSync"><p class="sr" id="barMsg" role="status"></p><div class="meta"><span class="when" id="sumWhen"></span><button class="barbtn" id="refreshBtn" type="button">Refresh</button></div></div>
+  </div>
+</div></header>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="pillmenu" id="pillMenu" hidden></div>
+
+<main>
+  <div class="wrap">
+    <div class="notice" id="statusNotice" hidden></div>
+    <div class="notice" id="notice" hidden></div>
+    <section class="grid" id="grid" aria-label="Workflows"></section>
+    <p class="help">Run buttons open new Claude sessions (the Agenda Distributor doesn't; GitHub sends it). Follow progress, answer questions, and read results in your Claude sessions list (<a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a>). Workflows marked &ldquo;Laptop or desktop&rdquo; need the computer you pick to be on, with the Claude app open and SharePoint signed in to the Claude app's browser.</p>
+
+    <section class="status-section" id="status" aria-labelledby="statusHeading">
+    <h2 id="statusHeading">System status</h2>
+    <div class="board" id="board"></div>
+    <p class="legend" aria-label="Key">
+      <span><span class="light sm green" aria-hidden="true"></span>OK</span>
+      <span><span class="light sm yellow" aria-hidden="true"></span>Needs a look</span>
+      <span><span class="light sm red" aria-hidden="true"></span>Down or out of sync</span>
+      <span><span class="light sm gray" aria-hidden="true"></span>Not set up or can't check</span>
+    </p>
+    <p class="help">Checks refresh every 2 minutes while the hub is open (right away when you come back to it). The sync and Microsoft reports come from GitHub after each portal sync; each window sign checks in every 5 minutes. The records kiosk checks in with Healthchecks.io every minute, and its details here update with each health report (about hourly). Click the <strong>Portal sync</strong> light at the top to sync the portal right away. Click a <strong>Window sign</strong> light to sync the sign: it runs the portal sync, then has each window sign reload its postings every minute for 20 minutes so new postings appear about a minute after the sync finishes. The sign's live view is on its card below. Hover over a light for a quick summary; click any other light to jump to its details.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const SERVER = "Claude Code Remote";
+const M365 = "Microsoft 365";
+const MAKE = "Make";
+const MAKE_TEAM = 2590521;
+const MAKE_SYNC_SCENARIO = 6840394;
+const TZ = "America/Chicago";
+const STATUS_PREFIX = "winchester-status-";
+const STATUS_SITE_PATH = "/sites/SystemStatus/";
+const STATUS_FOLDER = "ClerkHubStatus";
+const SYNC_HISTORY = "https://github.com/winclerk/winclerk.github.io/actions/workflows/sync.yml";
+const MIN = 60000, HOUR = 3600000;
+
+// Each workflow has one or more "runs": one button per run, each starting its own scheduled task.
+const WORKFLOWS = [
+  { key:"minutesCloud", name:"Meeting Minutes & Wrap-Up", openRun:true,
+    runs:[{ id:"cloud", label:"Run", trigger:"trig_01JCNTajmqg3h4dzh3eon7Mr" }],
+    desc:"Everything after a Town Board meeting, in one run, with no town computer needed. It checks Next Meeting, suggests which parts to run, and asks before deleting anything:",
+    steps:["Format your notes into _DRAFT minutes, then make the PDF once you approve the Word file",
+           "Finalize the minutes the board approved",
+           "Archive the meeting, clear Next Meeting, stage blank agendas, sync the portal, and confirm Internal Only folders are locked down"],
+    chips:[["Cloud",""],["Asks you questions","warn"]] },
+  { key:"minutes", name:"Meeting Minutes & Wrap-Up (on computer)",
+    runs:[{ id:"laptop", label:"Run on laptop", who:"Laptop", trigger:"trig_013y2nVU8SxQi7rdTnyzKroq" },
+          { id:"desktop", label:"Run on desktop", who:"Desktop", trigger:"trig_01BaxrsRMWxARDTA6a9qC7MR" }],
+    desc:"The same job run on a town computer, which can also set the new Internal Only folder to red. Pick the computer you're at; it needs to be on with the Claude app open:",
+    steps:["Format your notes into _DRAFT minutes, then make the PDF once you approve the Word file",
+           "Finalize the minutes the board approved",
+           "Archive the meeting, lock down Internal Only folders, clear Next Meeting, stage blank agendas, and sync the portal"],
+    chips:[["Laptop or desktop",""],["Asks you questions","warn"]] },
+  { key:"news", name:"Town News Column",
+    runs:[{ id:"news", label:"Run", trigger:"trig_013LvUe3VZSpLZ8mLUAm448D" }],
+    desc:"Drafts the weekly Lakeland Times column. Already runs every Monday on schedule; use Run to draft one now.",
+    chips:[["Cloud",""],["Weekly schedule",""]] },
+  { key:"sync", name:"Sync Portal",
+    runs:[{ id:"sync", label:"Run", trigger:"trig_01JDNrPtFUszgMg55YTSXNAw" }],
+    desc:"Runs “Sync SharePoint to data.json” for the permits portal (winclerk.github.io) and reports whether it succeeded. Same as Sync_Portal.bat.",
+    chips:[["Cloud",""],["Runs on its own",""]] },
+  { key:"agenda", name:"Agenda Distributor", runs:[], tab:"agenda", tabLabel:"Open the Agenda tab",
+    desc:"Emails the agenda in Next Meeting to the board (a test to you first if you like) and makes a print set holding every copy. GitHub does the sending; no Claude credits.",
+    chips:[["Cloud",""],["No credits",""]] },
+  { key:"comm", name:"Communication", runs:[], tab:"communication", tabLabel:"Open the Communication tab",
+    desc:"Tell it what document you have (or choose the file) and it suggests the notice it needs. Legal notices (Type A to E and newspaper notices) with deadlines and Outlook drafts to the paper, local postings for the website, roadside sign and TextMyGov, and agenda distribution, each with a checklist.",
+    chips:[["Drafts only",""],["No credits",""]] },
+];
+
+// waiting: after Run, the session id of the run before it, kept until the new run's id shows up
+const state = { mcp:null, triggers:{}, statusErr:null, busy:{}, waiting:{} };
+const $ = (s,el=document)=>el.querySelector(s);
+const fmt = iso => { try{ return new Date(iso).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}); }catch(e){ return ""; } };
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+/* ======================================================= Workflows (unchanged behaviour) */
+function statusLine(r, multi){
+  const st = el("div","status");
+  if(multi) st.append(el("span","who",r.who));
+  const info = state.triggers[r.trigger];
+  if(info){
+    const lr = info.last_run;
+    if(lr && lr.fired_at){
+      const s = String(lr.status||"");
+      const cls = /SUCCEEDED/.test(s) ? "ok" : /FAILED|ERROR/.test(s) ? "bad" : "run";
+      const word = cls==="ok" ? "Succeeded" : cls==="bad" ? "Failed" : "Running";
+      st.append(el("span","pill "+cls,word), el("span",null,"Last run " + fmt(lr.fired_at)));
+    } else st.append(el("span",null,"Not run yet"));
+    if(info.next_run_at) st.append(el("span",null,"· Next " + fmt(info.next_run_at)));
+  } else if(state.mcp && !state.statusErr) st.append(el("span",null,"Checking status…"));
+  return st;
+}
+
+/* "Open in Claude": the newest run's own chat. list_triggers gives its id as cse_XXXX; the chat is claude.ai/code/session_XXXX. */
+function runId(trigger){
+  const lr = (state.triggers[trigger] || {}).last_run;
+  const m = /^(?:cse|session)_([A-Za-z0-9]+)$/.exec(String((lr && lr.session_id) || ""));
+  return m ? m[1] : "";
+}
+function openRunLink(r){
+  if(r.trigger in state.waiting) return el("span", "msg", "Started. Getting the link to its chat…");
+  const id = runId(r.trigger);
+  if(!id) return null;
+  const a = el("a", "openrun", "Open in Claude");
+  a.href = "https://claude.ai/code/session_" + id; a.target = "_blank"; a.rel = "noopener";
+  a.setAttribute("aria-label", "Open the latest run in Claude");
+  return a;
+}
+async function findNewRun(r){
+  for(let i = 0; i < 10 && r.trigger in state.waiting; i++){
+    try{
+      await state.mcp.invalidate(SERVER, "list_triggers");
+      applyList((await state.mcp.callTool(SERVER, "list_triggers", { limit: 50 })).payload);
+    }catch(e){}
+    if(r.trigger in state.waiting) await new Promise(ok => setTimeout(ok, 3000));
+  }   // still missing: the once-a-minute status check picks it up
+}
+
+function render(){
+  const grid = $("#grid"); grid.textContent = "";
+  for(const w of WORKFLOWS){
+    const t = el("article", "tile" + (w.blocked ? " dim" : "")); t.id = "wf-" + w.key;
+    t.append(el("h2", null, w.name), el("p", "desc", w.desc));
+    if(w.steps){ const ol = el("ol","steps"); for(const s of w.steps) ol.append(el("li", null, s)); t.append(ol); }
+    const chips = el("div","chips"); for(const [label,kind] of w.chips) chips.append(el("span","chip"+(kind?" "+kind:""),label)); t.append(chips);
+    const sts = el("div","statuses"); t.append(sts);
+    if(w.blocked){ const st = el("div","status"); st.append(el("span", null, w.blocked)); sts.append(st); }
+    else { const multi = w.runs.length > 1; for(const r of w.runs) sts.append(statusLine(r, multi)); }
+    const foot = el("div","foot");
+    const msg = el("p","msg"); msg.id = "msg-" + w.key;
+    const buttons = [];
+    if(w.tab){
+      const b = el("button", null, w.tabLabel); b.type = "button";
+      b.addEventListener("click", ()=>{ location.hash = w.tab; });
+      foot.append(b);
+    }
+    for(const r of w.runs){
+      const b = el("button", null, r.label); b.id = "run-" + w.key + "-" + r.id; b.type = "button";
+      b.disabled = !state.mcp || !!state.busy[w.key];
+      b.addEventListener("click", ()=>askConfirm(w, r, foot, buttons, msg));
+      buttons.push(b); foot.append(b);
+    }
+    if(w.openRun) for(const r of w.runs){ const a = openRunLink(r); if(a) foot.append(a); }
+    t.append(foot, msg);
+    grid.append(t);
+  }
+}
+
+function askConfirm(w, r, foot, buttons, msg){
+  if(state.busy[w.key]) return;   // already starting (from the tile, the status card or the status bar)
+  for(const b of buttons) b.hidden = true;
+  const where = r.who ? " on the " + r.who.toLowerCase() : "";
+  const yes = el("button", null, "Start" + where); yes.type = "button";
+  const no = el("button", "ghost", "Cancel"); no.type = "button";
+  no.addEventListener("click", ()=>{ yes.remove(); no.remove(); for(const b of buttons) b.hidden = false; });
+  yes.addEventListener("click", ()=>{ yes.remove(); no.remove(); fire(w, r, buttons, msg); });
+  foot.append(yes, no); yes.focus();
+}
+
+async function fire(w, r, buttons, msg){
+  state.busy[w.key] = true;
+  for(const b of buttons){ b.hidden = false; b.disabled = true; }
+  const mine = buttons.find(b => b.id === "run-" + w.key + "-" + r.id);
+  if(mine) mine.textContent = "Starting…";
+  msg.className = "msg"; msg.textContent = "";
+  const before = runId(r.trigger);
+  let started = false;
+  try{
+    await state.mcp.callTool(SERVER, "fire_trigger", { trigger_id: r.trigger });
+    started = true; if(w.openRun) state.waiting[r.trigger] = before;
+    msg.className = "msg ok";
+    msg.textContent = "Started" + (r.who ? " on the " + r.who.toLowerCase() : "") + ". It appears as a new session in Claude" + (w.key.startsWith("minutes") ? "; open it to answer questions." : ".");
+    try{ await state.mcp.invalidate(SERVER, "list_triggers"); }catch(e){}
+  }catch(err){
+    const f = fireError(err);
+    msg.className = f.maybe ? "msg warn" : "msg bad"; msg.textContent = f.text;
+  }finally{
+    state.busy[w.key] = false;
+    for(const b of buttons) b.disabled = false;
+    if(mine) mine.textContent = r.label;
+    if(w.openRun && started){ render(); findNewRun(r); }
+  }
+}
+
+/* Why a workflow didn't start, in plain words. maybe = no answer came back, so it may have started. */
+function fireError(err){
+  const c = err && err.code;
+  if(c==="approval_required" || c==="not_in_manifest") return { text:"This page needs your permission to use Claude Code Remote. Allow it when Claude asks, then press Run again." };
+  if(c==="needs_reauth") return { text:"Reconnect Claude Code Remote in claude.ai Settings → Connectors, then try again." };
+  if(c==="server_not_connected") return { text:"Claude Code Remote isn't available in this view. Open the hub in the Claude app or claude.ai." };
+  if(c==="tool_error") return { text:"Claude refused to start it: " + ((err && err.message) || "unknown reason") + "." };
+  if(c==="server_unavailable" || c==="upstream_error" || c==="cancelled") return { maybe:true, text:"No confirmation came back. It may have started anyway, so check your Claude sessions before pressing Run again." };
+  return { text:"Couldn't start it (" + (c || "error") + ")." };
+}
+
+function setConn(kind, text){ $("#connDot").className = "dot" + (kind ? " " + kind : ""); $("#connText").textContent = text; const c = $("#conn"); c.title = text === "Connected" ? "Connected to Claude" : text; c.classList.toggle("show", kind === "off"); }
+
+function showNotice(box, text, buttonLabel, onClick){
+  const n = $(box); n.textContent = ""; n.hidden = false;
+  n.append(el("span", null, text));
+  if(buttonLabel){ const b = el("button", null, buttonLabel); b.type = "button"; b.addEventListener("click", onClick); n.append(b); }
+}
+
+async function loadStatusOnce(){
+  try{
+    const r = await state.mcp.callTool(SERVER, "list_triggers", { limit: 50 });
+    applyList(r.payload); $("#notice").hidden = true; setConn("on","Connected");
+  }catch(err){ handleStatusError(err); }
+}
+function applyList(payload){
+  const rows = (payload && payload.data) || [];
+  state.triggers = {}; for(const r of rows) if(r && r.id) state.triggers[r.id] = r;
+  for(const t in state.waiting) if(runId(t) && runId(t) !== state.waiting[t]) delete state.waiting[t];
+  state.statusErr = null; render();
+}
+function handleStatusError(err){
+  const c = err && err.code; state.statusErr = c || "error";
+  if(c==="approval_required" || c==="not_in_manifest"){
+    setConn("", "Waiting for permission");
+    showNotice("#notice", "To show run history and start workflows, this page needs permission to use your Claude Code Remote connector.", "Allow and load status", loadStatusOnce);
+  } else if(c==="needs_reauth"){
+    setConn("off","Reconnect needed"); showNotice("#notice", "Reconnect Claude Code Remote in claude.ai Settings → Connectors.");
+  } else if(c==="server_not_connected"){
+    setConn("off","Not available here"); showNotice("#notice", "Open this hub in the Claude app or on claude.ai to run workflows.");
+  } else if(c==="server_unavailable"){
+    setConn("", "Status delayed");
+  } else { setConn("off","Status unavailable"); }
+  render();
+}
+
+/* ======================================================= System status: pure helpers
+   The public website block (winchesterwi.com) shows these same systems from
+   records.winchesterwi.com/public/status.json, built by public_status.py in the
+   winclerk.github.io repo with the same rules. When a system or a rule is added or
+   changed here, change public_status.py too (checklist: PUBLIC_STATUS.md). */
+const RANK = { red:3, yellow:2, green:1, gray:0 };
+const WORD = { green:"OK", yellow:"Needs a look", red:"Down", gray:"Not checked" };
+function worst(levels){
+  const real = levels.filter(l => l && l !== "gray");
+  if(!real.length) return "gray";
+  return real.reduce((a,b)=> RANK[b] > RANK[a] ? b : a, "green");
+}
+function ctParts(d){
+  const p = new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"numeric",hourCycle:"h23"}).formatToParts(d);
+  const g = t => +((p.find(x=>x.type===t)||{}).value || 0);
+  return { h:g("hour"), m:g("minute") };
+}
+function ago(ms){
+  if(!(ms >= 0)) return "just now";
+  const m = Math.round(ms/MIN);
+  if(m < 1) return "just now";
+  if(m < 60) return m + (m===1 ? " minute ago" : " minutes ago");
+  const h = Math.round(ms/HOUR);
+  if(h < 48) return h + (h===1 ? " hour ago" : " hours ago");
+  return Math.round(h/24) + " days ago";
+}
+/* "4:03 PM" for today, "Nov 24, 4:03 PM" for other days */
+function clock(iso, now){
+  const d = new Date(iso); if(!isFinite(d)) return "an unknown time";
+  const same = d.toDateString() === new Date(now || Date.now()).toDateString();
+  return same ? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : fmt(iso);
+}
+function when(iso, now){
+  const t = Date.parse(iso); if(!isFinite(t)) return "an unknown time";
+  return clock(iso, now) + " (" + ago(now - t) + ")";
+}
+/* "40 minutes", "5 hours", "3 days" */
+function dur(ms){
+  const m = Math.round(ms/MIN);
+  if(m < 60) return Math.max(m,1) + (m===1 ? " minute" : " minutes");
+  const h = Math.round(ms/HOUR);
+  if(h < 48) return h + (h===1 ? " hour" : " hours");
+  const d = Math.round(ms/(24*HOUR)); return d + " days";
+}
+function shortDate(ymd){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd||""));
+  if(!m) return String(ymd||"");
+  return new Date(+m[1], +m[2]-1, +m[3]).toLocaleDateString([], {month:"short", day:"numeric"});
+}
+const toF = c => Math.round(c*9/5 + 32);
+function wifiWord(dbm){
+  if(dbm >= -50) return "excellent"; if(dbm >= -60) return "strong"; if(dbm >= -70) return "fair";
+  if(dbm >= -80) return "weak"; return "very weak";
+}
+function firstSentence(t){ const m = /^(.*?[.!?])(\s|$)/.exec(String(t||"")); const x = m ? m[1] : String(t||""); return x.length > 90 ? x.slice(0,87) + "…" : x; }
+function camelWords(s){
+  const t = String(s||"").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
+  return t ? t[0].toUpperCase() + t.slice(1) : "Unknown";
+}
+/* How old the last good sync may be before it counts as late. Make starts a sync at :45 past
+   each hour from 6:45 AM to 11:45 PM Central; overnight nothing runs, so the allowance grows
+   from the last one (about 11:50 PM). */
+function syncAllowanceMs(now){
+  const {h,m} = ctParts(now); const t = h + m/60;
+  if(t >= 7.5 || t < 0.75) return 2*HOUR;
+  return (t + (24 - 23.83) + 2) * HOUR;
+}
+function serviceLevel(status){
+  const s = String(status||"");
+  if(/^(serviceOperational|serviceRestored|resolved|resolvedExternal|falsePositive|postIncidentReviewPublished|mitigated|mitigatedExternal)$/.test(s)) return "green";
+  if(s === "serviceInterruption") return "red";
+  return "yellow";
+}
+
+/* One Microsoft service in plain words. Microsoft nearly always has some "degraded" notices
+   posted for its worldwide services (incidents and advisories it's working on), so those never
+   change the light. Only a real outage counts: the service is interrupted AND Microsoft has an
+   open incident for it (the same rule as the outage email from GitHub). */
+function serviceVerdict(sv, mh){
+  const mine = (mh.issues || []).filter(i => i.service === sv.name);
+  const inc = mine.filter(i => String(i.classification).toLowerCase() === "incident").length;
+  if(String(sv.status||"") === "serviceInterruption" && inc) return { level:"red", value:"Outage", notices:mine.length };
+  return { level:"green", value: mine.length ? "Running (" + mine.length + " Microsoft notice" + (mine.length>1?"s":"") + ")" : "Running normally", notices:mine.length };
+}
+const PERMISSION_CODES = [401, 403, 404];
+function longDate(ts){ return new Date(ts).toLocaleDateString([], { timeZone:TZ, month:"long", day:"numeric", year:"numeric" }); }
+function shortCT(ts){ return new Date(ts).toLocaleDateString([], { timeZone:TZ, month:"short", day:"numeric" }); }
+const SECRET_STEPS = "make a new secret in Entra (App registrations, Winchester Sync, Certificates & secrets) and paste it into the AZURE_CLIENT_SECRET secret in GitHub";
+
+/* The Winchester Sync app's client secret. Yellow 30 days out, red 14 days out (GitHub emails then). */
+function secretCheck(sec, now){
+  const label = "Winchester Sync app secret";
+  if(!sec || sec.state === "not_set_up")
+    return { label, level:"none", brief:"Expiry not known", detail:"The hub can warn you before this secret expires once GitHub knows its date. Either grant Winchester Sync the Application.Read.All permission in Entra, or add a GitHub repository variable named AZURE_SECRET_EXPIRES with the date, like 2027-06-30." };
+  if(sec.state === "bad_variable")
+    return { label, level:"yellow", brief:"Date can't be read", detail:"The AZURE_SECRET_EXPIRES variable in GitHub isn't a date. Write it like 2027-06-30." };
+  if(sec.state !== "ok" || !Date.parse(sec.expires))
+    return { label, level:"none", brief:"Couldn't check", detail:"GitHub couldn't read the secret's expiry date this time (" + (sec.message || "unknown error") + "). It tries again after each sync." };
+  const days = (Date.parse(sec.expires) - now) / (24*HOUR), on = longDate(sec.expires);
+  const andVar = sec.source === "variable" ? ", then update the AZURE_SECRET_EXPIRES variable" : "";
+  if(days <= 0) return { label, level:"red", brief:"Expired", detail:"It expired on " + on + ". To fix it, " + SECRET_STEPS + andVar + "." };
+  if(days <= 14) return { label, level:"red", brief:"Expires " + shortCT(sec.expires), detail:"It expires on " + on + ". Before then, " + SECRET_STEPS + andVar + "." };
+  if(days <= 30) return { label, level:"yellow", brief:"Expires " + shortCT(sec.expires), detail:"It expires on " + on + ". Before then, " + SECRET_STEPS + andVar + "." };
+  return { label, level:"green", brief:"Good until " + shortCT(sec.expires), detail:"Good until " + on + "." };
+}
+
+const SIGNIN_TEXT = {
+  secret_expired: "its client secret has expired. To fix it, " + SECRET_STEPS + ".",
+  secret_invalid: "GitHub has the wrong client secret. To fix it, " + SECRET_STEPS + ".",
+  missing_secrets: "the AZURE_* secrets are missing in GitHub.",
+  app_missing: "the Winchester Sync app wasn't found in Entra.",
+  app_disabled: "the Winchester Sync app is turned off in Entra.",
+  consent: "Winchester Sync is missing admin consent in Entra (API permissions, Grant admin consent).",
+  tenant: "Microsoft didn't recognize the Town's tenant."
+};
+
+function evalMicrosoft(me, rep, now){
+  const checks = [];
+  // 1. this hub's own Microsoft 365 connection (only a needed reconnect is yours to fix)
+  if(me.err) checks.push({ label:"Your Microsoft 365 connection", level: me.err==="needs_reauth" ? "red" : "gray", detail: connectorErrorText(M365, me.err), brief: me.err==="needs_reauth" ? "Reconnect needed" : "Can't check" });
+  else if(me.data) checks.push({ label:"Your Microsoft 365 connection", level:"green", detail:"Signed in as " + (me.data.displayName || me.data.mail || me.data.userPrincipalName || "you") + ".", brief:"Signed in" });
+  else checks.push({ label:"Your Microsoft 365 connection", level:"gray", detail:"Checking…" });
+
+  if(rep.state !== "ok"){
+    checks.push(missingReport(rep, "Winchester Sync app", "The GitHub health report"));
+    return checks;
+  }
+  const r = rep.data, age = now - Date.parse(r.generated);
+  // A late report is the portal sync card's warning; here it only means "as of" an older time.
+  const old = !(age <= syncAllowanceMs(now) + 3*HOUR);
+  const asOf = old ? " (as of the last report, " + ago(age) + ")" : "";
+  // 2. Winchester Sync sign-in + SharePoint access. Only refused access is a permission problem;
+  //    Microsoft not answering once clears itself (and repeated failures show on the sync card).
+  const gt = r.graph_token || {}, sp = r.sharepoint_read || {};
+  let c;
+  if(!gt.ok) c = { level:"red", brief:"Can't sign in", detail:"Winchester Sync couldn't sign in to Microsoft: " + (SIGNIN_TEXT[gt.kind] || (gt.error || "unknown error") + ".") + " Portal syncs and alert emails stop until it's fixed." };
+  else if(!sp.ok && PERMISSION_CODES.includes(+sp.http_status)) c = { level:"red", brief:"SharePoint access refused", detail:"Winchester Sync is no longer allowed to read SharePoint (" + (sp.error || "access refused") + "). Portal syncs fail until its SharePoint permission is granted again in Entra (API permissions)." };
+  else if(!sp.ok) c = { level:"green", brief:"Signed in", detail:"Signed in. SharePoint didn't answer the last check (" + (sp.error || "no answer") + "); this usually clears by the next sync." };
+  else c = { level:"green", brief:"Working", detail:"Signed in and read SharePoint " + ago(age) + "." };
+  if(old && c.level === "green"){ c.level = "gray"; c.brief = "No recent report"; c.detail = "Last report " + ago(age) + ". It was fine then. The portal sync card shows why no newer report came."; }
+  checks.push(Object.assign({ label:"Winchester Sync app (portal sync's Microsoft login)" }, c));
+  // 3. the app's client secret
+  if(gt.ok){ const sc = secretCheck(r.app_secret, now); if(old && r.app_secret && r.app_secret.state === "ok") sc.detail += asOf; checks.push(sc); }
+  // 4. alert emails (only refused access counts)
+  const am = r.alert_mail;
+  if(am && !am.ok && PERMISSION_CODES.slice(0,2).includes(+am.http_status))
+    checks.push({ label:"Alert emails", level:"yellow", brief:"Can't send", detail:"Microsoft refused the alert email check (" + (am.error || "access refused") + "). Winchester Sync needs its Mail.Send and Sites permissions granted in Entra (API permissions) to email you about problems." });
+  // 5. Microsoft's own service health
+  const mh = r.m365_health || {};
+  if(mh.state === "no_permission"){
+    checks.push({ label:"Microsoft service health", level:"yellow", brief:"Permission missing", detail:"Winchester Sync can't read Microsoft's outage reports. Grant it the ServiceHealth.Read.All permission in Entra (API permissions, then Grant admin consent)." });
+  } else if(mh.state === "ok"){
+    const svcs = (mh.services || []).map(sv => Object.assign({}, sv, serviceVerdict(sv, mh)));
+    const out = svcs.filter(sv => sv.level === "red");
+    const notices = (mh.issues || []).length;
+    let d, brief;
+    if(!svcs.length){ d = "Microsoft reported no services to check."; brief = "Nothing to check"; }
+    else if(out.length){
+      const titles = (mh.issues || []).filter(i => out.some(sv => sv.name === i.service) && String(i.classification).toLowerCase() === "incident").slice(0,2).map(i => i.title);
+      d = "Microsoft reports an outage in " + out.map(sv => sv.name).join(" and ") + ": " + titles.join(" · ") + ". Nothing to do on your end; Microsoft is working on it.";
+      brief = out.map(sv => sv.name).join(", ") + " outage";
+    } else {
+      d = "No outages: email, SharePoint, OneDrive, Teams and sign-in are running.";
+      if(notices) d += " Microsoft has " + notices + " routine notice" + (notices>1?"s":"") + " posted (problems it's working on for some customers worldwide). Nothing to do on your end.";
+      brief = "No outages";
+    }
+    checks.push({ label:"Microsoft service health", level: svcs.length ? (out.length ? "red" : "green") : "gray", brief, detail:d + " Checked " + ago(now - Date.parse(mh.checked || r.generated)) + ".",
+      sub: svcs.map(sv => ({ name:sv.name, value:sv.value, level:sv.level })) });
+  } else if(mh.state === "error" && [401,403].includes(+mh.http_status)){
+    checks.push({ label:"Microsoft service health", level:"yellow", brief:"Permission missing", detail:"Microsoft refused the outage report (" + (mh.message || "access refused") + "). Grant Winchester Sync the ServiceHealth.Read.All permission in Entra (API permissions, then Grant admin consent)." });
+  } else {
+    checks.push({ label:"Microsoft service health", level:"gray", brief:"Couldn't read", detail:"Microsoft didn't answer this check (" + (mh.message || "unknown error") + "). It tries again after each sync." });
+  }
+  return checks;
+}
+
+function evalSync(rep, make, now){
+  const checks = [];
+  if(rep.state !== "ok"){
+    checks.push(Object.assign(missingReport(rep, "Last portal sync", "The GitHub health report"), { key:true }));
+  } else {
+    const r = rep.data, s = r.sync || {};
+    if(!s.ok){
+      checks.push({ label:"Last portal sync", level:"yellow", detail:"Couldn't read GitHub's sync history: " + (s.error || "unknown error") + ".", brief:"Couldn't read history" });
+    } else {
+      checks.push(Object.assign(syncCheck(s.runs || [], now), { key:true }));
+    }
+    const age = now - Date.parse(r.generated), allow = syncAllowanceMs(now);
+    const lv = age <= allow + HOUR ? "green" : age <= allow + 3*HOUR ? "yellow" : "red";
+    checks.push({ label:"Health report from GitHub", level:lv, brief: lv === "green" ? "Arrived " + ago(age) : "None since " + clock(r.generated, now),
+      detail: lv === "green" ? "Last report " + ago(age) + "." : "No report since " + when(r.generated, now) + ". GitHub may not be running the sync at all.",
+      link: /^https:\/\//.test(r.run_url||"") ? { href:r.run_url, text:"Report run" } : null });
+    if(s.data_json_changed) checks.push({ label:"Portal data last changed", level:"none", detail: when(s.data_json_changed, now) + ". It only changes when something in SharePoint changes.", brief: clock(s.data_json_changed, now) });
+  }
+  // Make's hourly trigger
+  if(make.err) checks.push({ label:"Hourly sync trigger (Make)", level:"gray", detail: connectorErrorText(MAKE, make.err) });
+  else if(!make.data) checks.push({ label:"Hourly sync trigger (Make)", level:"gray", detail:"Checking…" });
+  else {
+    const sc = make.data;
+    if(sc.missing) checks.push({ label:"Hourly sync trigger (Make)", level:"red", brief:"Missing", detail:"The “Portal sync - business hours” scenario wasn't found in Make." });
+    else if(!sc.isActive || sc.isPaused || sc.isinvalid) checks.push({ label:"Hourly sync trigger (Make)", level:"red", brief:"Turned off", detail:"“Portal sync - business hours” is " + (sc.isinvalid ? "marked invalid" : "turned off") + " in Make. The portal only syncs when GitHub's backup timer happens to run." });
+    else if(sc.dlqCount > 0) checks.push({ label:"Hourly sync trigger (Make)", level:"yellow", brief:"Holding stuck runs", detail:"On, but Make is holding " + sc.dlqCount + " incomplete run" + (sc.dlqCount>1?"s":"") + "." });
+    else checks.push({ label:"Hourly sync trigger (Make)", level:"green", brief:"On", detail:"On" + (sc.nextExec ? ". Next run " + clock(sc.nextExec, now) : "") + "." });
+  }
+  return checks;
+}
+
+function syncCheck(runs, now){
+  const sorted = runs.slice().sort((a,b)=> Date.parse(b.started||b.updated) - Date.parse(a.started||a.updated));
+  const done = sorted.filter(r => r.status === "completed" && r.conclusion !== "cancelled" && r.conclusion !== "skipped");
+  const running = sorted.find(r => r.status === "in_progress" || r.status === "queued");
+  const lastOk = done.find(r => r.conclusion === "success");
+  let fails = 0; for(const r of done){ if(r.conclusion === "success") break; fails++; }
+  const label = "Last portal sync";
+  const runningNote = running ? " A sync is running now." : "";
+  if(!lastOk) return { label, level:"red", brief:"No successful syncs", detail:"None of the last " + (done.length || 10) + " syncs succeeded." + runningNote, link:{ href:SYNC_HISTORY, text:"Sync history" } };
+  const age = now - Date.parse(lastOk.updated || lastOk.started), allow = syncAllowanceMs(now);
+  const failedRun = done[0] && done[0].conclusion !== "success" ? done[0] : null;
+  let level, detail, brief;
+  if(fails >= 2){ level = "red"; brief = fails + " failed syncs in a row"; detail = "The last " + fails + " syncs failed. Last good sync " + when(lastOk.updated, now) + ". The portal and window sign aren't getting new files."; }
+  else if(age > allow + 2*HOUR){ level = "red"; brief = "Out of sync since " + clock(lastOk.updated, now); detail = "Out of sync: last good sync " + when(lastOk.updated, now) + ". New SharePoint files aren't reaching the portal or the window sign."; }
+  else if(fails === 1){ level = "yellow"; brief = "Latest sync failed"; detail = "The latest sync failed (" + fmt(failedRun.updated) + "). The one before it worked at " + clock(lastOk.updated, now) + ". The next hourly run usually fixes this."; }
+  else if(age > allow){ level = "yellow"; brief = "Running late"; detail = "Running late: last good sync " + when(lastOk.updated, now) + "."; }
+  else { level = "green"; brief = "Synced " + clock(lastOk.updated, now); detail = "Last synced at " + when(lastOk.updated, now) + "."; }
+  return { label, level, brief, detail: detail + runningNote, link:{ href:SYNC_HISTORY, text:"Sync history" } };
+}
+
+function evalSign(file, now){
+  const checks = [];
+  if(file.state !== "ok") return [Object.assign(missingReport(file, "Checking in", "This sign's check-in"), { key:true })];
+  const r = file.data, age = now - Date.parse(r.checked);
+  const lvAge = age <= 12*MIN ? "green" : age <= 25*MIN ? "yellow" : "red";
+  checks.push({ label:"Checking in", key:true, level:lvAge, brief: lvAge === "red" ? "Not heard from since " + clock(r.checked, now) : "Checked in " + ago(age),
+    detail: lvAge === "green" ? "Checked in " + ago(age) + "." :
+            lvAge === "yellow" ? "Last check-in " + ago(age) + " (it checks in every 5 minutes)." :
+            "Last heard from " + when(r.checked, now) + ". The Pi may be off, unplugged, or off the Wi-Fi." });
+  const stillFresh = lvAge !== "red";
+  // screen / sign page
+  let s;
+  if(r.paused) s = { level:"yellow", brief:"Stopped", detail:"Stopped on the Pi (someone ran “winchester-sign stop”). Run “winchester-sign start” or use the Start Window Sign icon." };
+  else if(r.session_running === false || r.browser_running === false) s = { level:"red", brief:"Sign page closed", detail:"The sign page isn't open on the screen. Restart the Pi, or double-click Start Window Sign." };
+  else if(r.screen_scheduled_off) s = { level:"green", brief:"Off for the night", detail:"Screen is off for the night as scheduled" + (r.screen_on_at ? " (back on at " + r.screen_on_at + ")" : "") + "." };
+  else if(r.session_running == null && r.browser_running == null) s = { level:"gray", detail:"The Pi couldn't tell whether the sign page is open." };
+  else s = { level:"green", brief:"Showing postings", detail:"The sign page is open and rotating." };
+  if(!stillFresh){ s = { level:"gray", brief:"Unknown", detail:"Unknown until the sign checks in again. At its last check-in: " + s.detail.charAt(0).toLowerCase() + s.detail.slice(1) }; }
+  checks.push(Object.assign({ label:"Sign on screen" }, s));
+  // postings up to date
+  const c = r.content || {};
+  const okAge = now - Date.parse(c.last_success);
+  let p = null;
+  if(!c.last_success) p = { level:"red", brief:"Never loaded", detail:"The sign hasn't loaded postings from the records portal yet." };
+  else if(okAge > 60*MIN) p = { level:"red", brief:"Out of sync since " + clock(c.last_success, now), detail:"Out of sync: the sign last got postings from the records portal " + when(c.last_success, now) + ". It's showing what it had then." };
+  else if(okAge > 20*MIN) p = { level:"yellow", brief:"Can't reach the portal", detail:"Can't reach the records portal since " + clock(c.last_success, now) + "; showing saved postings." };
+  else if(c.last_check_ok === false) p = { level:"yellow", brief:"A document didn't download", detail:(c.last_check_message ? c.last_check_message.charAt(0).toUpperCase() + c.last_check_message.slice(1) : "Some documents couldn't be downloaded") + ". Those show as a text card with the QR code." };
+  const items = Array.isArray(c.items) ? c.items : [];
+  const count = items.length ? items.length + (items.length === 1 ? " posting" : " postings") : "nothing posted";
+  if(!p) p = { level:"green", brief:"Up to date · " + count, detail:"Matches the records portal (checked " + ago(okAge) + "). Showing " + count + "." };
+  if(!stillFresh && p.level === "green") p = { level:"gray", brief:"Unknown", detail:"Unknown until the sign checks in again." };
+  p.sub = items.length ? items.map(i => ({ name:(i.group ? i.group + ": " : "") + i.title, value: shortDate(i.date) + (i.pages ? " · " + i.pages + (i.pages === 1 ? " page" : " pages") : " · link card"), level: i.pages ? "none" : "yellow" }))
+                       : [{ name:"Nothing is posted right now", value:"", level:"none" }];
+  checks.push(Object.assign({ label:"Postings up to date" }, p));
+  // Pi health
+  // Pi health, in plain words. Storage only shows up when it's nearly full.
+  const h = r.health || {}; const notes = []; let hl = "green";
+  if(h.cpu_temp_c != null){
+    const word = h.cpu_temp_c >= 80 ? "hot" : h.cpu_temp_c >= 70 ? "warm" : "normal";
+    notes.push(toF(h.cpu_temp_c) + "°F (" + word + ")"); if(word === "hot") hl = "yellow";
+  }
+  if(h.wifi_dbm != null){ const w = wifiWord(h.wifi_dbm); notes.push("Wi-Fi " + w); if(w === "weak" || w === "very weak") hl = "yellow"; }
+  if(h.uptime_s != null) notes.push("uptime " + dur(h.uptime_s*1000));
+  if(h.disk_free_mb != null && h.disk_free_mb < 500){ notes.push("storage almost full"); hl = "yellow"; }
+  if(notes.length){
+    const text = notes.join(" · ");
+    checks.push({ label:"Pi health", level: stillFresh ? hl : "gray", brief:text, detail: text.charAt(0).toUpperCase() + text.slice(1) + "." });
+  }
+  // software version, from the sign's own check-in (sign 1.22 and later; Luke, Dec 27 2026)
+  const sw = r.software || {};
+  if(sw.version) checks.push({ label:"Software", level:"none", brief:"Version " + sw.version,
+    detail:"Running sign software " + sw.version + (sw.about ? " (" + sw.about + ")" : "") + "." +
+           (stillFresh ? "" : " As of its last check-in.") });
+  else checks.push({ label:"Software", level:"none", brief:"Not reported yet",
+    detail:"The sign starts sending its software version once sign update 1.22 installs." });
+  return checks;
+}
+/* This week's hours as the sign itself shows them: sign 1.23 and later send the "This Week's Hours"
+   page's own rows (www/status.json on the Pi) with each check-in, so this preview and the sign match.
+   Same rules as the sign's status.js: Saturday and Sunday share a row when they're the same,
+   a closed day reads "Closed" (or "Closed: <holiday>"), no office hours "Closed", no phone "Not answered". */
+function signWeek(f){
+  const w = f && f.state === "ok" && f.data && f.data.hours_week;
+  if(!w || !Array.isArray(w.days) || w.days.length !== 7) return null;
+  return w.days.every(d => d && typeof d.day === "string" && typeof d.date === "string") ? w : null;
+}
+function weekBox(w, stale, now){
+  const box = el("div","wk");
+  const head = el("p","wk-head");
+  head.append(el("span","wk-title", w.title || "This Week's Hours"));
+  const shortRange = (w.days[0] && w.days[6]) ? shortDate(w.days[0].date) + " to " + shortDate(w.days[6].date) : "";
+  if(shortRange) head.append(el("span","wk-range", shortRange));
+  box.append(head);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone:TZ, year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date(now));
+  let days = w.days.map(d => {
+    const closedAll = !d.office && !d.phone && !!d.why;
+    return { day:d.day, date:d.date, label:d.label || "", office:d.office || "", phone:d.phone || "", why: closedAll ? d.why : "",
+             red: closedAll || !!d.holiday, teal: !!d.changed && !d.holiday && !closedAll };
+  });
+  const sat = days[5], sun = days[6];
+  if(sat.office === sun.office && sat.phone === sun.phone && sat.why === sun.why && !sat.red && !sun.red && !sat.teal && !sun.teal)
+    days = days.slice(0, 5).concat([{ day:"Sat–Sun", date: today === sun.date ? sun.date : sat.date, short:"Sat–Sun",
+      label: sat.date.slice(0,7) === sun.date.slice(0,7) ? shortDate(sat.date) + "–" + String(Number(sun.date.slice(8))) : shortDate(sat.date) + "–" + shortDate(sun.date), office:sat.office, phone:sat.phone, why:"", red:false, teal:false }]);
+  const t = el("div","wk-t"); t.setAttribute("role","table"); t.setAttribute("aria-label", (w.title || "This Week's Hours") + (shortRange ? ", " + shortRange : ""));
+  const th = el("div","wk-r wk-th"); th.setAttribute("role","row");
+  ["Day","Office","Phone"].forEach(x => { const c = el("div","wk-c", x); c.setAttribute("role","columnheader"); th.append(c); });
+  t.append(th);
+  for(const d of days){
+    const r = el("div","wk-r" + (d.red ? " wk-red" : d.teal ? " wk-teal" : "") + (d.date === today ? " wk-today" : "")); r.setAttribute("role","row");
+    const c1 = el("div","wk-c wk-day"); c1.setAttribute("role","rowheader");
+    c1.append(el("b", null, d.short || d.day.slice(0,3)), el("span", null, d.short ? d.label : shortDate(d.date)));
+    if(d.date === today) c1.append(el("span","sr", " (today)"));
+    r.append(c1);
+    if(d.why){ const c = el("div","wk-c wk-span", d.why === "Closed" ? "Closed" : "Closed: " + d.why); c.setAttribute("role","cell"); r.append(c); }
+    else [[d.office, "Closed"], [d.phone, "Not answered"]].forEach(v => { const c = el("div","wk-c" + (v[0] ? "" : " wk-off"), v[0] || v[1]); c.setAttribute("role","cell"); r.append(c); });
+    t.append(r);
+  }
+  box.append(t);
+  if(stale) box.append(el("p","wk-note", "As the sign had it at its last check-in, " + clock(stale, now) + "."));
+  return box;
+}
+/* The light in the top bar shows the version for 24 hours after the newest sign update was committed
+   (merged into main), from the GitHub health report's sign_updates.committed. After that it's only in
+   the hover summary. No report, or no date in it: not on the light. */
+const SIGN_VER_SHOW_MS = 24*HOUR;
+function signUpdateIsNew(now){
+  const rep = S.portal, su = rep && rep.state === "ok" && rep.data && rep.data.sign_updates;
+  const t = su && Date.parse(su.committed);
+  return isFinite(t) && now - t < SIGN_VER_SHOW_MS && now - t > -HOUR;
+}
+// the version a sign reported, for its light in the top bar ("" when it hasn't said)
+function signVersion(f){ const v = f && f.state === "ok" && f.data && f.data.software && f.data.software.version; return typeof v === "string" && /^\d{1,3}(\.\d{1,3}){1,3}$/.test(v) ? v : ""; }
+
+/* Records kiosk (Town Hall iMac). Its facts come from the GitHub health report, which reads the
+   kiosk's Healthchecks.io check after each portal sync. Same rules as public_status.kiosk_checks(). */
+const KIOSK_FRESH_MS = 3*HOUR;   // an untouched kiosk reloads every 30 minutes
+function kioskSetup(rep, now){
+  const label = "Checking in";
+  if(rep.state !== "ok") return [Object.assign(missingReport(rep, label, "The GitHub health report"), { key:true })];
+  const kr = rep.data.kiosks;
+  if(!kr) return [{ label, key:true, level:"gray", brief:"Not set up", detail:"Not set up yet: the health report doesn't include the kiosk. Commit the updated system_health.py and public_status.py (kiosk setup guide, part B)." }];
+  if(kr.state === "not_set_up") return [{ label, key:true, level:"gray", brief:"Not set up", detail:"Not set up yet: add the HC_API_KEY secret in GitHub (kiosk setup guide, part B)." }];
+  if(kr.state === "error") return [{ label, key:true, level:"gray", brief:"Can't check", detail:"The health report couldn't read Healthchecks.io (" + (kr.message || "unknown error") + "). If it says 401, the HC_API_KEY secret in GitHub is wrong." }];
+  return [{ label, key:true, level:"gray", brief:"Not set up", detail:"No Healthchecks.io check tagged “kiosk” was found. Add the tag to the kiosk's check (kiosk setup guide, part A)." }];
+}
+function evalKiosk(k, rep, now){
+  const checks = [], r = rep.data, b = k.body || null;
+  const repAge = now - Date.parse(r.generated);
+  const stale = !(repAge <= syncAllowanceMs(now) + HOUR);
+  const asOf = " As of the " + clock(r.generated, now) + " health report.";
+  const failed = k.last_ping_type === "fail" || (b && b.ok === false);
+  const st = k.status;
+  let a;
+  if(st === "new") a = { level:"gray", brief:"Waiting", detail:"Waiting for the kiosk's first check-in. Make sure its ping address is in the kiosk app (kiosk setup guide, part C)." };
+  else if(st === "paused") a = { level:"gray", brief:"Alerts paused", detail:"Alerts are paused on healthchecks.io, so its lights can't be trusted. Resume the check there when maintenance is done." };
+  else if(st === "down" && !failed) a = { level:"red", brief:"Not heard from since " + clock(k.last_ping, now), detail:"Last heard from " + when(k.last_ping, now) + ". The iMac may be off, asleep, logged out or off the internet, or the kiosk app isn't running. Healthchecks.io emails you about this within about 5 minutes." };
+  else if(st === "grace") a = { level:"yellow", brief:"Checking in late", detail:"Last check-in " + ago(now - Date.parse(k.last_ping)) + " (it checks in every minute). If it doesn't recover, Healthchecks.io emails you." };
+  else a = { level:"green", brief:"Checked in " + clock(k.last_ping, now), detail:"Checked in " + when(k.last_ping, now) + "; it checks in every minute." + (b && b.started ? " Kiosk app running since " + clock(b.started, now) + "." : "") };
+  a.detail += asOf;
+  checks.push(Object.assign({ label:"Checking in", key:true }, a));
+  if(a.level === "red" || st === "new" || st === "paused"){ if(stale) checks.forEach(c => { if(c.level !== "gray"){ c.level = "gray"; c.brief = "Unknown"; c.detail = "Unknown: the health report is old." + asOf; } }); return checks; }
+
+  if(!b){
+    checks.push({ label:"Showing the website", level:"gray", brief:"No details", detail:"The kiosk's details couldn't be read: " + (k.body_error || "nothing sent yet") + "." });
+  } else {
+    let p;
+    const where = b.page === "home" ? "the winchesterwi.com homepage" : b.page === "site" ? "winchesterwi.com" : b.page === "portal" ? "the records portal" : b.host ? b.host : "another site";
+    if(failed) p = { level:"red", brief: b.problem === "chrome" ? "Chrome won't open" : b.problem === "app" ? "Kiosk app stopped" : "Not showing the website",
+      detail:(b.problem_text || "The kiosk reported a problem.") + (b.problem === "chrome" || b.problem === "app" ? " Restart the iMac." : " It keeps trying to go back to winchesterwi.com; if winchesterwi.com itself is down, it recovers once the site is back. Otherwise restart the iMac.") };
+    else if(b.kiosk_app === false) p = { level:"yellow", brief:"Kiosk app restarting", detail:"The Winchester Kiosk app wasn't running at the last check-in; it restarts itself within about 10 seconds. You're emailed if it stays stopped for 5 minutes." };
+    else if(b.chrome === false) p = { level:"yellow", brief:"Chrome reopening", detail:"Chrome wasn't open at the last check-in; the kiosk app reopens it within a few seconds. You're emailed if it stays closed for 5 minutes." };
+    else if(b.page === "error" || (b.page === "unknown" && b.js !== false)) p = { level:"yellow", brief:"Error page", detail:"Showing an error page instead of winchesterwi.com at the last check-in. The kiosk goes back to the homepage on its own; you're emailed if it lasts 5 minutes." };
+    else if(b.page === "unknown" && b.js === false) p = { level:"yellow", brief:"Can't see the page", detail:"The kiosk app can't read the page, so the glow, Records Portal panel and page check don't work. On the iMac, in the Kiosk account, turn on Chrome's View > Developer > Allow JavaScript from Apple Events (kiosk setup guide, step 2.1)." };
+    else if(b.in_use) p = { level:"green", brief:"In use", detail:"Someone was using the kiosk at the last check-in (on " + where + ")." };
+    else p = { level:"green", brief: b.page === "home" ? "Homepage" : "Showing " + where, detail:"Showing " + where + ", ready for visitors." + (b.attract ? " The attract video plays when it's left alone." : "") };
+    checks.push(Object.assign({ label:"Showing the website" }, p));
+
+    // resets and reloads
+    const sent = Date.parse(b.sent);
+    const times = [b.started, b.last_reset, b.last_reload].map(x => Date.parse(x)).filter(isFinite);
+    const fresh = times.length ? Math.max(...times) : NaN;
+    const bits = [];
+    if(b.last_reset) bits.push("last wiped after a visitor at " + clock(b.last_reset, now));
+    if(b.last_reload) bits.push("last reloaded at " + clock(b.last_reload, now));
+    let rr;
+    if(isFinite(sent) && isFinite(fresh) && !b.in_use && sent - fresh > KIOSK_FRESH_MS)
+      rr = { level:"yellow", brief:"No refresh since " + clock(new Date(fresh).toISOString(), now), detail:"Nothing has reset or reloaded the kiosk since " + when(new Date(fresh).toISOString(), now) + ", but it should reload every 30 minutes while it's left alone. Check “Winchester Kiosk log.txt” in /Users/Shared on the iMac." };
+    else rr = { level:"green", brief: bits.length ? bits[0].replace(/^last w/,"W").replace(/^last r/,"R") : "Since " + clock(b.started, now), detail: bits.length ? bits.map(x => x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "No resets or reloads yet since the kiosk app started at " + clock(b.started, now) + "." };
+    checks.push(Object.assign({ label:"Resets working" }, rr));
+
+    // usage (no light)
+    const t = b.today || {}, y = b.yesterday || {};
+    const vis = n => (n || 0) + ((n || 0) === 1 ? " visit" : " visits");
+    const parts = [];
+    if(t.date) parts.push({ name:"Today", value: vis(t.visits) + " · " + (t.resets || 0) + " wiped · " + (t.reloads || 0) + " reloads" });
+    if(y.date) parts.push({ name: shortDate(y.date), value: vis(y.visits) + " · " + (y.resets || 0) + " wiped · " + (y.reloads || 0) + " reloads" });
+    checks.push({ label:"Use", level:"none", brief: t.date ? vis(t.visits) + " today" : "No count yet",
+      detail:"A visit is counted when someone uses the mouse or keyboard after a reset. Two visitors less than 90 seconds apart count as one.",
+      sub: parts.length ? parts.map(x => Object.assign(x, { level:"none" })) : [{ name:"No counts yet", value:"", level:"none" }] });
+  }
+  if(stale) checks.forEach(c => { if(c.level !== "gray" && c.level !== "none"){ c.level = "gray"; c.brief = "Unknown"; c.detail = "Unknown: the health report is old." + asOf + " Healthchecks.io still emails you if the kiosk stops."; } });
+  return checks;
+}
+
+function missingReport(file, label, what){
+  if(file.state === "loading") return { label, level:"gray", detail:"Checking…" };
+  if(file.state === "notfound") return { label, level:"gray", detail: S.folderMissing ? "Not set up yet: the ClerkHubStatus folder in the System Status SharePoint site wasn't found. New folders can take up to an hour to show up in search." : what + " hasn't arrived yet. Finish the setup steps, then allow up to an hour for the first one." };
+  if(file.state === "err") return { label, level:"gray", detail: connectorErrorText(M365, file.err) };
+  return { label, level:"gray", detail: what + " couldn't be read (" + (file.err || "bad format") + ")." };
+}
+
+function connectorErrorText(server, code){
+  if(code === "needs_reauth") return "Reconnect " + server + " in claude.ai Settings → Connectors.";
+  if(code === "server_not_connected") return "Add the " + server + " connector in claude.ai Settings → Connectors to check this.";
+  if(code === "approval_required" || code === "not_in_manifest") return "Needs your permission to use " + server + ". Use the Allow button above.";
+  if(code === "blocked_by_policy") return "Your organization's settings block this check.";
+  if(code === "server_unavailable" || code === "upstream_error") return server + " didn't answer. It will try again shortly.";
+  return "Couldn't check through " + server + " (" + (code || "error") + ").";
+}
+
+/* ---- parsing connector answers ---- */
+function textsOf(result){
+  if(!result) return [];
+  const out = [];
+  if(Array.isArray(result.content)) for(const b of result.content) if(b && b.type === "text" && typeof b.text === "string") out.push(b.text);
+  if(!out.length && typeof result.payload === "string") out.push(result.payload);
+  return out;
+}
+function splitJSON(text){
+  const out = []; let depth = 0, start = -1, inStr = false, esc = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i];
+    if(inStr){ if(esc) esc=false; else if(ch==="\\") esc=true; else if(ch==='"') inStr=false; continue; }
+    if(ch==='"'){ inStr=true; continue; }
+    if(ch==="{"||ch==="["){ if(depth===0) start=i; depth++; }
+    else if(ch==="}"||ch==="]"){ depth--; if(depth===0 && start>=0){ try{ out.push(JSON.parse(text.slice(start,i+1))); }catch(e){} start=-1; } }
+  }
+  return out;
+}
+/* Every JSON object in the answer. Some connectors send one text block per result, and `payload`
+   then holds only the first, so read all the text blocks and use `payload` only when there are none. */
+function objectsOf(result){
+  const out = [];
+  for(const t of textsOf(result)) for(const v of splitJSON(t)) Array.isArray(v) ? out.push(...v) : out.push(v);
+  if(out.length) return out;
+  const p = result && result.payload;
+  if(p && typeof p === "object") return Array.isArray(p) ? p : [p];
+  return out;
+}
+function fileJSON(result){
+  const p = result && result.payload;
+  if(p && typeof p === "object" && !Array.isArray(p)) return p;
+  const objs = textsOf(result).flatMap(splitJSON).filter(o => o && typeof o === "object" && !Array.isArray(o));
+  return objs[0] || null;
+}
+
+/* ======================================================= System status: data + rendering */
+const S = {
+  me:{}, make:{}, portal:{ state:"loading" }, signs:{}, files:null, discoverErr:null,
+  checkedAt:0, loading:false, needsAllow:false
+};
+const LS_KEY = "winchesterHubStatusFolder";
+function loadCachedFolder(){ try{ const v = localStorage.getItem(LS_KEY); return v && /^file:\/\/\//.test(v) ? v : null; }catch(e){ return null; } }
+function saveCachedFolder(v){ try{ v ? localStorage.setItem(LS_KEY, v) : localStorage.removeItem(LS_KEY); }catch(e){} }
+
+async function call(server, tool, input){
+  try{ const r = await state.mcp.callTool(server, tool, input, { cache:false }); return { result:r }; }
+  catch(err){ return { err:(err && err.code) || "error" }; }
+}
+
+/* The reports live in the ClerkHubStatus folder of the System Status site. Find that folder once
+   (SharePoint search), remember it, then list it on every check so new displays show up by themselves. */
+async function findFolder(){
+  const r = await call(M365, "sharepoint_folder_search", { name: STATUS_FOLDER, limit: 10 });
+  if(r.err) return { err:r.err };
+  const hit = objectsOf(r.result).find(o => o && o.uri && String(o.name||"").toLowerCase() === STATUS_FOLDER.toLowerCase()
+                                          && String(o.webUrl||"").includes(STATUS_SITE_PATH));
+  return hit ? { uri:hit.uri } : { missing:true };
+}
+function parseListing(result){
+  const files = [], seen = new Set();
+  const re = /(winchester-status-[A-Za-z0-9._-]*?\.json) \(file, [\d,]+ bytes\) (file:\/\/\/[A-Za-z0-9!_-]+\/[A-Z0-9]+)/g;
+  for(const t of textsOf(result)){ let m; while((m = re.exec(t))){ const name = m[1]; if(seen.has(name.toLowerCase())) continue; seen.add(name.toLowerCase()); files.push({ name, uri:m[2] }); } }
+  for(const o of objectsOf(result)){ if(o && typeof o.name === "string" && o.uri && o.name.toLowerCase().startsWith(STATUS_PREFIX) && !seen.has(o.name.toLowerCase())){ seen.add(o.name.toLowerCase()); files.push({ name:o.name, uri:o.uri }); } }
+  return files;
+}
+async function discover(){
+  let folder = S.folderUri || loadCachedFolder();
+  for(let attempt = 0; attempt < 2; attempt++){
+    if(!folder){
+      const f = await findFolder();
+      if(f.err){ S.discoverErr = f.err; return null; }
+      if(f.missing){ S.discoverErr = null; S.folderMissing = true; return []; }
+      folder = f.uri; saveCachedFolder(folder);
+    }
+    const r = await call(M365, "read_resource", { uri: folder });
+    if(!r.err){ S.folderUri = folder; S.folderMissing = false; S.discoverErr = null; return parseListing(r.result); }
+    if(r.err === "tool_error" && attempt === 0){ folder = null; saveCachedFolder(null); S.folderUri = null; continue; }
+    S.discoverErr = r.err; return null;
+  }
+  return null;
+}
+
+async function readFile(f){
+  const r = await call(M365, "read_resource", { uri: f.uri });
+  if(r.err) return { state: r.err === "tool_error" ? "gone" : "err", err:r.err };
+  const j = fileJSON(r.result);
+  if(!j || !j.version) return { state:"bad", err:"not a status report" };
+  return { state:"ok", data:j };
+}
+
+async function refreshStatus(force){
+  if(!state.mcp || S.loading) return;
+  S.loading = true; $("#refreshBtn").disabled = true; $("#refreshBtn").setAttribute("aria-busy", "true"); refreshProg(10);
+  try{
+    const [me, make] = await Promise.all([ call(M365, "get_me", {}), call(MAKE, "scenario_list", { teamId: MAKE_TEAM, search: "Portal sync" }) ]);
+    refreshProg(40);
+    S.me = me.err ? { err:me.err } : { data: fileJSON(me.result) || {} };
+    if(make.err) S.make = { err:make.err };
+    else {
+      // Make's connector (Dec 2026) answers scenario_list with { scenarios:[...] }; older answers were a plain list
+      const list = objectsOf(make.result).flatMap(o => o && Array.isArray(o.scenarios) ? o.scenarios : [o]);
+      const sc = list.find(o => o && +o.id === MAKE_SYNC_SCENARIO);
+      if(sc && sc.status === "error") sc.isinvalid = true;
+      if(sc && sc.dlqCount == null && sc.incompleteExecutions != null) sc.dlqCount = sc.incompleteExecutions;
+      S.make = { data: sc || { missing:true } };
+    }
+
+    if(force){ S.folderUri = null; saveCachedFolder(null); }
+    const found = await discover();
+    if(found) S.files = found; else if(!S.files) S.files = [];
+    refreshProg(70);
+    const portalFile = S.files.find(f => f.name.toLowerCase() === STATUS_PREFIX + "portal.json");
+    const signFiles = S.files.filter(f => f.name.toLowerCase().startsWith(STATUS_PREFIX + "sign-"));
+    const reads = await Promise.all([portalFile ? readFile(portalFile) : Promise.resolve(null), ...signFiles.map(readFile)]);
+    S.portal = reads[0] || (S.discoverErr ? { state:"err", err:S.discoverErr } : { state:"notfound" });
+    if(S.portal.state === "gone") S.portal = { state:"notfound" };
+    const signs = {};
+    signFiles.forEach((f,i) => { const v = reads[i+1]; if(v.state !== "gone") signs[f.name] = v; });
+    S.signs = signs;
+    const codes = [S.me.err, S.make.err, S.discoverErr];
+    S.needsAllow = codes.some(c => c === "approval_required" || c === "not_in_manifest");
+    S.checkedAt = Date.now();
+  } finally {
+    S.loading = false; $("#refreshBtn").disabled = false; $("#refreshBtn").removeAttribute("aria-busy"); refreshProg(100);
+    renderStatus();
+  }
+}
+/* the gold line round the Refresh button: p is how far round it goes (0-100); 100 finishes it and fades it out */
+function refreshProg(p){
+  const b = $("#refreshBtn"); if(!b) return;
+  let svg = b.querySelector(".ring");
+  if(!svg || svg.classList.contains("fade")){
+    if(svg) svg.remove();
+    svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "ring"); svg.setAttribute("aria-hidden", "true");
+    const r0 = document.createElementNS(SVGNS, "rect"); r0.setAttribute("pathLength", "100"); r0.style.strokeDasharray = "0 100";
+    svg.append(r0); b.append(svg);
+  }
+  const r = svg.firstChild, W = b.offsetWidth + 2, H = b.offsetHeight + 2;
+  if(W > 2 && H > 2){
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("preserveAspectRatio", "none");
+    r.setAttribute("x", "1.5"); r.setAttribute("y", "1.5"); r.setAttribute("width", String(W - 3)); r.setAttribute("height", String(H - 3)); r.setAttribute("rx", "5");
+  }
+  svg.getBoundingClientRect();   // let the line grow from where it was
+  r.style.strokeDasharray = p + " " + (100 - p + 0.01);
+  clearTimeout(b.__fade);
+  if(p >= 100) b.__fade = setTimeout(() => { svg.classList.add("fade"); setTimeout(() => svg.remove(), 450); }, 700);
+}
+
+function renderStatus(){
+  const now = Date.now();
+  const cards = [];
+  cards.push({ id:"ms", title:"Microsoft 365", short:"Microsoft 365", checks: evalMicrosoft(S.me, S.portal, now) });
+  cards.push({ id:"sync", title:"SharePoint → portal sync", short:"Portal sync", checks: evalSync(S.portal, S.make, now) });
+  const names = Object.keys(S.signs).sort();
+  if(!names.length){
+    const st = S.discoverErr ? { state:"err", err:S.discoverErr } : S.checkedAt ? { state:"notfound" } : { state:"loading" };
+    cards.push({ id:"sign", title:"Window sign", short:"Window sign", checks:[Object.assign(missingReport(st, "Checking in", "The sign's first check-in"), { key:true })] });
+  } else for(const n of names){
+    const f = S.signs[n];
+  if(ringRO) ringRO.disconnect();
+    const label = (f.data && f.data.sign) ? f.data.sign : n.replace(STATUS_PREFIX + "sign-","").replace(/\.json$/i,"");
+    cards.push({ id:"sign-" + label, title: names.length > 1 ? "Window sign · " + label : "Window sign", short: names.length > 1 ? "Sign " + label.replace(/^winchester-sign-/,"") : "Window sign", ver: signUpdateIsNew(now) ? signVersion(f) : "", verAlways: signVersion(f), week: signWeek(f), stale: f.state === "ok" && !(now - Date.parse(f.data.checked) <= 25*MIN) ? f.data.checked : "", checks: evalSign(f, now) });
+  }
+  const rep = S.portal || (S.checkedAt ? { state:"notfound" } : { state:"loading" });
+  const kl = rep.state === "ok" && rep.data.kiosks && rep.data.kiosks.state === "ok" ? (rep.data.kiosks.kiosks || []) : [];
+  if(!kl.length) cards.push({ id:"kiosk", title:"Records kiosk", short:"Kiosk", checks: kioskSetup(rep, now) });
+  else kl.forEach((k, i) => cards.push({ id:"kiosk-" + i, title: k.name || "Records kiosk", short: kl.length > 1 ? (k.name || "Kiosk " + (i+1)) : "Kiosk", checks: evalKiosk(k, rep, now) }));
+  const board = $("#board"); board.textContent = "";
+  const levels = [];
+  for(const c of cards){
+    let lv = worst(c.checks.map(k => k.level === "none" ? null : k.level));
+    // a card whose main check can't be made yet isn't "OK" just because its side checks are
+    if(lv === "green" && c.checks.some(k => k.key && k.level === "gray")) lv = "gray";
+    levels.push({ id:c.id, title:c.title, short:c.short, ver:c.ver || "", verAlways:c.verAlways || "", week:c.week || null, stale:c.stale || "", level:lv, checks:c.checks });
+    board.append(card(c, lv));
+  }
+  renderPills(levels);
+  if(tipFor){ const l = levels.find(x => x.id === tipFor), b = document.getElementById("pill-" + tipFor); if(l && b) showTip(b, l); else hideTip(); }
+  // summary
+  const overall = worst(levels.map(l => l.level));
+  const reds = levels.filter(l => l.level === "red"), yel = levels.filter(l => l.level === "yellow"), grays = levels.filter(l => l.level === "gray");
+  let say;
+  if(!S.checkedAt) say = "Checking systems…";
+  else if(reds.length) say = reds.map(l => l.title).join(" and ") + (reds.length > 1 ? " are" : " is") + " down or out of sync";
+  else if(yel.length) say = yel.map(l => l.title).join(" and ") + (yel.length > 1 ? " need" : " needs") + " a look";
+  else if(overall === "green") say = "All systems normal" + (grays.length ? " (" + grays.length + " not set up yet)" : "");
+  else say = "Nothing set up to check yet";
+  $("#sumSay").textContent = say; $("#sumSay").title = say;
+  $("#sumLight").className = "light sm " + (S.checkedAt ? overall : "gray");
+  $("#sumWhen").textContent = S.checkedAt ? "Checked " + new Date(S.checkedAt).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
+  $("#refreshBtn").title = $("#sumWhen").textContent;
+  if(S.needsAllow) showNotice("#statusNotice", "To check these systems, this page needs permission to use your Microsoft 365 and Make connectors (read only).", "Allow and check", () => refreshStatus(true));
+  else $("#statusNotice").hidden = true;
+}
+
+/* One light per system in the header strip; selecting it scrolls to that system's card. */
+// order of the lights in the top bar (Luke, Dec 26): Portal sync, Window sign, Kiosk, then Microsoft 365. The cards on Home keep their own order
+const PILL_ORDER = ["sync", "sign", "kiosk", "ms"];
+// a light's id starts with its kind: "sign-<sign name>", "kiosk-0" and so on
+function pillRank(id){ const i = PILL_ORDER.indexOf(String(id).split("-")[0]); return i < 0 ? PILL_ORDER.length : i; }
+function renderPills(levels){
+  syncProgress();
+  const box = $("#pills"); box.textContent = "";
+  for(const l of levels.slice().sort((a, b) => pillRank(a.id) - pillRank(b.id))){
+    const b = el("button","spill"); b.type = "button"; b.dataset.level = l.level; b.id = "pill-" + l.id;
+    const word = S.checkedAt ? WORD[l.level] : "Checking";
+    const kind = syncKind(l.id), phase = kind ? syncPhase(kind) : "";
+    b.setAttribute("aria-label", l.title + ": " + word + (l.verAlways ? ", software " + l.verAlways : "") + (kind ? ". " + ({ run:"Syncing now", done:"Synced", fail:"Sync didn't finish" }[phase] || (kind === "sign" ? "Sync the sign now" : "Start a sync now")) : ". Show details"));
+    const li = phase === "done" ? checkMark() : el("span","light sm " + (S.checkedAt ? l.level : "gray")); li.setAttribute("aria-hidden","true");
+    b.append(li, el("span", null, l.short));
+    if(l.ver){ const v = el("span","ver", "v" + l.ver); v.setAttribute("aria-hidden","true"); b.append(v); }
+    b.append(el("span","sr", word));
+    if(phase){ b.append(ringFor(phase)); if(phase === "run") b.setAttribute("aria-busy","true"); }
+    b.setAttribute("aria-describedby", "tip");
+    b.addEventListener("mouseenter", () => showTip(b, l));
+    b.addEventListener("focus", () => showTip(b, l));
+    b.addEventListener("mouseleave", hideTip);
+    b.addEventListener("blur", hideTip);
+    b.addEventListener("click", () => {
+      hideTip();
+      if(kind === "portal"){ pillPortalSync(); return; }
+      if(kind === "sign"){ pillSignSync(); return; }
+      goCard(l.id);
+    });
+    box.append(b);
+    if(phase) sizeRing(b);
+  }
+  if(menuFor){ const nb = document.getElementById("pill-" + menuFor); if(nb){ nb.setAttribute("aria-expanded","true"); placeMenu(nb); } else closeMenu(false); }
+}
+/* Window sign: its light (and its card) also open the public live view of the sign on the records portal. */
+const LIVE_VIEW_URL = "https://records.winchesterwi.com/current-postings.html";
+const isSign = id => id === "sign" || id.indexOf("sign-") === 0;
+function goCard(id){
+  const target = document.getElementById("sys-" + id);
+  if(target){ target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }); const h = target.querySelector("h2"); if(h){ h.setAttribute("tabindex","-1"); h.focus({ preventScroll:true }); } }
+}
+let menuFor = null;
+function openMenu(btn, l){
+  closeMenu(false);
+  const m = $("#pillMenu"); m.textContent = "";
+  m.setAttribute("aria-label", l.title);
+  const live = el("a", null, "See live view ↗"); live.href = LIVE_VIEW_URL; live.target = "_blank"; live.rel = "noopener";
+  live.addEventListener("click", () => closeMenu(false));
+  const det = el("button", null, "Show details"); det.type = "button";
+  det.addEventListener("click", () => { closeMenu(false); goCard(l.id); });
+  m.append(live, det);
+  m.hidden = false; menuFor = l.id;
+  btn.setAttribute("aria-expanded","true");
+  placeMenu(btn);
+  live.focus();
+}
+function placeMenu(btn){
+  const m = $("#pillMenu"), r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  m.style.top = Math.round(r.bottom + 8) + "px";
+  m.style.left = Math.round(Math.max(8, Math.min(r.left, vw - m.offsetWidth - 8))) + "px";
+}
+function closeMenu(refocus){
+  if(!menuFor) return;
+  const b = document.getElementById("pill-" + menuFor);
+  $("#pillMenu").hidden = true; menuFor = null;
+  if(b){ b.setAttribute("aria-expanded","false"); if(refocus) b.focus(); }
+}
+document.addEventListener("keydown", e => { if(e.key === "Escape" && menuFor) closeMenu(true); });
+document.addEventListener("click", e => { if(menuFor && !e.target.closest("#pillMenu") && !e.target.closest("#pill-" + CSS.escape(menuFor))) closeMenu(false); });
+$("#pillMenu").addEventListener("focusout", e => { if(menuFor && !$("#pillMenu").contains(e.relatedTarget) && e.relatedTarget !== document.getElementById("pill-" + menuFor)) closeMenu(false); });
+/* Hover (or keyboard focus) on a light shows a short overview of that system's checks. */
+let tipFor = null;
+function showTip(btn, l){
+  if(menuFor === l.id) return;
+  const tip = $("#tip"); tip.textContent = "";
+  tip.append(el("p","tip-title", l.title + " · " + (S.checkedAt ? WORD[l.level] : "Checking")));
+  const ul = el("ul");
+  for(const k of l.checks || []){
+    const li = el("li");
+    const dot = el("span","light sm " + (k.level === "none" ? "" : k.level)); dot.setAttribute("aria-hidden","true");
+    if(k.level === "none") dot.style.visibility = "hidden";
+    li.append(dot, el("span","tip-label", k.label.replace(/ \(.*\)$/,"")), el("span","tip-brief", k.brief || firstSentence(k.detail)));
+    ul.append(li);
+  }
+  tip.append(ul);
+  const kind = syncKind(l.id);
+  if(kind === "sign"){
+    if(l.week) tip.append(weekBox(l.week, l.stale, Date.now()));
+    else if(S.checkedAt) tip.append(el("p","tip-hint", "This week's hours show here once the sign sends them (sign 1.23)."));
+  }
+  const ph = kind ? syncPhase(kind) : "";
+  if(ph === "fail") tip.append(el("p","tip-hint", "The last sync from here didn't finish: " + SY.why));
+  else if(ph === "run") tip.append(el("p","tip-hint", "Syncing now (started " + hhmm(SY.start) + ")."));
+  else if(kind === "portal") tip.append(el("p","tip-hint", "Click to sync the portal now."));
+  else if(kind === "sign") tip.append(el("p","tip-hint", "Click to sync the sign now. Its live view is on its card below."));
+  tip.hidden = false; tipFor = l.id;
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth, vw = document.documentElement.clientWidth;
+  tip.style.top = Math.round(r.bottom + 8) + "px";
+  tip.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + "px";
+}
+function hideTip(){ $("#tip").hidden = true; tipFor = null; }
+document.addEventListener("keydown", e => { if(e.key === "Escape") hideTip(); });
+// the strip stays put while the page scrolls, so keep the overview lined up with its light
+window.addEventListener("scroll", () => { if(menuFor){ const mb = document.getElementById("pill-" + menuFor); if(mb) placeMenu(mb); } if(tipFor){ const b = document.getElementById("pill-" + tipFor); if(b){ const r = b.getBoundingClientRect(); $("#tip").style.top = Math.round(r.bottom + 8) + "px"; } } }, { passive:true });
+
+function syncBarHeight(){ const h = $("#statusbar").getBoundingClientRect().height; document.documentElement.style.setProperty("--bar-h", Math.ceil(h + 12) + "px"); }
+
+function card(c, lv){
+  const a = el("article","sys"); a.dataset.level = lv; a.id = "sys-" + c.id;
+  const head = el("header");
+  const light = el("span","light " + lv); light.setAttribute("aria-hidden","true");
+  const ht = el("div","head-text");
+  const h2 = el("h2", null, c.title); h2.append(el("span","sr", " (" + WORD[lv] + ")"));
+  ht.append(h2);
+  head.append(light, ht);
+  const ul = el("ul","checks");
+  for(const k of c.checks){
+    const li = el("li");
+    const l = el("span","light sm " + (k.level === "none" ? "" : k.level)); l.setAttribute("aria-hidden","true");
+    if(k.level === "none") l.style.visibility = "hidden";
+    const lab = el("div","label"); lab.append(el("span", null, k.label));
+    if(k.level !== "none") lab.append(el("span","sr", " (" + WORD[k.level] + ")"));
+    li.append(l, lab, el("p","detail", k.detail));
+    if(k.sub && k.sub.length){
+      const sub = el("ul","sub");
+      for(const s of k.sub){
+        const si = el("li");
+        si.append(el("span","s-name", s.name));
+        const v = el("span","s-val word " + (s.level === "none" ? "" : s.level), s.value);
+        si.append(v); sub.append(si);
+      }
+      li.append(sub);
+    }
+    if(k.link && /^https:\/\//.test(k.link.href)){
+      const p = el("p","sub"); const ln = el("a", null, k.link.text + " ↗"); ln.href = k.link.href; ln.target = "_blank"; ln.rel = "noopener";
+      p.append(ln); li.append(p);
+    }
+    ul.append(li);
+  }
+  a.append(head, ul);
+  if(c.id === "sync") a.append(syncFoot());
+  if(isSign(c.id)){
+    const f = el("div","sys-foot");
+    const ln = el("a","livelink","See live view ↗"); ln.href = LIVE_VIEW_URL; ln.target = "_blank"; ln.rel = "noopener";
+    f.append(ln, el("span", null, "What the sign shows, on the records portal"));
+    a.append(f);
+  }
+  return a;
+}
+
+/* The Sync now control is built once and moved into each re-render, so a confirm in progress survives refreshes. */
+let _syncFoot = null;
+function syncFoot(){
+  if(_syncFoot){ const b = _syncFoot.querySelector("#syncNowBtn"); if(b && !b.hidden && !state.busy.sync) b.disabled = !state.mcp; return _syncFoot; }
+  const f = el("div","sys-foot");
+  const w = WORKFLOWS.find(x => x.key === "sync");
+  const b = el("button","ghost","Sync now"); b.type = "button"; b.id = "syncNowBtn"; b.disabled = !state.mcp;
+  const msg = el("p","msg");
+  b.addEventListener("click", ()=>askConfirm(w, { id:"sync", label:"Sync now", trigger:w.runs[0].trigger }, f, [b], msg));
+  f.append(b, msg);
+  return (_syncFoot = f);
+}
+
+/* Sync from the status lights (Luke, Dec 23 2026: no Sync portal / Sync sign buttons; the lights start
+   the sync right away, with no confirm step and no words: while it runs, a gold line runs round the light's
+   outline; once GitHub's report shows a sync finished after it started, the line closes and the light turns
+   into a check for a few seconds. If it can't start or no finished sync shows up, the outline turns red and
+   the light's hover summary says why).
+   Portal sync light: fires the same Claude trigger as the Sync Portal tile.
+   Window sign light: fires that trigger, then leaves a note, sign-refresh-request.json, in the ClerkHubStatus
+   folder. Each window sign looks for that note every minute (sign_refresh.py on the Pi) and, when it finds a
+   new one, reloads its postings every minute for the next 20 minutes, so it shows the sync's changes as soon
+   as it finishes. If a sync started here is still running, the sign light only leaves the note, and the
+   portal light doesn't start a second one.
+   "Finished" = the GitHub health report (written at the end of each portal sync) is newer than the start;
+   while waiting, the status is read again every minute (Microsoft 365 reads only, no credits). */
+const SIGN_NOTE = "sign-refresh-request.json";
+const SYNC_WAIT_MS = 20 * 60000, SYNC_POLL_MS = 60000, SYNC_SHOW_MS = 6000;
+const SY = { start:0, kinds:new Set(), phase:"", endAt:0, why:"", poll:null, hide:null };
+const syncKind = id => id === "sync" ? "portal" : isSign(id) ? "sign" : null;
+const syncing = () => SY.phase === "run";
+function syncPhase(kind){
+  if(!SY.kinds.has(kind) || !SY.phase) return "";
+  return SY.phase;
+}
+function hhmm(t){ return new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}); }
+function say(text){ const m = $("#barMsg"); if(m) m.textContent = text || ""; }   // read out to screen readers only
+const SVGNS = "http://www.w3.org/2000/svg";
+function ringFor(phase){
+  const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "ring " + phase); svg.setAttribute("aria-hidden", "true");
+  const r = document.createElementNS(SVGNS, "rect"); r.setAttribute("pathLength", "100");
+  // keep the moving line where it was when the lights are redrawn
+  if(phase === "run") r.style.animationDelay = "-" + ((Date.now() % 1600) / 1000) + "s";
+  svg.append(r); return svg;
+}
+// The ring covers the light's whole outer edge (its border box), so its drawing area is the light's own size,
+// and the gold line runs down the middle of the light's 1px border, with the same rounded ends (Luke, Dec 24).
+// It is measured again whenever the light changes size (fonts loading, the strip wrapping, the window resizing).
+var ringRO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => sizeRing(e.target))) : null;
+function sizeRing(b){
+  const svg = b.querySelector(".ring"), r = svg && svg.firstChild; if(!r) return;
+  const w = b.offsetWidth, h = b.offsetHeight; if(!w || !h) return;
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("preserveAspectRatio", "none");
+  r.setAttribute("x", "0.5"); r.setAttribute("y", "0.5"); r.setAttribute("width", String(w - 1)); r.setAttribute("height", String(h - 1));
+  r.setAttribute("rx", String((h - 1) / 2));
+  if(ringRO && !b.__ringWatched){ b.__ringWatched = true; ringRO.observe(b); }
+}
+function checkMark(){
+  const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "check"); svg.setAttribute("viewBox", "0 0 18 18");
+  const p = document.createElementNS(SVGNS, "path"); p.setAttribute("d", "M3.5 9.5l3.6 3.6L14.5 5.5"); p.setAttribute("pathLength", "20");
+  svg.append(p); return svg;
+}
+function redraw(){ render(); renderStatus(); }
+function syncBegin(kind){
+  clearTimeout(SY.hide); clearInterval(SY.poll);
+  SY.kinds = new Set([kind]); SY.phase = "run"; SY.start = Date.now(); SY.why = "";
+  SY.poll = setInterval(()=>{ if(state.mcp) refreshStatus(true); if(Date.now() - SY.start > SYNC_WAIT_MS) syncEnd("fail", "no finished sync showed up in GitHub's report within 20 minutes. Check the Portal sync card for details."); }, SYNC_POLL_MS);
+  say(kind === "sign" ? "Syncing the sign." : "Portal sync started.");
+  redraw();
+}
+function syncEnd(phase, why){
+  clearInterval(SY.poll); SY.poll = null;
+  SY.phase = phase; SY.why = why || "";
+  say(phase === "done" ? "Sync finished." : "The sync didn't finish: " + SY.why);
+  clearTimeout(SY.hide);
+  SY.hide = setTimeout(()=>{ SY.phase = ""; SY.kinds = new Set(); redraw(); }, phase === "done" ? SYNC_SHOW_MS : 10 * 60000);
+  redraw();
+}
+/* called on each status refresh while a sync runs: has GitHub reported a finished sync since we started it? */
+function syncProgress(){
+  if(SY.phase !== "run" || !S.portal || S.portal.state !== "ok") return;
+  const r = S.portal.data || {}, gen = Date.parse(r.generated || "");
+  if(!(gen > SY.start)) return;
+  const runs = ((r.sync || {}).runs || []).filter(x => x.status === "completed" && Date.parse(x.updated || x.started) > SY.start - 60000)
+    .sort((a,b) => Date.parse(b.updated || b.started) - Date.parse(a.updated || a.started));
+  if(runs.length && runs[0].conclusion && runs[0].conclusion !== "success") syncEnd("fail", "GitHub's sync run ended with \u201c" + runs[0].conclusion + "\u201d. Check the Portal sync card for details.");
+  else syncEnd("done");
+}
+function syncReady(kind){
+  if(state.busy.sync) return false;   // one is starting right now
+  if(!state.mcp){ SY.kinds = new Set([kind]); syncEnd("fail", "the hub isn't connected to Claude yet, so it can't start a sync."); return false; }
+  return true;
+}
+async function pillPortalSync(){
+  if(!syncReady("portal")) return;
+  if(syncing()){ SY.kinds.add("portal"); redraw(); return; }   // already running: just show it here too
+  const w = WORKFLOWS.find(x => x.key === "sync");
+  state.busy.sync = true;
+  syncBegin("portal");
+  try{
+    await state.mcp.callTool(SERVER, "fire_trigger", { trigger_id: w.runs[0].trigger });
+    try{ await state.mcp.invalidate(SERVER, "list_triggers"); }catch(e){}
+  }catch(err){
+    const f = fireError(err);
+    if(!f.maybe) syncEnd("fail", f.text);   // no answer at all: it may have started, so keep watching for it
+  }finally{
+    state.busy.sync = false; redraw();
+  }
+}
+async function pillSignSync(){
+  if(!syncReady("sign")) return;
+  const w = WORKFLOWS.find(x => x.key === "sync");
+  state.busy.sync = true;
+  let started = "yes";
+  try{
+    if(syncing()){ SY.kinds.add("sign"); redraw(); }   // the sync from a few minutes ago is still running: just tell the sign to watch for it
+    else {
+      syncBegin("sign");
+      try{ await state.mcp.callTool(SERVER, "fire_trigger", { trigger_id: w.runs[0].trigger }); }
+      catch(err){
+        const f = fireError(err);
+        if(!f.maybe){ syncEnd("fail", "the portal sync didn't start, so the sign wasn't asked to reload. " + f.text); return; }
+        started = "unknown";
+      }
+      try{ await state.mcp.invalidate(SERVER, "list_triggers"); }catch(e){}
+    }
+    const note = await writeSignNote(started);
+    // the sign also picks up a finished sync by itself within 5 minutes, so a missed note is noted, not a failure
+    if(!note.ok) SY.why = "the sign couldn't be told to reload (" + note.why + "); it still picks up the sync within 5 minutes of it finishing.";
+  } finally {
+    state.busy.sync = false; redraw();
+  }
+}
+
+/* Save (or replace) the note in the ClerkHubStatus folder. The folder is the one the status board
+   already found (file:///<drive id>/<folder id>); if that's out of date, look it up again once. */
+async function writeSignNote(started){
+  for(let attempt = 0; attempt < 2; attempt++){
+    let folder = S.folderUri || loadCachedFolder();
+    if(!folder){
+      const f = await findFolder();
+      if(f.err) return { why: noteError(f.err) };
+      if(f.missing) return { why:"the ClerkHubStatus folder wasn't found in the System Status site" };
+      folder = f.uri; saveCachedFolder(folder); S.folderUri = folder;
+    }
+    const m = /^file:\/\/\/([A-Za-z0-9!_-]+)\/([A-Za-z0-9]+)$/.exec(folder);
+    if(!m){ S.folderUri = null; saveCachedFolder(null); continue; }
+    const note = {
+      version: 1, kind: "sign-refresh-request", from: "Clerk Hub",
+      requested: new Date().toISOString(),
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      portal_sync_started: started,
+      _help: "Left by the Clerk Hub's Window sign light. Each window sign reloads its postings every minute for 20 minutes after this time. Safe to leave here; the next sign sync replaces it."
+    };
+    try{
+      await state.mcp.callTool(M365, "sharepoint_upload_file", { driveId: m[1], parentItemId: m[2], filename: SIGN_NOTE, conflictBehavior: "replace", content: JSON.stringify(note, null, 1) });
+      return { ok:true };
+    }catch(err){
+      const c = err && err.code;
+      if(c === "tool_error" && attempt === 0){ S.folderUri = null; saveCachedFolder(null); continue; }   // folder moved? find it again once
+      return { why: noteError(c, err) };
+    }
+  }
+  return { why:"couldn't save to the ClerkHubStatus folder" };
+}
+function noteError(c, err){
+  if(c === "approval_required" || c === "not_in_manifest") return "the hub needs your permission to save to SharePoint; allow it when Claude asks, then select the Window sign light again";
+  if(c === "needs_reauth") return "reconnect Microsoft 365 in claude.ai Settings → Connectors";
+  if(c === "server_not_connected") return "Microsoft 365 isn't connected in this view";
+  if(c === "tool_error") return "SharePoint refused the save" + (err && err.message ? ": " + String(err.message).slice(0, 120) : "");
+  return "Microsoft 365 didn't answer" + (c ? " (" + c + ")" : "");
+}
+
+/* ======================================================= boot */
+$("#refreshBtn").addEventListener("click", () => refreshStatus(true));
+const barObserver = new ResizeObserver(syncBarHeight); barObserver.observe($("#statusbar"));
+
+render(); renderStatus();
+setInterval(() => { if(!document.hidden && state.mcp) { if(Date.now() - S.checkedAt >= 115000) refreshStatus(false); else renderStatus(); } }, 30000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && state.mcp && Date.now() - S.checkedAt > 115000) refreshStatus(false); });
+
+(async ()=>{
+  const mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
+  if(!mcp){
+    setConn("off","Open in Claude to run"); showNotice("#notice", "Workflows can only be started when this hub is opened inside Claude (the app or claude.ai).");
+    $("#sumSay").textContent = "Open this hub inside Claude (the app or claude.ai) to check systems.";
+    render(); return;
+  }
+  state.mcp = mcp; setConn("", "Loading status…"); render();
+  mcp.watchTool(SERVER, "list_triggers", { limit: 50 }, ev=>{
+    if(ev.type === "data"){ applyList(ev.result.payload); $("#notice").hidden = true; setConn("on","Connected"); }
+    else handleStatusError(ev.error);
+  }, { refetchInterval: 60000 });
+  refreshStatus(false);
+})();
+
+// exposed for automated tests only
+window.__hubTest = { pillPortalSync, pillSignSync, hubState: state, SY, syncProgress, writeSignNote, fireError, renderPills, evalMicrosoft, evalSync, evalSign, evalKiosk, kioskSetup, syncCheck, syncAllowanceMs, serviceLevel, splitJSON, objectsOf, fileJSON, parseListing, worst, S, renderStatus };
+}
+</script>
+<!-- Licenses tab (dog licenses): builds the Home / Licenses tabs around the content above. See licenses.js. -->
+<script src="licenses.js"></script>
+<script src="oplicenses.js"></script>
+<script src="acclicenses.js"></script>
+<script src="licswitch.js"></script>
+<script src="envelope.js"></script>
+<!-- Agenda tab: emails and prints the meeting agenda through GitHub (agenda_distribute.py). See agenda.js. -->
+<script src="agenda.js"></script>
+<!-- Agenda tab: Priority and Future agenda item lists, fed by agenda_items.py (GitHub). See agendaitems.js. -->
+<script src="agendaitems.js"></script>
+<!-- Communication tab: document check, legal notices, local postings, agenda hand-off. See comm.js. Saves drafts only; sends nothing. -->
+<script src="comm.js"></script>
+<!-- This week's hours on the window sign (Communication tab): day tiles; saves sign-hours.json in ClerkHubStatus. See hours.js. -->
+<script src="hours.js"></script>
+<!-- Office closure on the window sign (Home): saves sign-closure.json in ClerkHubStatus. See closure.js. -->
+<script src="closure.js"></script>
+<!-- Website notices (Communication > Notices): the Transfer Station page's Bulk Dumpster switch; saves website-notices.json in ClerkHubStatus. See webnotices.js. -->
+<script src="webnotices.js"></script>
+<!-- Homepage buttons (Communication > Notices): the quick links at the top of winchesterwi.com, homepage row + saved shelf; saves homepage-buttons.json in ClerkHubStatus. See homebtns.js. -->
+<script src="homebtns.js"></script>
+<!-- Home dashboard: "Needs you" list and number tiles at the top of Home, built only from what the parts above already loaded (no reads of its own, no credits). See dashboard.js. -->
+<script src="docintake.js"></script>
+<script src="records.js"></script>
+<script src="incidents.js"></script>
+
+<script src="dashboard.js"></script>
+<!-- Tab links: puts the links at the top of each tab section (Open Next Meeting, Open the register...) in a row of buttons under its heading. Moves elements only; no reads, no credits. See tablinks.js. -->
+<script src="tablinks.js"></script>
+<script src="sidemenu.js"></script>
+<script src="appicon.js"></script>
+</body>
+</html>

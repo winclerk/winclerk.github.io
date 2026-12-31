@@ -1,0 +1,79 @@
+/* Homepage buttons (homebtns.js): the winchesterwi.com homepage row and the shelf of saved buttons.
+   Every border the same all the way around; buttons all the same size. */
+.hb-section{display:flex;flex-direction:column;gap:12px;padding-top:8px;margin-top:8px}
+.hb-section > h2{font-family:var(--display);font-weight:400;font-size:24px;margin:0;color:var(--ink)}
+.hb-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.hb-state{margin:0;font-size:17px}
+.hb-state.hb-dirty{color:var(--warn);font-weight:600}
+.hb-body{display:flex;flex-direction:column;gap:10px}
+.hb-sub{font-family:var(--ui);font-size:15px;font-weight:700;margin:6px 0 0;color:var(--ink)}
+.hb-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hb-acts button{min-height:44px;min-width:44px}
+/* the row: 4 spots */
+.hb-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hb-slot{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.hb-slot.hb-wait{border-style:dashed;border-color:var(--warn)}
+.hb-empty{align-items:center;justify-content:center;text-align:center;min-height:150px;color:var(--muted);font-family:var(--ui);font-size:14px}
+.hb-when{margin:0;font-family:var(--ui);font-size:13px;color:var(--muted)}
+.hb-wait .hb-when{color:var(--warn)}
+.hb-slot .hb-acts{margin-top:auto}
+.hb-slot .hb-acts button{padding:6px 10px;flex:1 1 auto}
+/* the button as the website draws it (always the site's own colors) */
+.hb-b{display:grid;grid-template-columns:28px minmax(0,1fr) 14px;align-items:center;column-gap:8px;min-height:60px;padding:10px 12px;
+  border:1px solid #193C3C;border-radius:6px;background:#193C3C;font-family:"Noto Sans","Segoe UI",system-ui,sans-serif;box-sizing:border-box}
+.hb-bi{width:28px;height:28px;border-radius:50%;background:#A59664;display:flex;align-items:center;justify-content:center;flex:none}
+.hb-bi svg{width:14px;height:14px;stroke:#fff;display:block}
+.hb-bt{text-align:center;color:#C8D9D9;font-size:12px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.hb-bt strong{display:block;color:#fff;font-weight:600}
+.hb-bt span{display:block}
+.hb-ba{color:#A59664;font-size:15px;line-height:1;text-align:right}
+/* the shelf */
+.hb-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.hb-item{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.hb-item .hb-bi{width:34px;height:34px}
+.hb-item .hb-bi svg{width:17px;height:17px}
+.hb-itxt{font-family:var(--ui);font-size:14px;min-width:0}
+.hb-itxt strong{display:block;color:var(--ink)}
+.hb-itxt span{display:block;color:var(--muted);font-size:13px}
+.hb-item .hb-acts{grid-column:1/-1}
+.hb-item .hb-acts button{flex:1 1 0}
+/* the edit form */
+.hb-form{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:10px;font-family:var(--ui)}
+.hb-fgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+.hb-fields{display:flex;flex-direction:column;gap:10px}
+.hb-field{display:flex;flex-direction:column;gap:4px}
+.hb-field label,.hb-form legend{font-weight:600;font-size:14px;color:var(--ink)}
+.hb-field input[type=text],.hb-field input[type=date]{min-height:44px;font:16px var(--ui);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);box-sizing:border-box;width:100%}
+.hb-field input:focus-visible,.hb-opt input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hb-field input[aria-invalid=true]{border-color:var(--bad)}
+.hb-count{margin:0;font-size:12px;color:var(--muted)}
+.hb-bad{margin:0;font-size:13px;color:var(--bad);font-weight:600}
+.hb-bad:empty{display:none}
+.hb-form fieldset{border:0;margin:0;padding:0;min-width:0}
+.hb-form legend{padding:0;margin:0 0 6px}
+.hb-iconrow{display:flex;flex-wrap:wrap;gap:6px}
+.hb-form button.hb-ic,:root:not([data-theme="light"]) .hb-form button.hb-ic,:root[data-theme="light"] .hb-form button.hb-ic{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
+.hb-ic svg{width:20px;height:20px;stroke:var(--ink)}
+.hb-form button.hb-ic[aria-pressed=true],:root:not([data-theme="light"]) .hb-form button.hb-ic[aria-pressed=true],:root[data-theme="light"] .hb-form button.hb-ic[aria-pressed=true]{background:#A59664;border-color:#7F7245}
+.hb-ic[aria-pressed=true] svg{stroke:#fff}
+.hb-opts{display:flex;flex-wrap:wrap;gap:8px}
+.hb-opt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
+.hb-opt input{width:18px;height:18px;margin:0;accent-color:var(--teal)}
+.hb-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.hb-dates[hidden]{display:none}
+.hb-year,.hb-dates .hb-bad{grid-column:1/-1;justify-self:start}
+.hb-onepv{display:flex;flex-direction:column;gap:6px;position:sticky;top:70px}
+.hb-pvlabel{margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+.hb-onebtn{max-width:360px}
+.hb-formacts{border-top:1px solid var(--line);padding-top:12px}
+.hb-delq{font-weight:600;color:var(--bad)}
+.hb-form button.hb-del{color:var(--bad);border-color:var(--bad)}
+.hb-form button.hb-delyes,:root:not([data-theme="light"]) .hb-form button.hb-delyes,:root[data-theme="light"] .hb-form button.hb-delyes{background:var(--bad);border-color:var(--bad);color:#fff}
+/* a phone's view of today's homepage row: 8px all round, as on the site */
+.hb-today{display:flex;flex-direction:column;gap:6px}
+.hb-phone{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#fff;box-sizing:border-box}
+.hb-phone .help{color:#5C6B6A}
+.hb-savebar{border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:1100px){.hb-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.hb-card{padding:12px}.hb-fgrid{grid-template-columns:1fr}.hb-onepv{position:static}}
+@media (max-width:480px){.hb-slots{grid-template-columns:1fr}.hb-dates{grid-template-columns:1fr}}

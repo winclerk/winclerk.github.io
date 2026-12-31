@@ -1,0 +1,106 @@
+/* Records requests (records.js). Even borders all the way round (no one-sided accents); buttons 44px tall and the same width. */
+#panel-records{display:flex;flex-direction:column;gap:12px}
+.rr-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#rrBody{display:flex;flex-direction:column;gap:12px}
+#panel-records button{min-height:44px}
+#panel-records .rr-acts button,#panel-records .rr-top > button,#panel-records .rr-test > button{min-width:168px;justify-content:center}
+
+.rr-test{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.rr-test.on{border-color:var(--warn);background:var(--warn-bg)}
+.rr-test-t{margin:0;flex:1 1 320px;font-family:var(--ui);font-size:14px;color:var(--ink)}
+.rr-test .rr-confirm{flex:1 1 100%}
+
+.rr-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.rr-sum{font-family:var(--ui);font-size:15px;margin:0;flex:1 1 260px}
+
+.rr-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rr-views button{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr-views button[aria-pressed=true],:root:not([data-theme="light"]) .rr-views button[aria-pressed=true],:root[data-theme="light"] .rr-views button[aria-pressed=true]{background:var(--teal);color:var(--surface)}
+
+.rr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rr-row{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.rr-row.open{border-color:var(--teal)}
+.rr-row.lv-red{border-color:var(--bad)}
+.rr-row.lv-amber{border-color:var(--warn)}
+.rr-head,:root:not([data-theme="light"]) .rr-head,:root[data-theme="light"] .rr-head{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;color:var(--ink);padding:4px 0;min-width:0}
+.rr-name{font-family:var(--ui);font-size:15px;font-weight:600;overflow-wrap:anywhere;color:var(--ink)}
+.rr-id{font-weight:400;color:var(--muted)}
+.rr-meta{font-family:var(--ui);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.rr-side{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.rr-tag{font-family:var(--ui);font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.rr-tag.lv-red{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.rr-tag.lv-amber{border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
+.rr-tag.lv-teal{border-color:var(--teal);color:var(--teal)}
+.rr-why{grid-column:1/-1}
+.rr-filed{margin:0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.rr-box{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding-top:6px}
+
+.rr-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-family:var(--ui);font-size:14px}
+.rr-dl dt{color:var(--muted)}
+.rr-dl dd{margin:0;color:var(--ink);overflow-wrap:anywhere;white-space:pre-line}
+
+.rr-acts{display:flex;flex-wrap:wrap;gap:8px}
+.rr-act,.rr-log{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--tint)}
+.rr-h{font-family:var(--ui);font-size:16px;margin:0;color:var(--ink)}
+.rr-confirmbox{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--teal);border-radius:8px;background:var(--surface)}
+.rr-confirm{font-family:var(--ui);font-size:14px;margin:0;color:var(--ink)}
+
+.rr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rr-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rr-f.wide{grid-column:1/-1}
+.rr-l{font-family:var(--ui);font-size:14px;font-weight:600;color:var(--ink);margin:0;padding:0}
+.rr-req{color:var(--bad)}
+.rr-opt{font-weight:400;color:var(--muted)}
+.rr-help{font-family:var(--ui);font-size:12px;color:var(--muted);margin:0}
+.rr-f input,.rr-f select,.rr-f textarea{font-family:var(--ui);font-size:15px;padding:8px 10px;min-height:44px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}
+.rr-f textarea{resize:vertical}
+.rr-f input:focus-visible,.rr-f textarea:focus-visible,.rr-card:focus-within,.rr-drop:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+
+.rr-cards{border:0;margin:0;padding:0;min-width:0}
+.rr-cards legend{margin:0 0 6px;padding:0}
+.rr-cardgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.rr-cards.c2 .rr-cardgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.rr-card{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--ui);font-size:14px;color:var(--ink);cursor:pointer;box-sizing:border-box}
+.rr-card.wide{width:100%}
+.rr-card:has(input:checked){border-color:var(--teal);background:var(--tint)}
+.rr-card input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--teal)}
+
+.rr-files{display:flex;flex-direction:column;gap:8px}
+.rr-filebar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.rr-filebar > .rr-drop,.rr-filebar > .rr-f{flex:1 1 260px}
+.rr-drop{display:flex;align-items:center;justify-content:center;text-align:center;min-height:56px;padding:10px 14px;border:1px dashed var(--teal);border-radius:8px;background:var(--surface);color:var(--teal);font-family:var(--ui);font-size:14px;cursor:pointer;box-sizing:border-box}
+.rr-drop:hover,.rr-drop.over{background:var(--tint)}
+.rr-browse{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.rr-picked{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rr-picked li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--ui);font-size:14px;color:var(--ink)}
+.rr-picked li > span{overflow-wrap:anywhere;min-width:0}
+#panel-records button.rr-small{min-width:96px}
+.rr-res{grid-template-columns:minmax(0,1fr) auto}
+
+/* Ask Claude (icon-only button; same 44px height as the others) */
+#panel-records .rr-acts button.rr-ai-btn,#panel-records .rr-acts > button.rr-ai-btn{width:44px;height:44px;min-width:44px;max-width:44px;min-height:44px;padding:0;flex:0 0 44px;aspect-ratio:1/1;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.rr-ai .rr-h{display:flex;align-items:center;gap:6px}
+.rr-ai .rr-h svg{color:var(--teal)}
+.rr-ai-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rr-ai-list li{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--ui);font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.rr-ai-list li a{color:var(--teal);font-weight:600}
+.rr-ai-list li .rr-help{margin-top:2px}
+.rr-ai-file{font-weight:600}
+#panel-records a.rr-linkbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;min-width:168px;padding:8px 14px;border:1px solid var(--teal);border-radius:5px;background:transparent;color:var(--teal);font-family:var(--ui);font-size:14px;text-decoration:none;cursor:pointer}
+#panel-records a.rr-linkbtn:hover{background:var(--tint)}
+
+@media (max-width:600px){
+  .rr-views{grid-template-columns:1fr}
+  .rr-row{grid-template-columns:1fr}
+  .rr-side{justify-content:flex-start}
+  .rr-dl{grid-template-columns:1fr}
+  .rr-dl dt{margin-top:6px}
+  .rr-acts > button{flex:1 1 168px}
+  #panel-records .rr-acts > button.rr-ai-btn{flex:0 0 44px}
+  #panel-records .rr-acts > a.rr-linkbtn{flex:1 1 168px}
+}
+
+/* average rating under Refresh (Dec 27 2026) */
+#panel-records .rr-refresh{display:flex;flex-direction:column;align-items:center;gap:2px}
+#panel-records .rr-avg{font-family:var(--ui);font-size:13px;color:var(--muted);white-space:nowrap}
+#panel-records .rr-avg:empty{display:none}
