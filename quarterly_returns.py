@@ -700,7 +700,7 @@ def send_receipt(g, log, settings, row, old_number):
         differs = (f"<p>The total on the website was {money(float(ft))}. The amount above is the one on record; "
                    "the Treasurer will contact you if anything needs a second look.</p>")
     pay = (f"<p><strong>Please mail a check or money order for {money(total)}</strong>, payable to the Town of "
-           f"Winchester, to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557. "
+           f"Winchester, to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557, or drop it off at Town Hall. "
            f"<strong>Write {escape(rid)} on your check&#8217;s memo line.</strong></p>" if total > 0
            else "<p>No tax is due for this quarter, so there&#8217;s nothing to pay.</p>")
     body = (f"<p>Hi {escape(first)},</p><p>The Town received your Short Term Rental tax return for the "
@@ -730,7 +730,7 @@ def send_treasurer(g, log, settings, row, folder, saved):
             + lines_table(row)
             + (f'<p><a href="{escape(link)}" style="color:#00505A;">Open its folder</a> (answers and statements).</p>'
                if link else "")
-            + "<p>The filer was asked to mail a check or money order with the return number on the memo line.</p>")
+            + "<p>The filer was asked to mail or drop off a check or money order with the return number on the memo line.</p>")
     if send(g, settings, TREASURER_TO, f"Quarterly return {rid}: {quarter_label(year, q)}", "New quarterly return", body):
         log.write(row, {"treasurer_sent": now_stamp()})
 
@@ -759,7 +759,7 @@ def reminder_email(step, permit, year, q, due, today_):
             "(Ordinance 2026-08, Section VI.B).</p>"
             "<p>The quickest way is to file online on the Short-Term Rental page at winchesterwi.com. You can also "
             f'<a href="{PAPER_URL}" style="color:#00505A;">print the paper return</a> and mail it with your check to the '
-            "Town Treasurer, 7228 County Hwy W, Winchester, WI 54557.</p>" + extra
+            "Town Treasurer, 7228 County Hwy W, Winchester, WI 54557, or drop both off at Town Hall.</p>" + extra
             + f"<p>Questions? Call the {CONTACT_TITLE} at {CONTACT_PHONE} or email {CONTACT_EMAIL}.</p>"
             + "<p>If you&#8217;ve already sent it, thank you, and please disregard this email.</p>" + contact_signature())
     subj = {1: "Reminder", 2: "Second reminder", 3: "Final notice"}[step]
