@@ -72,11 +72,11 @@ def pdf(n=200):
 
 PERMITS = [{"status": "Issued", "authorization_number": "WIN2027-01-26", "license_year": 2026, "owner_name": "Pat Host",
             "owner_email": "pat@example.com", "property_name": "Pine Cabin", "property_address": "1 Lake Rd"},
-           {"status": "Issued", "authorization_number": "WIN2027-02-26", "license_year": 2026, "owner_name": "Sam Owner",
+           {"status": "Issued", "license_number": "WIN2027-02-26", "license_year": 2026, "owner_name": "Sam Owner",
             "owner_email": "sam@example.com", "property_name": "Birch Lodge", "property_address": "2 Lake Rd"},
            {"status": "Pending", "authorization_number": "", "license_year": 2026, "owner_email": "x@example.com"}]
 
-FIELDS = {"tax_year": "2026", "quarter": "4", "authorization_number": "WIN2027-01-26", "business_name": "Pine Cabin",
+FIELDS = {"tax_year": "2026", "quarter": "4", "license_number": "WIN2027-01-26", "business_name": "Pine Cabin",
           "business_address": "1 Lake Rd, Winchester WI", "owner_name": "Pat Host", "phone": "715-555-1234",
           "email": "pat@example.com", "line1": "10,000.00", "line2": "500", "line3": "1500", "line7": "360.00",
           "certify": True, "website": ""}
@@ -136,7 +136,7 @@ check("a file that isn't a PDF is refused", any("file type" in x for x in p))
 # ── intake, test mode ──
 g, log = FakeGraph(), FakeLog()
 submission(g, "QTR-20270201-07")
-submission(g, "QTR-20270201-08", fields={"authorization_number": "WIN9999-99", "line3": "0", "line7": "1.00"}, files=[],
+submission(g, "QTR-20270201-08", fields={"license_number": "", "authorization_number": "WIN9999-99", "line3": "0", "line7": "1.00"}, files=[],
            created="2027-02-01T16:05:00Z")
 submission(g, "QTR-20270201-09", fields={"certify": False}, created="2027-02-01T16:06:00Z")
 g.put((Q.INCOMING, "evil.txt"), b"x")
@@ -144,11 +144,12 @@ alerts = []
 _, out = quiet(Q.intake, g, log, lambda y: Q.active_permits(PERMITS, y), {"test_mode": True}, alerts)
 check("two returns logged", [r["return_id"] for r in log.rows] == ["QTR-20270201-08", "QTR-20270201-07"])
 r7 = log.find("QTR-20270201-07")
-check("lines worked out and permit matched", r7["line4_taxable"] == 8000.0 and r7["line5_tax"] == 360.0
-      and r7["line6_late"] == 57.2 - 57.2 + 50.0 + 3.6 and r7["permit_matched"] == "Yes" and r7["source"] == "Online")
+check("lines worked out and license matched", r7["line4_taxable"] == 8000.0 and r7["line5_tax"] == 360.0
+      and r7["line6_late"] == 57.2 - 57.2 + 50.0 + 3.6 and r7["license_matched"] == "Yes" and r7["source"] == "Online")
 check("filed Feb 1 = 1 day late, $53.60 late fee and interest", r7["line6_late"] == 53.6 and r7["line7_total"] == 413.6
       and r7["days_late"] == 1)
-check("unknown authorization number flagged", log.find("QTR-20270201-08")["permit_matched"] == "No")
+check("unknown license number flagged (old field name still read)", log.find("QTR-20270201-08")["license_matched"] == "No"
+      and log.find("QTR-20270201-08")["license_number"] == "WIN9999-99")
 check("refused and unexpected files went to Rejected",
       (Q.INCOMING, Q.REJECTED, "QTR-20270201-09.json") in g.files and (Q.INCOMING, Q.REJECTED, "evil.txt") in g.files)
 check("good ones went to Processed", (Q.INCOMING, Q.PROCESSED, "QTR-20270201-07.json") in g.files)
@@ -168,7 +169,7 @@ check("receipt and Treasurer stamps written", any(u.get("receipt_sent") for _, u
 check("refused return alert", any(a[0] == "Refused" for a in alerts))
 
 # renumber on a clash
-g2, log2 = FakeGraph(), FakeLog([{"return_id": "QTR-20270201-07", "authorization_number": "X", "tax_year": "2026",
+g2, log2 = FakeGraph(), FakeLog([{"return_id": "QTR-20270201-07", "license_number": "X", "tax_year": "2026",
                                   "quarter": "3", "status": "Filed"}])
 submission(g2, "QTR-20270201-07")
 quiet(Q.intake, g2, log2, lambda y: Q.active_permits(PERMITS, y), {"test_mode": True}, [])
@@ -186,6 +187,8 @@ check("live: filers' emails reply to the Treasurer", all(m[4] in (None, "John@wi
 rc = next(m for m in g3.mail if m[0] == "pat@example.com")[2]
 check("receipt names the Treasurer's phone and email, not the Clerk's", "608-772-2671" in rc and "John@winchester.wi.gov" in rc
       and "clerk@" not in rc and "686-2123" not in rc and "Town Treasurer" in rc)
+check("license wording: no permit or authorization in filers' emails", all(not any(w in (m[1] + m[2]).lower()
+      for w in ("permit", "authoriz")) for m in g3.mail))
 check("Short Term Rental wording, no accommodations or room tax", all("ccommodation" not in m[1] + m[2] and "oom tax" not in
       (m[1] + m[2]).lower() for m in g3.mail + g.mail) and "Short Term Rental" in rc)
 
@@ -207,7 +210,7 @@ state, logr = {}, FakeLog([dict(log.find("QTR-20270201-07"))])
 g, _ = run_rem("2027-01-31", logr, state)
 check("nothing on the due date", not g.mail)
 g, _ = run_rem("2027-02-01", logr, state)
-check("reminder 1 only to the permit that hasn't filed", len(g.mail) == 1 and "sam@example.com" in g.mail[0][2]
+check("reminder 1 only to the license that hasn't filed", len(g.mail) == 1 and "sam@example.com" in g.mail[0][2]
       and g.mail[0][1].startswith("[TEST] Reminder:"))
 check("no reminders for 2026 Q1-Q3 (before reminders start)", "3rd quarter" not in g.mail[0][1])
 g, _ = run_rem("2027-02-02", logr, state)
@@ -246,14 +249,14 @@ check("then reminder 2", len(g.mail) == 1 and "Second reminder" in g.mail[0][1])
 # a paper return or a stop note ends the reminders
 state3, logp = {}, FakeLog()
 check("paper return logged", Q.apply_note(logp, state3, {"kind": "paper", "tax_year": "2026", "quarter": "4",
-      "authorization_number": "WIN2027-02-26", "received": "2027-02-01"}).startswith("Paper return logged as QTR-20270201-"))
+      "license_number": "WIN2027-02-26", "received": "2027-02-01"}).startswith("Paper return logged as QTR-20270201-"))
 check("paper return needs a quarter", "nothing changed" in Q.apply_note(logp, state3, {"kind": "paper", "tax_year": "2026"}))
-Q.apply_note(logp, state3, {"kind": "stop_reminders", "permit_quarter": "WIN2027012026Q4"})
+Q.apply_note(logp, state3, {"kind": "stop_reminders", "license_quarter": "WIN2027012026Q4"})
 check("stop key format", "WIN2027012026Q4" not in state3)
 Q.apply_note(logp, state3, {"kind": "stop_reminders", "permit_quarter": "WIN20270126|2026Q4", "note": "sold"})
 g, _ = run_rem("2027-02-01", logp, state3)
 check("paper return and stop note: no reminders", not g.mail)
-Q.apply_note(logp, state3, {"kind": "resume_reminders", "permit_quarter": "WIN20270126|2026Q4"})
+Q.apply_note(logp, state3, {"kind": "resume_reminders", "license_quarter": "WIN20270126|2026Q4"})
 g, _ = run_rem("2027-02-01", logp, state3)
 check("resume sends again", len(g.mail) == 1 and "pat@example.com" in g.mail[0][2])
 
@@ -279,8 +282,8 @@ gv = FakeGraph()
 Q.write_view(gv, lg, PERMITS, {"WIN20270226|2026Q4": {"r1": "2027-02-01 09:00"}}, {"test_mode": True}, [],
              date(2027, 2, 2))
 view = json.loads(gv.files[(Q.VIEW_FILE,)]["data"])
-qs = {p["authorization_number"]: p for p in view["permits"] if p["year"] == 2026}
-check("view: two issued permits for 2026", len(qs) == 2)
+qs = {p["license_number"]: p for p in view["licenses"] if p["year"] == 2026}
+check("view: two issued licenses for 2026 (old and new register column)", len(qs) == 2)
 check("view: reminder step shown, no amounts", qs["WIN2027-02-26"]["quarters"][3]["status"] == "Reminder 1 sent"
       and "line7" not in json.dumps(view) and "413" not in json.dumps(view))
 check("view: test mode flag", view["test_mode"] is True)

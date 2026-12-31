@@ -833,13 +833,13 @@ def build_quarterly(path, d, total=None):
     f.header()
     f.before_box(["Every line is filled in. A return must be filed each quarter, even if no tax is due.",
                   "A check or money order for line 7 is enclosed, payable to the Town of Winchester.",
-                  "The return is signed and dated. Use one return for each Town authorization number."],
+                  "The return is signed and dated. Use one return for each Town license number."],
                  send_to="the Town Treasurer", phone=phone, email=email)
     f.heading(1, "Quarter", keep=80)
     f.cards("Which calendar quarter is this return for?", QUARTERS, name="quarter")
     f.heading(2, "Business", keep=3 * CELL_H)
     f.row([{"label": "Business name", "w": 1.75, "name": "business_name"},
-           {"label": "Town authorization number", "w": 1.25, "name": "authorization"}])
+           {"label": "Town license number", "w": 1.25, "name": "license_number"}])
     f.row([{"label": "Business address", "name": "business_address"}])
     f.row([{"label": "Owner or resident manager", "w": 1.75, "name": "owner"},
            {"label": "Phone", "kind": "comb", "spec": [3, "-", 3, "-", 4], "w": 1.25, "name": "phone"}])
@@ -884,7 +884,7 @@ def build_quarterly(path, d, total=None):
         f.para(t, font="Helvetica-Bold", gap=0)
         f.para(body, gap=5)
     f.para("Late payments or returns, and returns without the required information, can also lead to "
-           "cancellation of your Short Term Rental permit (Ordinance 2026-08, Section VI.B).", gap=2)
+           "cancellation of your Short Term Rental license (Ordinance 2026-08, Section VI.B).", gap=2)
     return f.finish()
 
 

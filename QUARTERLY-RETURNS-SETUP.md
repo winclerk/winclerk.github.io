@@ -5,10 +5,11 @@ The online quarterly return (forms/web/quarterly-return-module.html), the return
 (forms/paper/Short-Term-Rental-Tax-Quarterly-Return.pdf, built by paper_forms.py). No Claude and no credits.
 
 Plan: Claude Doc "Online quarterly return plan" (Luke's picks, Dec 31 2026). On Dec 31 Luke also renamed
-accommodations tax and room tax to Short Term Rental everywhere (Ordinance 2026-08's title too) and made the Town
+accommodations tax and room tax to Short Term Rental everywhere (Ordinance 2026-08's title too), called permits and
+authorizations licenses (so the "authorization number" is the license number), and made the Town
 Treasurer the contact for filers: John, John@winchester.wi.gov, 608-772-2671. Switch the contact back to the Clerk
 once the Clerk and Treasurer positions are combined: remove the "contact" entry for accommodations in
-license_types.py (added by the permit's pull request; the emails and the paper return follow it), change the contact
+license_types.py (added by the license pull request #88; the emails and the paper return follow it), change the contact
 lines in the website form, and change TREASURER_TO in quarterly_returns.py if someone else should get each return.
 
 ## TEST MODE
@@ -31,13 +32,13 @@ letter request is drafted to Luke alone. The first run writes settings.json with
    for the check's memo line, the amount, payable to the Town of Winchester, mailed to the Treasurer, and "You filed
    online, so you don't need to mail a paper copy") and emails the Treasurer the return with a link to its folder.
    Replies to filers' emails go to the Treasurer.
-4. Reminders: for each issued Short Term Rental permit (License Register.xlsx) with no return for a quarter, reminder
+4. Reminders: for each issued Short Term Rental license (License Register.xlsx) with no return for a quarter, reminder
    1, 2 and 3 go out 1, 15 and 30 days after the due date (at least 7 days apart if one is caught up late). 15 days
    after the final notice (day 45), a letter request to Gregory Harrold (gharrold@hsdlaw.net, cc gjh.sec@hsdlaw.net)
    is saved in Luke's Outlook Drafts, not sent, and Luke gets an email saying it's waiting.
    Reminders start with the 4th quarter of 2026 (due January 31, 2027), the first under Ordinance 2026-08.
    settings.json `"reminders_from": "YYYY-MM-DD"` moves that start.
-5. Paper returns: the Treasurer or Clerk logs each one with a Hub note (kind `paper`), so its permit gets no reminder.
+5. Paper returns: the Treasurer or Clerk logs each one with a Hub note (kind `paper`), so its license gets no reminder.
 
 ## Hub notes (Internal Only > Short Term Rental Tax Returns > Hub notes, note-<key>-<ms>.json)
 
@@ -46,12 +47,12 @@ letter request is drafted to Luke alone. The first run writes settings.json with
 | `paid` | return_id, date, payment_note | marks the return Paid |
 | `note` | return_id, note | adds a dated note |
 | `void` | return_id, note | marks it Void (it no longer counts as filed) |
-| `paper` | tax_year, quarter, authorization_number, received, business_name, total, note | logs a paper return |
-| `stop_reminders` / `resume_reminders` | permit_quarter (`<AUTH>\|<year>Q<n>`, letters and digits only), note | stops or restarts reminders |
-| `attorney_sent` | permit_quarter | marks the letter request sent |
+| `paper` | tax_year, quarter, license_number, received, business_name, total, note | logs a paper return |
+| `stop_reminders` / `resume_reminders` | license_quarter (`<LICENSE>\|<year>Q<n>`, letters and digits only), note | stops or restarts reminders |
+| `attorney_sent` | license_quarter | marks the letter request sent |
 
-returns-view.json is what the Hub shows: each permit's quarters (Not due yet, Filed, Paid, Reminder n sent, Attorney
-request drafted or sent, Reminders stopped), no amounts. The Hub part comes after the Short Term Rental permit
+returns-view.json is what the Hub shows: each license's quarters (Not due yet, Filed, Paid, Reminder n sent, Attorney
+request drafted or sent, Reminders stopped), no amounts. The Hub part comes after the Short Term Rental license
 section is in the Hub.
 
 ## Make: one new route on the "Permit email workflow" router (module 12)

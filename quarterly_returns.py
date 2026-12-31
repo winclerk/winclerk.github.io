@@ -2,15 +2,15 @@
 quarterly_returns.py: Short Term Rental Tax Quarterly Returns filed online, the reminders for returns that
 haven't come in, and the request for a letter from the town attorney. Plan picked by Luke on Dec 31, 2026
 (Claude Doc "Online quarterly return plan"): returns live in an Internal Only folder, reminders go out by
-themselves 1, 15 and 30 days after the due date to permits with no return for the quarter, the attorney
+themselves 1, 15 and 30 days after the due date to licenses with no return for the quarter, the attorney
 request is drafted at 45 days for the Clerk to send, payment stays check or money order, and the Treasurer
 gets an email for each return. Built in TEST MODE first (Luke, Dec 31): while it is on, every email this
 script sends goes to the Clerk, and the attorney request is drafted to the Clerk too.
 
 Contact: Luke renamed accommodations tax and room tax to Short Term Rental everywhere on Dec 31, 2026, and made the
-Town Treasurer the contact for Short Term Rental permits and returns (John, John@winchester.wi.gov, 608-772-2671).
+Town Treasurer the contact for Short Term Rental licenses and returns (John, John@winchester.wi.gov, 608-772-2671).
 Filers' emails reply to the Treasurer and name the Treasurer's phone and email. Switch them back to the Clerk once
-the Clerk and Treasurer positions are combined (the "contact" entry in license_types.py, shared with the permit). The emails still go out from the Clerk's
+the Clerk and Treasurer positions are combined (the "contact" entry in license_types.py, shared with the license). The emails still go out from the Clerk's
 mailbox, the only one the Town's Microsoft app sends from.
 
 Where everything is (Records Archive > Documents > Internal Only > Short Term Rental Tax Returns, private;
@@ -22,20 +22,21 @@ Ordinance 2026-08, Section VI.L.
   Hub notes/                  notes the Clerk Hub saves (note-<key>-<ms>.json): paid, note, stop reminders,
                               attorney letter sent. Each is filed in Hub notes/Processed.
   Returns/<year>/Q<n>/<number>/   the answers as JSON and the marketplace statements
-  reminders.json              which reminders went out, per permit and quarter
+  reminders.json              which reminders went out, per license and quarter
   returns-view.json           what the Clerk Hub shows: filed or not, paid or not, reminder steps (no amounts)
   settings.json               {"test_mode": true}. No file = test mode on.
 
-Permits come from License Register.xlsx (Records Archive > Permits > 2026 and Newer), the Short Term Rental permits sheet (license_types.py):
-rows with status Issued and an authorization number. A permit is expected to file for each quarter of its
-permit year (Ordinance 2026-08, Section VI.B and VI.G).
+Licenses come from License Register.xlsx (Records Archive > Permits > 2026 and Newer), the Short Term Rental sheet
+(license_types.py): rows with status Issued and a license number. A license holder is expected to file for each quarter
+of the license year (Ordinance 2026-08, Section VI.B and VI.G). Luke, Dec 31 2026: "permit" and "authorization" are
+called "license" from now on.
 
 Each run:
   1. HUB NOTES.
   2. INTAKE: each new return in Incoming is checked, numbered, its lines worked out again, filed and logged.
      The filer gets a receipt (return number for the check's memo line, amount due, and that no paper copy is
      needed); the Treasurer gets the return.
-  3. REMINDERS: for each permit and quarter with no return, reminder 1, 2 and 3 go out 1, 15 and 30 days
+  3. REMINDERS: for each license and quarter with no return, reminder 1, 2 and 3 go out 1, 15 and 30 days
      after the due date; at 45 days the request to the town attorney is drafted in the Clerk's Outlook (not
      sent) and the Clerk gets an email saying it's waiting.
   4. CLERK EMAIL with anything new.
@@ -86,8 +87,8 @@ SETTINGS_FILE = "settings.json"
 
 PERMITS_DRIVE = "b!c95LT9gy6kqiItDGFto7RFnHF7mxITJGsCZJt01CCvi1TQvoZoFtT7YMKBgrUG67"   # Records Archive > Permits
 PERMITS_PATH  = ["2026 and Newer", "License Register.xlsx"]
-try:                                               # the permit register's sheet and the filers' contact,
-    from license_types import LICENSE_TYPES            # as license_types.py has them for Short Term Rental permits
+try:                                               # the license register's sheet and the filers' contact,
+    from license_types import LICENSE_TYPES            # as license_types.py has them for Short Term Rental licenses
     _CFG = LICENSE_TYPES["accommodations"]
 except Exception:
     _CFG = {}
@@ -122,8 +123,8 @@ MAX_TOTAL_BYTES = 3_500_000                        # one webhook call to Make
 MAX_MONEY       = 10_000_000
 
 STATUSES = ("Filed", "Paid", "Void")
-COLUMNS = ["return_id", "received", "source", "status", "tax_year", "quarter", "authorization_number",
-           "permit_matched", "business_name", "business_address", "owner_name", "phone", "email",
+COLUMNS = ["return_id", "received", "source", "status", "tax_year", "quarter", "license_number",
+           "license_matched", "business_name", "business_address", "owner_name", "phone", "email",
            "line1_gross", "line2_exempt", "line3_marketplace", "line4_taxable", "line5_tax", "line6_late",
            "line7_total", "days_late", "form_total", "marketplace_files", "signed_name", "signed_how",
            "receipt_sent", "treasurer_sent", "paid", "payment_note", "notes", "folder_link", "intake_file"]
@@ -136,7 +137,7 @@ INCOMING_RE = re.compile(r"^(" + QTR_ID + r")\.json$")
 NOTE_RE = re.compile(r"^note-([A-Za-z0-9._-]{3,60})-(\d{1,15})\.json$")
 EMAIL_RE = R.EMAIL_RE
 PHONE_RE = re.compile(r"^[0-9()+.\- ]{7,25}$")
-LIMITS = {"authorization_number": 40, "business_name": 120, "business_address": 200, "owner_name": 120,
+LIMITS = {"license_number": 40, "business_name": 120, "business_address": 200, "owner_name": 120,
           "phone": 30, "email": 120, "signed_name": 120, "note": 1000, "payment_note": 200}
 MAGIC = {"pdf": [b"%PDF"], "jpg": [b"\xff\xd8\xff"], "png": [b"\x89PNG"]}
 FILE_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}
@@ -185,7 +186,7 @@ class Graph(R.Graph):
         return r.ok
 
     def permit_rows(self):
-        """Rows of the Short Term Rental permits sheet in License Register.xlsx, as dicts."""
+        """Rows of the Short Term Rental sheet in License Register.xlsx, as dicts."""
         from openpyxl import load_workbook
         r = self.get(f"{GRAPH}/drives/{PERMITS_DRIVE}/root:/{path_url(*PERMITS_PATH)}:/content")
         if r.status_code == 404:
@@ -408,11 +409,11 @@ def check_return(raw, on=None):
     if quarter not in ("1", "2", "3", "4"):
         problems.append("quarter")
     out["tax_year"], out["quarter"] = year, quarter
-    for k, label, req in (("authorization_number", "Town authorization number", True),
+    for k, label, req in (("license_number", "Town license number", True),
                           ("business_name", "business name", True), ("business_address", "business address", True),
                           ("owner_name", "owner or resident manager", True), ("phone", "phone", True),
                           ("email", "email", True)):
-        t = clean(f.get(k), LIMITS[k] + 1)
+        t = clean(f.get(k) if k != "license_number" else (f.get(k) or f.get("authorization_number")), LIMITS[k] + 1)
         if req and not t:
             problems.append(label)
         elif len(t) > LIMITS[k]:
@@ -476,20 +477,25 @@ def check_return(raw, on=None):
     return out, files, problems
 
 
-# ── Permits ───────────────────────────────────────────────────────────
+# ── Licenses ───────────────────────────────────────────────────────────
 def norm_auth(v):
     return re.sub(r"[^A-Z0-9]", "", s(v).upper())
 
 
+def reg_number(r):
+    """A license's number in the register (license_number, or authorization_number as the register first had it)."""
+    return s(r.get("license_number")) or s(r.get("authorization_number"))
+
+
 def active_permits(rows, year):
-    """Issued permits for a permit year, by authorization number."""
+    """Issued Short Term Rental licenses for a license year, by license number."""
     out = {}
     for r in rows:
-        if s(r.get("status")) != "Issued" or not s(r.get("authorization_number")):
+        if s(r.get("status")) != "Issued" or not reg_number(r):
             continue
         if s(r.get("license_year")) != str(year):
             continue
-        out[norm_auth(r.get("authorization_number"))] = r
+        out[norm_auth(reg_number(r))] = r
     return out
 
 
@@ -534,28 +540,28 @@ def apply_note(log, state, note):
     if kind == "paper":
         # a paper return the Treasurer or Clerk got by mail, so the reminders know it came in
         year, q = s(note.get("tax_year")), s(note.get("quarter"))
-        auth = clean(note.get("authorization_number"), LIMITS["authorization_number"])
+        auth = clean(note.get("license_number") or note.get("authorization_number"), LIMITS["license_number"])
         got = as_date(note.get("received")) or today()
         if not re.fullmatch(r"\d{4}", year) or q not in ("1", "2", "3", "4") or not auth:
-            return "A paper return needs the tax year, quarter and authorization number; nothing changed."
+            return "A paper return needs the tax year, quarter and license number; nothing changed."
         total, ok = money_in(note.get("total"))
         rid = free_id("", log.rows, got)
         due = due_date(int(year), int(q))
         text = clean(note.get("note"), LIMITS["note"])
         log.add_row({"return_id": rid, "received": got.isoformat(), "source": "Paper", "status": "Filed",
-                     "tax_year": year, "quarter": q, "authorization_number": auth,
+                     "tax_year": year, "quarter": q, "license_number": auth,
                      "business_name": clean(note.get("business_name"), LIMITS["business_name"]),
                      "line7_total": total if ok and s(note.get("total")) else "",
                      "days_late": max(0, (got - due).days), "notes": f"{stamp}: Paper return" + (f": {text}" if text else "")})
         return f"Paper return logged as {rid}."
-    key = s(note.get("permit_quarter"))
+    key = s(note.get("license_quarter") or note.get("permit_quarter"))
     if not re.fullmatch(r"[A-Z0-9]{1,40}\|\d{4}Q[1-4]", key):
-        return "Unknown permit or quarter; nothing changed."
+        return "Unknown license or quarter; nothing changed."
     st = state.setdefault(key, {})
     if kind == "stop_reminders":
         st["stopped"] = stamp
         st["stopped_why"] = clean(note.get("note"), 200)
-        return "Reminders stopped for this permit and quarter."
+        return "Reminders stopped for this license and quarter."
     if kind == "resume_reminders":
         st.pop("stopped", None)
         st.pop("stopped_why", None)
@@ -598,7 +604,7 @@ def take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, file
     year, q = int(fields["tax_year"]), int(fields["quarter"])
     due = due_date(year, q)
     l4, l5, l6, l7, m = work_out(fields["line1_gross"], fields["line2_exempt"], fields["line3_marketplace"], due, filed_on)
-    permit = permits_by_year(year).get(norm_auth(fields["authorization_number"]))
+    permit = permits_by_year(year).get(norm_auth(fields["license_number"]))
     folder = [RETURNS, str(year), f"Q{q}", rid]
     g.ensure_folder(*folder)
     saved = []
@@ -611,7 +617,7 @@ def take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, file
         g.upload(folder + [f"{rid} signature.png"], png, "image/png")
     row = dict(fields)
     row.update({"return_id": rid, "received": filed_on.isoformat(), "source": "Online", "status": "Filed",
-                "permit_matched": "Yes" if permit else "No", "line4_taxable": l4, "line5_tax": l5, "line6_late": l6,
+                "license_matched": "Yes" if permit else "No", "line4_taxable": l4, "line5_tax": l5, "line6_late": l6,
                 "line7_total": l7, "days_late": max(0, (filed_on - due).days), "marketplace_files": "; ".join(saved),
                 "intake_file": it.get("name", "")})
     try:
@@ -624,9 +630,9 @@ def take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, file
                         indent=1).encode("utf-8"), "application/json")
     log.add_row(row)
     print(f" Logged {rid}" + (" (renumbered)" if rid != wanted else "") + f", {quarter_label(year, q)}"
-          + ("" if permit else ", permit not matched"))
+          + ("" if permit else ", license not matched"))
     alerts.append(("New return", rid, (("Renumbered from " + wanted + ". ") if rid != wanted else "")
-                   + ("" if permit else "The authorization number isn't an issued permit for that year. ")))
+                   + ("" if permit else "The license number isn't an issued Short Term Rental license for that year. ")))
     send_receipt(g, log, settings, row, wanted if rid != wanted else "")
     send_treasurer(g, log, settings, row, folder, saved)
     g.move(it["id"], INCOMING, PROCESSED)
@@ -717,8 +723,8 @@ def send_treasurer(g, log, settings, row, folder, saved):
                 f'<td style="padding:4px 0;">{escape(v)}</td></tr>') if v else ""
     body = (f"<p>A quarterly return came in online for the {escape(quarter_label(year, q))}.</p>"
             '<table style="border-collapse:collapse;font-size:14px;margin:8px 0;">'
-            + tr("Return number", "return_id") + tr("Authorization number", "authorization_number")
-            + tr("Permit on record", "permit_matched") + tr("Business", "business_name")
+            + tr("Return number", "return_id") + tr("License number", "license_number")
+            + tr("License on record", "license_matched") + tr("Business", "business_name")
             + tr("Address", "business_address") + tr("Owner or manager", "owner_name") + tr("Phone", "phone")
             + tr("Email", "email") + tr("Days late", "days_late") + tr("Statements", "marketplace_files") + "</table>"
             + lines_table(row)
@@ -733,7 +739,7 @@ def send_treasurer(g, log, settings, row, folder, saved):
 def reminder_email(step, permit, year, q, due, today_):
     name = s(permit.get("owner_name")).split(" ")[0] or "there"
     prop = s(permit.get("property_name")) or s(permit.get("property_address"))
-    auth = s(permit.get("authorization_number"))
+    auth = s(permit.get("license_number"))
     late = f"{money(LATE_FEE)} late fee plus interest of 1% a month on the unpaid balance"
     lead = {1: f"Your Short Term Rental tax return for the {quarter_label(year, q)} was due {R.short_date(due)}, and "
                "we haven&#8217;t received it yet.",
@@ -742,12 +748,12 @@ def reminder_email(step, permit, year, q, due, today_):
             3: f"This is a final notice: your Short Term Rental tax return for the {quarter_label(year, q)} was due "
                f"{R.short_date(due)} and still hasn&#8217;t been received."}[step]
     extra = ("<p>Under Section VI.B of Ordinance 2026-08, a late or missing return can lead to cancellation of your "
-             "Short Term Rental permit. If the return isn&#8217;t filed within 15 days, the matter will be referred to "
+             "Short Term Rental license. If the return isn&#8217;t filed within 15 days, the matter will be referred to "
              "the Town&#8217;s attorney.</p>" if step == 3 else "")
     body = (f"<p>Hi {escape(name)},</p><p>{lead}</p>"
             '<table style="border-collapse:collapse;font-size:14px;margin:8px 0;">'
             f'<tr><td style="padding:4px 10px 4px 0;color:#193C3C;font-weight:700;">Property</td><td>{escape(prop)}</td></tr>'
-            f'<tr><td style="padding:4px 10px 4px 0;color:#193C3C;font-weight:700;">Authorization number</td><td>{escape(auth)}</td></tr>'
+            f'<tr><td style="padding:4px 10px 4px 0;color:#193C3C;font-weight:700;">License number</td><td>{escape(auth)}</td></tr>'
             "</table>"
             f"<p>A return is required every quarter, even if no tax is due. Returns filed after the due date owe a {late} "
             "(Ordinance 2026-08, Section VI.B).</p>"
@@ -765,18 +771,18 @@ def attorney_email(items, today_):
     for p, y, q, due, sent in items:
         rows += (f"<tr><td style='padding:4px 10px 4px 0;'>{escape(s(p.get('owner_name')))}</td>"
                  f"<td style='padding:4px 10px 4px 0;'>{escape(s(p.get('property_address')) or s(p.get('property_name')))}</td>"
-                 f"<td style='padding:4px 10px 4px 0;'>{escape(s(p.get('authorization_number')))}</td>"
+                 f"<td style='padding:4px 10px 4px 0;'>{escape(reg_number(p))}</td>"
                  f"<td style='padding:4px 10px 4px 0;'>{escape(quarter_label(y, q))}</td>"
                  f"<td style='padding:4px 0;'>{escape(R.short_date(due))}</td></tr>")
         if sent:
             rows += (f"<tr><td></td><td colspan='4' style='padding:0 0 6px 0;color:#555;font-size:13px;'>"
                      f"Reminders sent {escape(', '.join(sent))}</td></tr>")
     return (f"<p>Hi Greg,</p><p>The Town hasn&#8217;t received the Short Term Rental tax return listed below, after three "
-            "reminders. Could you please send a letter to the permit holder about the missing return under Ordinance "
+            "reminders. Could you please send a letter to the license holder about the missing return under Ordinance "
             "2026-08?</p>"
             "<table style='border-collapse:collapse;font-size:14px;margin:8px 0;'>"
             "<tr><th style='text-align:left;padding:4px 10px 4px 0;'>Owner</th><th style='text-align:left;padding:4px 10px 4px 0;'>Property</th>"
-            "<th style='text-align:left;padding:4px 10px 4px 0;'>Authorization</th><th style='text-align:left;padding:4px 10px 4px 0;'>Quarter</th>"
+            "<th style='text-align:left;padding:4px 10px 4px 0;'>License</th><th style='text-align:left;padding:4px 10px 4px 0;'>Quarter</th>"
             "<th style='text-align:left;padding:4px 0;'>Due</th></tr>" + rows + "</table>"
             "<p>Let me know if you need anything else from the Town.</p>" + R.signature())
 
@@ -789,7 +795,7 @@ def reminders(g, permit_rows, log, state, settings, alerts, today_=None):
     for r in log.rows:
         if s(r.get("status")) == "Void":
             continue
-        filed[f"{norm_auth(r.get('authorization_number'))}|{s(r.get('tax_year'))}Q{s(r.get('quarter'))}"] = True
+        filed[f"{norm_auth(r.get('license_number'))}|{s(r.get('tax_year'))}Q{s(r.get('quarter'))}"] = True
     attorney_items = []
     for year in (today_.year - 1, today_.year):
         permits = active_permits(permit_rows, year)
@@ -810,14 +816,14 @@ def reminders(g, permit_rows, log, state, settings, alerts, today_=None):
                 for step in (3, 2, 1):
                     if days >= REMINDER_DAYS[step - 1] and not st.get(f"r{step}"):
                         if step > 1 and not st.get(f"r{step - 1}"):
-                            continue           # the earlier one goes first (a permit added late starts at 1)
+                            continue           # the earlier one goes first (a license added late starts at 1)
                         last = as_date(st.get(f"r{step - 1}")) if step > 1 else None
                         if last and (today_ - last).days < MIN_GAP_DAYS:
                             break
                         if not EMAIL_RE.match(to):
                             if not st.get("no_email"):
                                 st["no_email"] = stamp
-                                alerts.append(("No email", "", f"Permit {s(p.get('authorization_number'))} has no "
+                                alerts.append(("No email", "", f"License {reg_number(p)} has no "
                                                f"email address on file, so its {quarter_label(year, q)} reminders can't go out."))
                             break
                         subj, head, body = reminder_email(step, p, year, q, due, today_)
@@ -842,11 +848,11 @@ def reminders(g, permit_rows, log, state, settings, alerts, today_=None):
             link = g.draft_mail(ATTORNEY_TO, [ATTORNEY_CC], subj, body)
         if link:
             state[key]["attorney_drafted"] = stamp
-            alerts.append(("Attorney request", "", f"A letter request to {ATTORNEY_NAME} for permit "
-                           f"{s(p.get('authorization_number'))}, {quarter_label(year, q)}, is in your Outlook Drafts. "
+            alerts.append(("Attorney request", "", f"A letter request to {ATTORNEY_NAME} for license "
+                           f"{reg_number(p)}, {quarter_label(year, q)}, is in your Outlook Drafts. "
                            "Read it over and send it when you're ready, then mark it sent in the Clerk Hub."))
         else:
-            alerts.append(("Attorney request", "", f"The letter request for permit {s(p.get('authorization_number'))}, "
+            alerts.append(("Attorney request", "", f"The letter request for license {reg_number(p)}, "
                            f"{quarter_label(year, q)}, couldn't be saved in your Drafts. It will try again next run."))
 
 
@@ -884,7 +890,7 @@ def write_view(g, log, permit_rows, state, settings, results, today_=None):
     for r in log.rows:
         if s(r.get("status")) == "Void":
             continue
-        k = f"{norm_auth(r.get('authorization_number'))}|{s(r.get('tax_year'))}Q{s(r.get('quarter'))}"
+        k = f"{norm_auth(r.get('license_number'))}|{s(r.get('tax_year'))}Q{s(r.get('quarter'))}"
         by_key.setdefault(k, r)
     permits = []
     for year in (today_.year - 1, today_.year):
@@ -916,14 +922,14 @@ def write_view(g, log, permit_rows, state, settings, results, today_=None):
                 quarters.append({"quarter": q, "due": due.isoformat(), "status": status, "key": key,
                                  "return_id": s(r.get("return_id")) if r else "",
                                  "filed": s(r.get("received")) if r else "", "late": bool(r and int(s(r.get("days_late")) or 0) > 0)})
-            permits.append({"year": year, "authorization_number": s(p.get("authorization_number")),
+            permits.append({"year": year, "license_number": reg_number(p),
                             "property_name": s(p.get("property_name")), "owner_name": s(p.get("owner_name")),
                             "quarters": quarters})
-    unmatched = [{"return_id": s(r.get("return_id")), "authorization_number": s(r.get("authorization_number")),
+    unmatched = [{"return_id": s(r.get("return_id")), "license_number": s(r.get("license_number")),
                   "quarter": f"{s(r.get('tax_year'))}Q{s(r.get('quarter'))}"}
-                 for r in log.rows if s(r.get("permit_matched")) == "No" and s(r.get("status")) != "Void"][:50]
+                 for r in log.rows if s(r.get("license_matched")) == "No" and s(r.get("status")) != "Void"][:50]
     kept = [x for x in (old.get("results") or []) if isinstance(x, dict)]
-    view = {"generated": now_stamp(), "test_mode": bool(settings.get("test_mode", True)), "permits": permits,
+    view = {"generated": now_stamp(), "test_mode": bool(settings.get("test_mode", True)), "licenses": permits,
             "unmatched_returns": unmatched, "results": (results + kept)[:60],
             "log_link": s((log.item or {}).get("webUrl"))}
     g.upload([VIEW_FILE], json.dumps(view, indent=1).encode("utf-8"), "application/json")
@@ -962,7 +968,7 @@ def main():
     try:
         permit_rows = g.permit_rows()
     except Exception as e:
-        print(f" ! the permit register couldn't be read ({type(e).__name__}); reminders skipped this run")
+        print(f" ! the license register couldn't be read ({type(e).__name__}); reminders skipped this run")
         permit_rows = None
     alerts, results = [], []
     steps = (("hub notes", lambda: process_notes(g, log, state, results)),
