@@ -160,6 +160,8 @@ check("test mode: every email to the Clerk", g.mail and all(m[0] == Q.TEST_TO an
 receipt = next(m for m in g.mail if "QTR-20270201-07 received" in m[1])
 check("receipt: memo line, no paper copy, total, would-have-gone-to", "memo line" in receipt[2]
       and "don&#8217;t need to mail a paper copy" in receipt[2] and "$413.60" in receipt[2] and "pat@example.com" in receipt[2])
+check("receipt: mail or drop off at Town Hall, no online payment", "drop it off at Town Hall" in receipt[2]
+      and "pay online" not in receipt[2].lower())
 check("receipt notes a website total that differs", "total on the website was $360.00" in receipt[2])
 tre = next(m for m in g.mail if m[1].startswith("[TEST] Quarterly return QTR-20270201-07:"))
 check("Treasurer email names John in test mode", Q.TREASURER_TO in tre[2])

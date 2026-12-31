@@ -22,9 +22,9 @@
       <li>File one return for each place of business, every quarter, even if no tax is due (Ordinance 2026-08).</li>
       <li>Returns are due April 30, July 31, October 31 and January 31. A late return owes a $50.00 late fee plus interest of 1% a month on the unpaid balance.</li>
       <li>Have your Town license number and your room receipts for the quarter. If a marketplace like Airbnb or VRBO paid the tax for some stays, attach its statement.</li>
-      <li>You pay by check or money order after you file. You don&#8217;t need to mail a paper copy of the return.</li>
+      <li>You pay by check or money order after you file, by mail or in person at Town Hall. Payment isn&#8217;t taken online. You don&#8217;t need to mail a paper copy of the return.</li>
     </ul>
-    <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Short-Term-Rental-Tax-Quarterly-Return.pdf" target="_blank" rel="noopener">Print the quarterly return (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and mail it with your payment to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557.</p>
+    <p class="wf-paper">Prefer paper? <a href="https://records.winchesterwi.com/forms/paper/Short-Term-Rental-Tax-Quarterly-Return.pdf" target="_blank" rel="noopener">Print the quarterly return (PDF)<span class="wf-sr"> (opens in a new tab)</span></a> and mail it with your payment to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557, or drop both off at Town Hall.</p>
     <p>Questions? Call the Town Treasurer at 608-772-2671 or email <a href="mailto:John@winchester.wi.gov">John@winchester.wi.gov</a>.</p>
     <div class="wf-paperbar wf-noprint"><button type="button" class="wf-btn2" data-wf-print="form">Print what I&#8217;ve typed</button></div>
   </div>
@@ -102,7 +102,7 @@
     <div class="wf-fee-row"><span>5. Gross tax (4.5% of line 4)</span><span data-qr-out="5">$0.00</span></div>
     <div class="wf-fee-row"><span>6. Late fee and interest</span><span data-qr-out="6">$0.00</span></div>
     <div class="wf-fee-total"><span>7. Total tax due</span><span data-qr-out="7">$0.00</span></div>
-    <p class="wf-fee-note" data-qr-late-note>You pay by check or money order after you file.</p>
+    <p class="wf-fee-note" data-qr-late-note>You pay by check or money order after you file, by mail or at Town Hall.</p>
     <input type="hidden" name="total_text" data-wf-label="Total tax due">
   </div>
 
@@ -140,7 +140,7 @@
   <p class="wf-num" data-wf-num></p>
   <p><strong>What happens next</strong></p>
   <ol>
-    <li data-qr-pay>Mail a check or money order for <strong data-qr-total></strong>, payable to the Town of Winchester, to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557. Write your return number on the check&#8217;s memo line.</li>
+    <li data-qr-pay>Mail a check or money order for <strong data-qr-total></strong>, payable to the Town of Winchester, to the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557, or drop it off at Town Hall. Write your return number on the check&#8217;s memo line.</li>
     <li data-qr-nopay hidden>No tax is due for this quarter, so there&#8217;s nothing to pay.</li>
     <li>You filed online, so you don&#8217;t need to mail a paper copy of the return.</li>
     <li>We email you a receipt with your return number. If it isn&#8217;t in your inbox in a few minutes, check your junk mail.</li>
@@ -207,8 +207,8 @@
       form.querySelector('[data-qr-out="6"]').textContent = money(l6);
       form.querySelector('[data-qr-out="7"]').textContent = money(lines.l7);
       form.querySelector('[data-qr-late-note]').textContent = m
-        ? 'This return is past its due date, so line 6 adds the $50.00 late fee and ' + m + ' month' + (m > 1 ? 's' : '') + ' of interest. You pay by check or money order after you file.'
-        : 'You pay by check or money order after you file.';
+        ? 'This return is past its due date, so line 6 adds the $50.00 late fee and ' + m + ' month' + (m > 1 ? 's' : '') + ' of interest. You pay by check or money order after you file, by mail or at Town Hall.'
+        : 'You pay by check or money order after you file, by mail or at Town Hall.';
       form.elements.total_text.value = money(lines.l7);
       var used = ok && l3 > 0;
       docs.hidden = !used;
