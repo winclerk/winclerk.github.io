@@ -6,7 +6,8 @@ Makes six fillable PDFs in forms/paper/:
   - Dog-License-Application.pdf
   - Operator-License-Application.pdf
   - Accommodations-Permit-Application.pdf
-  - Accommodations-Tax-Quarterly-Return.pdf (has no online form yet, so no QR code)
+  - Short-Term-Rental-Tax-Quarterly-Return.pdf (was Accommodations-Tax-Quarterly-Return.pdf; its online form isn't
+    live yet, so no QR code)
   - Driveway-Permit-Application.pdf (same questions as the Driveway tab at winchesterwi.com/permits)
   - Public-Records-Request.pdf (same questions as the online records request form)
 
@@ -135,12 +136,14 @@ def register_fonts():
 class Form:
     """A small layout helper: a cursor that moves down the page, with page breaks."""
 
-    def __init__(self, path, title, short, apply_url, year_label, year_text, total_pages=None):
+    def __init__(self, path, title, short, apply_url, year_label, year_text, total_pages=None,
+                 phone=PHONE, email=EMAIL):
         self.c = canvas.Canvas(path, pagesize=letter, invariant=1)
         self.c.setTitle(f"Town of Winchester {title}")
         self.c.setAuthor("Town of Winchester")
         self.c.setSubject(f"{title}, revised {REVISED}")
         self.title, self.short, self.url = title, short, apply_url
+        self.phone, self.email = phone, email          # the footer's "Questions:" line
         self.year_label, self.year_text = year_label, year_text
         self.total = total_pages
         self.page = 1
@@ -191,7 +194,7 @@ class Form:
             line1 = "Faster online: scan the code or visit " + self.url.replace("https://", "").rstrip("/")
         else:                            # a form with no online version yet: no code
             tx = M
-            line1 = f"Questions: {PHONE} or {EMAIL}"
+            line1 = f"Questions: {self.phone} or {self.email}"
         self.font("Helvetica-Bold", FS, TEAL)
         mid = (tx + PW - M) / 2          # text centered in the space beside the code
         c.drawCentredString(mid, M + 18, line1)
@@ -793,8 +796,10 @@ def build_accommodations(path, d, total=None):
     return f.finish()
 
 
-# Accommodations Tax Quarterly Return. Sources:
-#  - Ordinance 2026-08, Accommodations Tax (effective Dec 9, 2026), Section VI: 4.5% of gross
+# Short Term Rental Tax Quarterly Return (the Accommodations Tax Quarterly Return until Dec 31, 2026, when Luke
+# renamed accommodations tax and room tax to Short Term Rental everywhere, the ordinance's title included, and made
+# the Town Treasurer the contact: LICENSE_TYPES["accommodations"]["contact"]). Sources:
+#  - Ordinance 2026-08, Short Term Rental Tax (effective Dec 9, 2026), Section VI: 4.5% of gross
 #    receipts, due by April 30, July 31, October 31 and January 31, paid to the Town of Winchester
 #    and sent to the Town Treasurer, $50.00 late fee plus 1% a month interest on the unpaid
 #    balance, returns kept confidential (VI.L), Gross Receipts defined in Section IV.C.
@@ -821,13 +826,15 @@ def quarterly_year(d):
 
 def build_quarterly(path, d, total=None):
     pct = f"{QR_TAX_RATE * 100:g}%"
-    f = Form(path, "Accommodations Tax Quarterly Return", "quarterly return", None, "Tax year",
-             str(quarterly_year(d)), total)
+    contact = LICENSE_TYPES["accommodations"].get("contact") or {}
+    phone, email = contact.get("phone", PHONE), contact.get("email", EMAIL)
+    f = Form(path, "Short Term Rental Tax Quarterly Return", "quarterly return", None, "Tax year",
+             str(quarterly_year(d)), total, phone=phone, email=email)
     f.header()
     f.before_box(["Every line is filled in. A return must be filed each quarter, even if no tax is due.",
                   "A check or money order for line 7 is enclosed, payable to the Town of Winchester.",
                   "The return is signed and dated. Use one return for each Town authorization number."],
-                 send_to="the Town Treasurer")
+                 send_to="the Town Treasurer", phone=phone, email=email)
     f.heading(1, "Quarter", keep=80)
     f.cards("Which calendar quarter is this return for?", QUARTERS, name="quarter")
     f.heading(2, "Business", keep=3 * CELL_H)
@@ -877,7 +884,7 @@ def build_quarterly(path, d, total=None):
         f.para(t, font="Helvetica-Bold", gap=0)
         f.para(body, gap=5)
     f.para("Late payments or returns, and returns without the required information, can also lead to "
-           "cancellation of your accommodations permit (Ordinance 2026-08, Section VI.B).", gap=2)
+           "cancellation of your Short Term Rental permit (Ordinance 2026-08, Section VI.B).", gap=2)
     return f.finish()
 
 
@@ -1010,7 +1017,7 @@ def build_records_request(path, d, total=None):
 FORMS = [("Dog-License-Application.pdf", build_dog),
          ("Operator-License-Application.pdf", build_operator),
          ("Accommodations-Permit-Application.pdf", build_accommodations),
-         ("Accommodations-Tax-Quarterly-Return.pdf", build_quarterly),
+         ("Short-Term-Rental-Tax-Quarterly-Return.pdf", build_quarterly),
          ("Driveway-Permit-Application.pdf", build_driveway),
          ("Public-Records-Request.pdf", build_records_request)]
 
