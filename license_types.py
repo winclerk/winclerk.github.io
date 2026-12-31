@@ -51,7 +51,11 @@ LICENSE_TYPES = {
         "folder": "Accommodations",               # License Applications/<folder>/<year>/
         "apply_url": "https://winchesterwi.com/your-government/short-term-rental/",
         "fee": 25.00,
-        "pay_link": "https://connect.intuit.com/pay/Winchester/scs-v1-1afbd9ce6c294f66806484bb34c30a8fe2fa71d9fe174764910597b79bb22ffdbccc69f3141246fcbc8461239a0ddee2-0?locale=EN_US",
+        # No online payment for anything Short Term Rental (Luke, Dec 31, 2026): mail or drop off only.
+        # No "pay_link"; the Clerk Hub marks these paid by cash or check only ("pay_methods").
+        "pay_methods": ["Cash", "Check"],
+        "pay_offline": {"methods": "cash or check, mailed or dropped off", "payee": "the Town of Winchester",
+                        "address": "the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557"},
         # License year = calendar year. Applications from this date on are for next year.
         "term": {"kind": "calendar", "next_year_from": (12, 1)},
         # Renewal reminder: emailed to every holder of an issued permit that ends
@@ -105,7 +109,7 @@ LICENSE_TYPES = {
             ("signed_name",       "Signature of owner (typed name)",      "text",   True,  120),
             ("signature_method",  "How the owner signed",                 "choice", False, ["Typed", "Drawn"]),
             # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
-            ("pay_plan",          "How the owner will pay",               "choice", False, ["Online", "Mail", "Drop off"]),
+            ("pay_plan",          "How the owner will pay",               "choice", False, ["Mail", "Drop off"]),
             ("notes",             "Notes for the Clerk",                  "text",   False, 500),
         ],
         "attachments": [
@@ -134,8 +138,7 @@ LICENSE_TYPES = {
             # check boxes: box name -> (column, {answer: words after the colon in the box's name})
             "choice": {"kind": ("application_type", {"New": "New", "Renewal": "Renewal"}),
                        "legal_org": ("legal_org", None), "marketplace": ("marketplace", None),
-                       "pay": ("pay_plan", {"Online": "Pay online", "Mail": "Mail cash or check",
-                                            "Drop off": "Drop off cash or check"})},
+                       "pay": ("pay_plan", {"Mail": "Mail cash or check", "Drop off": "Drop off cash or check"})},
             # boxes checked on every online application (the website requires all three copies)
             "always": ["seller_permit_copy", "trh_permit_copy", "trh_license_copy", "fee"],
         },

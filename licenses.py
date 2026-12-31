@@ -1422,6 +1422,8 @@ def check_request(note, app_id, cfg):
         method = s(note.get("payment_type"))
         if method not in PAY_METHODS:
             return None, "unknown payment method"
+        if method not in cfg.get("pay_methods", PAY_METHODS):
+            return None, f"{cfg['name']} payments are {' or '.join(m.lower() for m in cfg['pay_methods'])} only"
         check = s(note.get("check_number")) if method == "Check" else ""
         if method == "Check" and not re.fullmatch(r"\d{1,12}", check):
             return None, "check number missing or not a number"
