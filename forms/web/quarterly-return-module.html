@@ -11,7 +11,7 @@
 <style>#wf-qr-app .qr-quarters{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 12px}
 #wf-qr-app .qr-money{max-width:220px}
 #wf-qr-app .qr-line{display:flex;align-items:baseline;gap:10px}
-#wf-qr-app .qr-n{font-weight:700;min-width:1.6em;color:var(--wf-teal-dark)}
+#wf-qr-app .qr-n{display:inline-block;font-weight:700;margin-right:.4em;color:var(--wf-teal-dark)}
 #wf-qr-app .wf-fee-row span:first-child,#wf-qr-app .wf-fee-total span:first-child{flex:1}</style>
 <div class="wf" id="wf-qr-app">
 <form class="wf-box wf-form" id="wf-qr-form" novalidate>
@@ -67,13 +67,13 @@
 
   <fieldset class="wf-sec">
     <legend>3. Room receipts for the quarter</legend>
-    <div class="wf-field"><label for="qr-l1"><span class="qr-n">1</span>Gross room receipts<span class="wf-req" aria-hidden="true">*</span></label>
+    <div class="wf-field"><label for="qr-l1"><span class="qr-n">1.</span>Gross room receipts<span class="wf-req" aria-hidden="true">*</span></label>
       <span class="wf-hint" id="qr-l1-hint">Everything charged for rooms or lodging this quarter, before any deductions. Enter 0 if you had no rentals.</span>
       <input type="text" id="qr-l1" name="line1" class="qr-money" inputmode="decimal" maxlength="14" required aria-describedby="qr-l1-hint" data-wf-msg="Please enter your gross room receipts, or 0."></div>
-    <div class="wf-field"><label for="qr-l2"><span class="qr-n">2</span>Exempt sales<span class="wf-opt">(optional)</span></label>
+    <div class="wf-field"><label for="qr-l2"><span class="qr-n">2.</span>Exempt sales<span class="wf-opt">(optional)</span></label>
       <span class="wf-hint" id="qr-l2-hint">Stays of 30 days or more in a row, and other stays the ordinance exempts.</span>
       <input type="text" id="qr-l2" name="line2" class="qr-money" inputmode="decimal" maxlength="14" aria-describedby="qr-l2-hint"></div>
-    <div class="wf-field"><label for="qr-l3"><span class="qr-n">3</span>Receipts where a marketplace paid the tax<span class="wf-opt">(optional)</span></label>
+    <div class="wf-field"><label for="qr-l3"><span class="qr-n">3.</span>Receipts where a marketplace paid the tax<span class="wf-opt">(optional)</span></label>
       <span class="wf-hint" id="qr-l3-hint">Stays booked through a marketplace, like Airbnb or VRBO, that collected and paid the Town&#8217;s tax for you.</span>
       <input type="text" id="qr-l3" name="line3" class="qr-money" inputmode="decimal" maxlength="14" aria-describedby="qr-l3-hint"></div>
     <div data-qr-docs hidden>
