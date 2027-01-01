@@ -1,11 +1,9 @@
 {
   "last_run": {
     "created": [],
-    "errors": [
-      "Could not sign in to WordPress: HTTPSConnectionPool(host='winchesterwi.com', port=443): Read timed out. (read timeout=30)"
-    ],
+    "errors": [],
     "hidden": [],
-    "time": "2027-01-01T13:49:30Z",
+    "time": "2027-01-01T14:48:54Z",
     "updated": []
   },
   "news": {},
