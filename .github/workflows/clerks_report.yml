@@ -1,0 +1,70 @@
+name: Clerk's report
+
+# The Clerk Hub's Clerk's report (see clerks_report.py). No Claude and no API credits.
+#  - Writes "Clerks report view.json" in System Status > Agenda Distribution: the lines for the next regular
+#    Town Board meeting's report, from the day after the last regular meeting on, with lines the last report
+#    already had marked, for the Hub's review list.
+#  - Makes Report_Clerk_<date>_DRAFT.docx in Next Meeting > Internal Only from the Hub's notes
+#    (clerks-report-<time>.json), using the newest Template_Clerks-Report in TEMPLATES.
+# Starts right after every "Dog license emails and certificates" run (the Hub starts that through Make),
+# every hour at :50 on weekdays during the work day as a backup, and on demand: Actions > this workflow >
+# Run workflow (tick "Dry run" to read everything without saving anything).
+# Nothing is committed and logs show counts and file names only (public repo).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read and build everything, but save nothing"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Dog license emails and certificates"]
+    types: [completed]
+  schedule:
+    - cron: '50 12-23 * * 1-5'
+
+concurrency:
+  group: clerks-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl
+
+      - name: Offline checks
+        run: |
+          python tools/test_clerks_report.py
+          node tools/test_clerks_report_hub.js
+
+      - name: Run clerks_report.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GITHUB_TOKEN:        ${{ github.token }}
+          DRY_RUN:             ${{ inputs.dry_run && '1' || '' }}
+        run: python clerks_report.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Clerk's report" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
