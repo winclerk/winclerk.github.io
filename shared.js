@@ -295,7 +295,11 @@ function renderStatTiles(data, folderDocCount) {
 function renderFileRow(doc) {
   const [iconClass, iconLabel] = getIconClass(doc.filename);
   const tag = getDocTag(doc.filename);
-  const dateStr = doc.updated ? `Updated ${formatDateShort(doc.updated)}` : (doc.date ? formatDateShort(doc.date) : '');
+  // doc.dateText: a list may give its own date words (e.g. "2018" for a
+  // file whose name only has the year; see docDateInfo).
+  const dateStr = doc.updated ? `Updated ${formatDateShort(doc.updated)}`
+    : doc.dateText ? escHtml(doc.dateText)
+    : (doc.date ? formatDateShort(doc.date) : '');
   const dateHtml = dateStr ? `<span class="file-date">${dateStr}</span>` : '';
   const metaHtml = dateHtml + docTagsHtml(doc.filename);
   const label = docLabel(doc);
@@ -563,6 +567,133 @@ function seeAllHtml(totalMeetings, showingAll) {
   if (totalMeetings <= RECENT_MEETINGS) return '';
   const label = showingAll ? 'Show recent meetings only' : `See all meetings (${totalMeetings})`;
   return `<div class="see-all-wrap"><button type="button" class="see-all" aria-expanded="${showingAll ? 'true' : 'false'}">${label}</button></div>`;
+}
+
+/* ---------- Sort menus ----------
+   Every list of records has a small "Sort" menu (a plain <select>).
+   sortControlHtml() draws it, wireSort() remembers the choice in this
+   browser (localStorage, one entry per list) and redraws the list.
+   Nothing here calls out to a server.
+
+   Orders:
+     newest  Newest first (the default everywhere)
+     oldest  Oldest first
+     az / za Title A–Z / Z–A (document lists only)
+     number  Number, newest first: 2026-10, 2026-09 ... (ordinances,
+             resolutions and policies)                                   */
+const SORT_LABELS = {
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  az: 'Title A\u2013Z',
+  za: 'Title Z\u2013A',
+  number: 'Number, newest first'
+};
+const MEETING_SORTS = ['newest', 'oldest'];
+const DOC_SORTS = ['newest', 'oldest', 'az', 'za'];
+
+function sortPref(key, allowed) {
+  try {
+    const v = localStorage.getItem('portal-sort:' + key);
+    if (allowed.indexOf(v) !== -1) return v;
+  } catch (e) { /* private mode: use the default */ }
+  return allowed[0];
+}
+
+function saveSortPref(key, value) {
+  try { localStorage.setItem('portal-sort:' + key, value); } catch (e) { /* not saved */ }
+}
+
+// what = words for screen readers, e.g. "meetings" -> "Sort meetings".
+function sortControlHtml(id, allowed, value, what) {
+  const opts = allowed.map(k =>
+    `<option value="${k}"${k === value ? ' selected' : ''}>${SORT_LABELS[k]}</option>`).join('');
+  return `<label class="sort-control" for="${id}"><span class="sort-control-label">Sort</span>` +
+    `<select class="sort-select" id="${id}" aria-label="Sort ${what}">${opts}</select></label>`;
+}
+
+// Calls onChange(value) when the menu changes, after saving the choice.
+function wireSort(id, key, onChange) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('change', () => {
+    saveSortPref(key, el.value);
+    onChange(el.value);
+  });
+}
+
+// Lists that are already newest first: "oldest" flips the meetings but keeps each
+// meeting's own rows in their usual order (recording, minutes, agenda).
+function orderMeetings(items, keyFn, order) {
+  if (order !== 'oldest') return items.slice();
+  const groups = new Map();
+  items.forEach(it => {
+    const k = keyFn(it);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(it);
+  });
+  return Array.from(groups.values()).reverse().reduce((all, g) => all.concat(g), []);
+}
+
+// The date a file is really from, for sorting. sync.py takes the date from
+// the file name (..._YYYYMMDD.pdf); when the name has none it uses the day
+// the file was put on SharePoint, which put 2018 ordinances at the top.
+// Names with only a year (..._2018.pdf, ...-Report-2022.pdf, or an ordinance number such as
+// 2018-04) sort at the end of that year instead.
+function docDateInfo(doc) {
+  const fn = String((doc && doc.filename) || '');
+  let full = '';
+  const re = /(\d{4})(\d{2})(\d{2})/g;
+  let m;
+  while ((m = re.exec(fn))) {
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) full = `${m[1]}-${m[2]}-${m[3]}`;
+  }
+  if (full) return { key: full, text: '' };
+  const base = fn.replace(/\.[a-z0-9]+$/i, '');
+  const yearEnd = /[_-]((?:19|20)\d{2})$/.exec(base);
+  const num = docNumber(doc);
+  const year = yearEnd ? yearEnd[1] : num ? String(num.year) : '';
+  if (year) return { key: year + '-12-31', text: year };
+  // No date or year in the name: the upload day is all we have, so these
+  // go after the dated files (both orders) and say "Posted <day>".
+  const posted = String((doc && doc.date) || '');
+  return { key: '', text: posted ? 'Posted ' + formatDateShort(posted) : '', undated: true };
+}
+
+// "Ordinance_2026-10_Town-Roads_20261214.pdf" -> { year: 2026, seq: 10 }
+function docNumber(doc) {
+  const fn = String((doc && doc.filename) || '').replace(/^SUPERSEDED-/i, '');
+  const m = /(?:^|[_\s])((?:19|20)\d{2})-(\d{1,3})(?=[_\s-]|$)/.exec(fn);
+  return m ? { year: +m[1], seq: +m[2] } : null;
+}
+
+// True when most files in the list carry a number like 2026-10.
+function hasDocNumbers(docs) {
+  const n = (docs || []).filter(d => docNumber(d)).length;
+  return n > 0 && n >= (docs || []).length / 2;
+}
+
+// Sorts any list of documents. labelFn gives the title shown on the row.
+function sortDocs(docs, order, labelFn) {
+  const label = labelFn || (d => docLabel(d));
+  const byTitle = (a, b) => label(a).localeCompare(label(b), undefined, { numeric: true, sensitivity: 'base' });
+  const num = d => docNumber(d);
+  const byNumDesc = (a, b) => {
+    const x = num(a), y = num(b);
+    if (x && y) return (y.year - x.year) || (y.seq - x.seq);
+    return x ? -1 : y ? 1 : 0;
+  };
+  const info = new Map((docs || []).map(d => [d, docDateInfo(d)]));
+  const key = d => info.get(d).key;
+  // Files with no date in the name go last, newest upload first.
+  const undatedLast = (a, b) => (info.get(a).undated ? 1 : 0) - (info.get(b).undated ? 1 : 0)
+    || (info.get(a).undated && info.get(b).undated ? String(b.date || '').localeCompare(String(a.date || '')) : 0);
+  const list = (docs || []).slice();
+  if (order === 'az') return list.sort(byTitle);
+  if (order === 'za') return list.sort((a, b) => byTitle(b, a));
+  if (order === 'oldest') return list.sort((a, b) => undatedLast(a, b) || key(a).localeCompare(key(b)) || byNumDesc(b, a) || byTitle(a, b));
+  if (order === 'number') return list.sort((a, b) => byNumDesc(a, b) || undatedLast(a, b) || key(b).localeCompare(key(a)) || byTitle(a, b));
+  return list.sort((a, b) => undatedLast(a, b) || key(b).localeCompare(key(a)) || byNumDesc(a, b) || byTitle(a, b));
 }
 
 /* ---------- Rolling 3-year window + "Older meetings" ----------
@@ -1780,14 +1911,30 @@ function initFolderView(opts) {
     return h.indexOf('lib-') === 0 ? bySlug[h.slice(4)] || null : null;
   }
 
-  function sortNewest(docs) {
-    return docs.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  // Sort menu: one remembered choice per folder ("Number" only where the
+  // files are numbered, e.g. Ordinances). Files whose name has only a
+  // year show that year instead of the day they were put on SharePoint.
+  // Folders listed in NUMBER_FIRST open in number order (Luke, Jan 2027:
+  // Ordinances by number); other numbered folders open newest first.
+  const NUMBER_FIRST = ['Ordinances'];
+  function sortChoices(lib) {
+    if (!hasDocNumbers(lib.documents)) return DOC_SORTS;
+    return NUMBER_FIRST.indexOf(lib.name) !== -1 ? ['number'].concat(DOC_SORTS) : DOC_SORTS.concat('number');
+  }
+  function sortKey(lib) { return pageFile + ':' + folderSlug(lib.name); }
+  function sortedDocs(list, order) {
+    return sortDocs(list, order).map(d => {
+      const t = docDateInfo(d).text;
+      return t ? Object.assign({}, d, { dateText: t }) : d;
+    });
   }
 
   function renderFolder(lib) {
     const docs = lib.documents || [];
+    const choices = sortChoices(lib);
+    const order = sortPref(sortKey(lib), choices);
     const isMain = d => !d.folder || d.folder === 'General' || d.folder === lib.name;
-    const mainDocs = sortNewest(docs.filter(isMain));
+    const mainDocs = sortedDocs(docs.filter(isMain), order);
     const groups = [];
     docs.filter(d => !isMain(d)).forEach(d => {
       let g = groups.find(x => x.name === d.folder);
@@ -1808,7 +1955,7 @@ function initFolderView(opts) {
     const mainHtml = mainDocs.length
       ? `<div class="fv-list-head">
            <div class="section-label">${mainLabel}</div>
-           <div class="fv-list-note">Newest first &middot; ${docCountText(mainDocs.length)}</div>
+           <div class="fv-list-note">${SORT_LABELS[order]} &middot; ${docCountText(mainDocs.length)}</div>
          </div>
          <div class="file-list fv-main">${mainDocs.map(d => renderFileRow(d)).join('')}</div>`
       : (groups.length ? '' : '<div class="file-list"><div class="no-docs">No documents posted yet.</div></div>');
@@ -1819,7 +1966,7 @@ function initFolderView(opts) {
           <span class="fv-group-left">${CHEV_SVG}<span class="fv-group-name">${escHtml(prettyFolderName(g.name))}</span><span class="fv-group-count">${docCountText(g.docs.length)}</span></span>
           <span class="fv-group-toggle" aria-hidden="true"></span>
         </summary>
-        <div class="file-list">${sortNewest(g.docs).map(d => renderFileRow(d)).join('')}</div>
+        <div class="file-list">${sortedDocs(g.docs, order).map(d => renderFileRow(d)).join('')}</div>
       </details>`).join('');
 
     const noun = lib.name.toLowerCase();
@@ -1831,10 +1978,13 @@ function initFolderView(opts) {
             <span class="fv-divider" aria-hidden="true"></span>
             <nav class="fv-chips" aria-label="${escHtml(opts.section)} folders">${chips}</nav>
           </div>
-          ${docs.length ? `<label class="fv-filter">
-            <span class="fv-filter-icon">${SEARCH_SVG}</span>
-            <input type="search" placeholder="Filter ${escHtml(noun)}" aria-label="Filter ${escHtml(noun)}" autocomplete="off">
-          </label>` : ''}
+          ${docs.length ? `<div class="fv-tools">
+            <label class="fv-filter">
+              <span class="fv-filter-icon">${SEARCH_SVG}</span>
+              <input type="search" placeholder="Filter ${escHtml(noun)}" aria-label="Filter ${escHtml(noun)}" autocomplete="off">
+            </label>
+            ${docs.length > 1 ? sortControlHtml('fv-sort', choices, order, noun) : ''}
+          </div>` : ''}
         </div>
         ${mainHtml}
         <div class="fv-groups">${groupsHtml}</div>
@@ -1844,6 +1994,18 @@ function initFolderView(opts) {
 
     const input = view.querySelector('.fv-filter input');
     if (input) input.addEventListener('input', () => applyFilter(input.value));
+    // A new order redraws the folder, keeping the filter text, the open
+    // groups and the focus on the menu.
+    wireSort('fv-sort', sortKey(lib), () => {
+      const q = input ? input.value : '';
+      const open = Array.from(view.querySelectorAll('details.fv-group')).map(d => d.dataset.wasOpen !== undefined ? d.dataset.wasOpen === '1' : d.open);
+      renderFolder(lib);
+      view.querySelectorAll('details.fv-group').forEach((d, i) => { if (i < open.length) d.open = open[i]; });
+      const inp = view.querySelector('.fv-filter input');
+      if (inp && q) { inp.value = q; applyFilter(q); }
+      const sel = document.getElementById('fv-sort');
+      if (sel) sel.focus({ preventScroll: true });
+    });
     const active = view.querySelector('.fv-chip.active');
     if (active && active.scrollIntoView) {
       const chipsEl = view.querySelector('.fv-chips');

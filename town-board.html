@@ -69,10 +69,13 @@
 
     <div class="quick-section">
       <div class="section-label">Quick view &mdash; agendas &amp; minutes</div>
-      <div class="filter-bar">
-        <button class="filter-btn active" onclick="filterQuick('all', this)">All meetings</button>
-        <button class="filter-btn" onclick="filterQuick('regular', this)">Regular</button>
-        <button class="filter-btn" onclick="filterQuick('special', this)">Special</button>
+      <div class="list-head">
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterQuick('all', this)">All meetings</button>
+          <button class="filter-btn" onclick="filterQuick('regular', this)">Regular</button>
+          <button class="filter-btn" onclick="filterQuick('special', this)">Special</button>
+        </div>
+        <div id="sort-slot"></div>
       </div>
       <div id="quick-list">
         <div class="no-docs">Loading&hellip;</div>
@@ -93,6 +96,9 @@
 let allMeetings = [];
 let quickFilter = 'all';
 let showAllMeetings = false;   // 5 most recent until "See all" is clicked
+// Sort menu for the quick view: newest (default) or oldest meeting first.
+const QUICK_SORT_KEY = 'town-board.html:quick';
+let quickOrder = sortPref(QUICK_SORT_KEY, MEETING_SORTS);
 
 function filterQuick(type, el) {
   document.querySelectorAll('.filter-bar .filter-btn').forEach(b => b.classList.remove('active'));
@@ -135,8 +141,11 @@ function renderQuickList(filter) {
     return;
   }
 
+  // Newest first, or oldest first from the Sort menu.
+  agendaMinutes.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const ordered = orderMeetings(agendaMinutes, m => m.id, quickOrder);
   // Last 36 months here; older meetings go in "Older meetings" below.
-  const { recent, older } = splitByWindow(agendaMinutes, m => m.date);
+  const { recent, older } = splitByWindow(ordered, m => m.date);
   const shown = showAllMeetings ? recent : recent.slice(0, RECENT_MEETINGS);
   const card = m => {
     const isUpcoming = m.status === 'upcoming';
@@ -183,7 +192,8 @@ function renderQuickList(filter) {
         ${rows}
       </div>`;
   };
-  const archive = filter === 'all' ? archiveDocsFor(window.__portalData, 'Town Board') : [];
+  const archiveAll = filter === 'all' ? archiveDocsFor(window.__portalData, 'Town Board') : [];
+  const archive = quickOrder === 'oldest' ? archiveAll.slice().reverse() : archiveAll;
   list.innerHTML = (recent.length ? shown.map(card).join('') : '<div class="no-docs">No meetings in the last three years.</div>')
     + seeAllHtml(recent.length, showAllMeetings)
     + olderMeetingsHtml(older.map(card).join(''), older.length, archive);
@@ -249,6 +259,12 @@ async function init() {
       ${renderFolderCard('Previous Regular Meetings', 'Organized by month', `${regMeetings.length} folder${regMeetings.length !== 1 ? 's' : ''} &middot; ${regDocs} documents`, 'previous-regular.html')}
       ${renderFolderCard('Previous Special Meetings', 'By meeting date', `${spMeetings.length} folder${spMeetings.length !== 1 ? 's' : ''} &middot; ${spDocs} documents`, 'previous-special.html')}`;
 
+    document.getElementById('sort-slot').outerHTML = sortControlHtml('quick-sort', MEETING_SORTS, quickOrder, 'meetings');
+    wireSort('quick-sort', QUICK_SORT_KEY, v => {
+      quickOrder = v;
+      showAllMeetings = false;
+      renderQuickList(quickFilter);
+    });
     renderQuickList('all');
   } catch (e) {
     document.getElementById('quick-list').innerHTML = '<div class="error-msg">Unable to load documents. Please try again later.</div>';

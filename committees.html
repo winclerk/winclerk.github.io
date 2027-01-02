@@ -33,6 +33,9 @@
       margin-bottom: 6px;
     }
 
+    /* Committee buttons on the left, the Sort menu on the right */
+    .cm-head { align-items: flex-end; margin-bottom: 20px; }
+    .cm-head .filter-group { margin-bottom: 0; min-width: 0; }
     .lib-section { scroll-margin-top: 24px; margin-bottom: 36px; }
     .lib-section:last-child { margin-bottom: 0; }
     .lib-section[hidden] { display: none; }
@@ -148,11 +151,14 @@
   <div id="stat-tiles-container"></div>
 
   <div class="page-body">
-    <div class="filter-group">
-      <div class="filter-group-label">Committee</div>
-      <div class="filter-bar" id="group-filter">
-        <button class="filter-btn active" data-group="all">All committees</button>
+    <div class="list-head cm-head">
+      <div class="filter-group">
+        <div class="filter-group-label">Committee</div>
+        <div class="filter-bar" id="group-filter">
+          <button class="filter-btn active" data-group="all">All committees</button>
+        </div>
       </div>
+      <div id="sort-slot"></div>
     </div>
 
     <div id="library-sections">
@@ -298,6 +304,8 @@ function committeePageButton(lib) {
 // Committees whose list is showing every meeting ("See all" clicked).
 // Otherwise each committee shows its 5 most recent meetings.
 const expandedLibs = new Set();
+// Sort menu for every committee's meeting list: newest (default) or oldest.
+let meetingOrder = sortPref('committees.html', MEETING_SORTS);
 let pageLibraries = [];
 let pageRecordings = [];
 
@@ -323,12 +331,13 @@ function renderLibrarySection(lib, recordings) {
     .sort((a, b) => b.date.localeCompare(a.date) || ((a.rec ? 0 : 1) - (b.rec ? 0 : 1)));
   // Rows from the same meeting share a date. Last 36 months in the list;
   // older meetings and yearly archives go in "Older meetings".
-  const { recent, older } = splitByWindow(rows, r => r.date);
+  const { recent, older } = splitByWindow(orderMeetings(rows, r => r.date, meetingOrder), r => r.date);
   const showAll = expandedLibs.has(lib.name);
   const totalMeetings = countMeetings(recent, r => r.date);
   const shown = showAll ? recent : firstMeetings(recent, r => r.date);
   const row = r => r.rec ? renderRecordingRow(r.rec) : renderFileRow(r.doc);
-  const archive = archiveDocsFor(window.__portalData, ARCHIVE_FOLDER_FOR[lib.name] || lib.name);
+  const archiveAll = archiveDocsFor(window.__portalData, ARCHIVE_FOLDER_FOR[lib.name] || lib.name);
+  const archive = meetingOrder === 'oldest' ? archiveAll.slice().reverse() : archiveAll;
   const body = recent.length
     ? shown.map(row).join('')
     : (older.length || archive.length
@@ -408,6 +417,15 @@ async function init() {
     pageLibraries = libraries;
     pageRecordings = recordings;
     sections.innerHTML = libraries.map(lib => renderLibrarySection(lib, recordings)).join('');
+    document.getElementById('sort-slot').outerHTML = sortControlHtml('cm-sort', MEETING_SORTS, meetingOrder, 'meetings');
+    wireSort('cm-sort', 'committees.html', v => {
+      meetingOrder = v;
+      expandedLibs.clear();
+      const hiddenNow = {};
+      sections.querySelectorAll('.lib-section').forEach(sec => { hiddenNow[sec.id] = sec.hidden; });
+      sections.innerHTML = libraries.map(lib => renderLibrarySection(lib, recordings)).join('');
+      sections.querySelectorAll('.lib-section').forEach(sec => { sec.hidden = !!hiddenNow[sec.id]; });
+    });
     sections.addEventListener('click', e => {
       if (!e.target.closest('.see-all')) return;
       const sec = e.target.closest('.lib-section');
