@@ -65,6 +65,7 @@ import os
 import re
 import secrets
 import sys
+import time
 import urllib.parse
 from datetime import date, timedelta
 from html import escape
@@ -304,12 +305,17 @@ class Log:
             r.raise_for_status()
         self.rows.insert(0, dict(values))
 
-    def sheet_row(self, rid):
-        r = self.g.get(self.url + f"/workbook/tables/{TABLE}/columns/return_id")
-        r.raise_for_status()
-        for i, v in enumerate(r.json().get("values", [])):
-            if v and s(v[0]) == rid:
-                return i + 1
+    def sheet_row(self, rid, tries=4):
+        # A row added a moment ago can take a few seconds to show up in Excel's reads, so look again
+        # before giving up (the Jan 1 2027 test return missed its receipt stamp this way).
+        for attempt in range(tries):
+            r = self.g.get(self.url + f"/workbook/tables/{TABLE}/columns/return_id")
+            r.raise_for_status()
+            for i, v in enumerate(r.json().get("values", [])):
+                if v and s(v[0]) == rid:
+                    return i + 1
+            if attempt < tries - 1:
+                time.sleep(2 + 2 * attempt)
         return None
 
     def write(self, row, updates):
@@ -598,6 +604,19 @@ def intake(g, log, permits_by_year, settings, alerts):
         take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, files, filed_on)
 
 
+def folder_view_link(web_url):
+    """Turns a folder's plain SharePoint address into the library's folder view
+    (.../Shared Documents/Forms/AllItems.aspx?id=...). The plain address wouldn't open from the Treasurer
+    email (Luke, Jan 1 2027); the view address is the one SharePoint itself shows for an open folder."""
+    u = urllib.parse.urlsplit(web_url or "")
+    parts = u.path.split("/")
+    if not u.scheme or len(parts) < 5 or parts[1] not in ("sites", "teams"):
+        return web_url or ""
+    lib = "/".join(parts[:4])
+    fid = urllib.parse.quote(urllib.parse.unquote(u.path), safe="")
+    return f"{u.scheme}://{u.netloc}{lib}/Forms/AllItems.aspx?id={fid}"
+
+
 def take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, files, filed_on):
     wanted = s(raw.get("return_id"))
     rid = free_id(wanted, log.rows, filed_on)
@@ -621,7 +640,7 @@ def take_return(g, log, permits_by_year, settings, alerts, it, raw, fields, file
                 "line7_total": l7, "days_late": max(0, (filed_on - due).days), "marketplace_files": "; ".join(saved),
                 "intake_file": it.get("name", "")})
     try:
-        row["folder_link"] = s((g.item(*folder) or {}).get("webUrl"))
+        row["folder_link"] = folder_view_link(s((g.item(*folder) or {}).get("webUrl")))
     except Exception:
         row["folder_link"] = ""
     g.upload(folder + [f"{rid} answers.json"],
