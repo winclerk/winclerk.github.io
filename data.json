@@ -540,14 +540,6 @@
           "name": "7. Discussion-Possible Action",
           "documents": [
             {
-              "label": "Room Tax revised draft 20261105",
-              "filename": "Room Tax revised draft 20261105.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQA8HMdUGd97R7lJ26XHac_eAdQo4HEkSytnilT-8Q8agw8",
-              "date": "2026-11-05",
-              "posted": "2026-11-11",
-              "draft": true
-            },
-            {
               "label": "Letter E Fairbanks Turner Resignation",
               "filename": "Letter_E-Fairbanks-Turner-Resignation_20261013.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQAP2QBi2P_sR7KuBC0jUE0hAUhLbENfmMz0WEt5ZoKw76k",
@@ -740,14 +732,6 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQCBL5JY6LxbTZ938DYnQWwcAbfoajioDdQxW5OKuVGiq6s",
               "date": "2026-10-22",
               "posted": "2026-10-22"
-            },
-            {
-              "label": "Ordinance DRAFT Not Adopted Accommodations Tax Marketplace Reporting",
-              "filename": "Ordinance_DRAFT-Not-Adopted_Accommodations-Tax-Marketplace-Reporting_20261022.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQBIfX2qeMEETpkyrzkLqku_ARxzG_x0kDBRIJz8NHabcB4",
-              "date": "2026-10-22",
-              "posted": "2026-10-22",
-              "draft": true
             }
           ],
           "url": "https://townofwinchester54557.sharepoint.com/:f:/g/IgB5ySZE9AwKR5d8dmludYNMASl2sHDaFiZFcpaANvL_pAQ"
@@ -1192,14 +1176,6 @@
               "group": "2027 Library Budget Proposal"
             },
             {
-              "label": "2027 Budget Worksheet DRAFT",
-              "filename": "2027 Budget Worksheet DRAFT.xlsx",
-              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQC60iVcNZHYQbAXGAQpEIGwAeoQ1ze7-fLNQDZF1unL4-Q",
-              "date": "2026-10-08",
-              "posted": "2026-10-08",
-              "draft": true
-            },
-            {
               "label": "2925 levy limit worksheet",
               "filename": "2925 levy limit worksheet.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/g/IQDrmGEmlGXQTLvzWWxa57sgAdoLaT0fvUqh6uE3veKnI4k",
@@ -1508,23 +1484,6 @@
               "posted": "2026-09-12"
             },
             {
-              "label": "2027 Budget Worksheet DRAFT",
-              "filename": "2027 Budget Worksheet DRAFT.xlsx",
-              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQCz32vqkxbNR5plwdz7rL0uAeZiq2DMi0byKd20DSqLEKQ",
-              "date": "2026-09-12",
-              "posted": "2026-09-12",
-              "draft": true
-            },
-            {
-              "label": "2027 Budget Worksheet DRAFT - REFERENCE ONLY",
-              "filename": "2027 Budget Worksheet DRAFT - REFERENCE ONLY.xlsx",
-              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQDOmfO1Ecj0QpwuoeiXEajWAZwMuhPVqk1RQehgquI5VU0",
-              "date": "2026-09-12",
-              "posted": "2026-09-12",
-              "draft": true,
-              "group": "Reclassification Cleanup"
-            },
-            {
               "label": "Board Memo Uniform Chart of Accounts Alignment",
               "filename": "Board_Memo_UCA_Alignment.docx",
               "url": "https://townofwinchester54557.sharepoint.com/:w:/g/IQCW5Gzt3gpVQYDvMYNco_LPAfIVn8J4ciAOon6dJS2xSZI",
@@ -1732,14 +1691,6 @@
         {
           "name": "Financial",
           "documents": [
-            {
-              "label": "2027 Budget Worksheet DRAFT",
-              "filename": "2027 Budget Worksheet DRAFT.xlsx",
-              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQCJVM9GVj4gTr_BVOOPUuPJAU87zUqziwPsntFb-vQGo5M",
-              "date": "2026-10-06",
-              "posted": "2026-09-07",
-              "draft": true
-            },
             {
               "label": "2026 Budget Worksheet",
               "filename": "2026 Budget Worksheet.xlsx",
@@ -2010,14 +1961,6 @@
         {
           "name": "Financial",
           "documents": [
-            {
-              "label": "2027 Budget Worksheet DRAFT",
-              "filename": "2027 Budget Worksheet DRAFT.xlsx",
-              "url": "https://townofwinchester54557.sharepoint.com/:x:/g/IQCz7fnpo6MnQKvxJ4z6Ib8GAUvZoLvJ6Uvv7xXdmB8ef5A",
-              "date": "2026-08-30",
-              "posted": "2026-08-08",
-              "draft": true
-            },
             {
               "label": "2026 Budget Worksheet",
               "filename": "2026 Budget Worksheet.xlsx",
@@ -5504,6 +5447,15 @@
           "name": "Winchester Town Lakes Committee (WTLC)",
           "documents": [
             {
+              "label": "Winchester Area Fish Management",
+              "filename": "Winchester Area Fish Management.pdf",
+              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC9zXGshNJKTIIwiWWuLbU6AcbxxGj5jJQqmvC8o9lXHZM",
+              "date": "2027-01-02",
+              "posted": "2026-10-11",
+              "folder": "Presentations",
+              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
+            },
+            {
               "label": "Report TAISP Annual Report 2022",
               "filename": "Report_TAISP-Annual-Report-2022.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQAU3F9cALnvSqs_3ijGKnWkAcTimiLtW9LDBOtken6s2BA",
@@ -5520,15 +5472,6 @@
               "posted": "2026-11-20",
               "folder": "Resources",
               "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgC__2FBrny_RLzcy-fhCqLKASGFfD7G1mKPD3zSg7bWF-I"
-            },
-            {
-              "label": "Winchester Lakes Talk Share",
-              "filename": "Winchester Lakes Talk_Share.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/BoardsCommitteesCommissions/IQC9zXGshNJKTIIwiWWuLbU6AcbxxGj5jJQqmvC8o9lXHZM",
-              "date": "2026-10-11",
-              "posted": "2026-10-11",
-              "folder": "Presentations",
-              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/BoardsCommitteesCommissions/IgDI1EkMxrx5RYUKKGGklbzRAVVDKMYzZGnbF41aVQk18Cs"
             },
             {
               "label": "WTLC Agenda",
@@ -6438,15 +6381,6 @@
               "posted": "2026-12-20"
             },
             {
-              "label": "Ordinance DRAFT Artificial Wake 2024",
-              "filename": "Ordinance_DRAFT_Artificial-Wake_2024.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBLtaMh1DX2QomosFaBHhzKAQFub89O6dsq0ai-WtzCgZ0",
-              "date": "2026-12-20",
-              "posted": "2026-12-20",
-              "folder": "Drafts",
-              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
-            },
-            {
               "label": "2026-10 Town Roads Ordinance",
               "filename": "Ordinance_2026-10_Town-Roads_20261214.pdf",
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQAGmPVfbQyuSYDdbwxwvWRIARoL9eVtlAawS4JavJyPEug",
@@ -6642,24 +6576,6 @@
               "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBHXHo5EVWgQqwMIr5KxcbwAYLrz-1SGBYce1oV9A7Lo2c",
               "date": "2025-11-05",
               "posted": "2026-08-23"
-            },
-            {
-              "label": "Ordinance DRAFT All-Terrain Vehicle Utility Terrain Vehicle",
-              "filename": "Ordinance_DRAFT_ATV-UTV_20250922.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQB7W_Pi2ebDSrO3OLJjAb2lAR4w2mz2q_Cc3S7qTBHnvDk",
-              "date": "2025-09-22",
-              "posted": "2026-12-20",
-              "folder": "Drafts",
-              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
-            },
-            {
-              "label": "Ordinance DRAFT All-Terrain Vehicle Utility Terrain Vehicle",
-              "filename": "Ordinance_DRAFT_ATV-UTV_20250825.pdf",
-              "url": "https://townofwinchester54557.sharepoint.com/:b:/s/Governance/IQBSYtAbwgVzSYRQHHfz_QfAATti9ZRKf2RuCuCDN5A_ZO4",
-              "date": "2025-08-25",
-              "posted": "2026-12-20",
-              "folder": "Drafts",
-              "folderUrl": "https://townofwinchester54557.sharepoint.com/:f:/s/Governance/IgB9_iIL25YGQojUX8Gn8oqqAbgp14K6cvi8LzccHyDt9DU"
             },
             {
               "label": "2025-01 Board of Review Alternates Ordinance",

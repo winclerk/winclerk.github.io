@@ -273,6 +273,17 @@ def is_internal(name):
     return SKIP_FOLDER_NAME.lower() in (name or "").lower()
 
 
+def is_unpublished_draft(name):
+    """True for a draft that the portal must never show. Only minutes drafts
+    are published (Luke, Dec 31 2026): a draft agenda, ordinance, resolution,
+    worksheet or anything else marked draft stays in SharePoint/OneDrive and
+    is left out of data.json and the search index. "Draft" anywhere in the
+    file name counts, the same test the pages use for the Draft tag; a file is
+    minutes when "minutes" is anywhere in its name."""
+    n = (name or "").lower()
+    return "draft" in n and "minutes" not in n
+
+
 _internal_cache = {}
 
 
@@ -1268,9 +1279,11 @@ def agenda_date(filename):
 
 
 def collect_unposted_agendas(token, drive_id):
-    """Agenda filenames in Next Meeting's subfolders: [(rank, filename)].
-    Internal Only comes first (rank 0). In the public subfolders (rank 1) only
-    Town Board codes count, since another board's agenda can be in the packet.
+    """Agenda filenames in Next Meeting's subfolders, plus draft agendas at
+    its top level (never published): [(rank, filename)].
+    Internal Only and top-level drafts come first (rank 0). In the public
+    subfolders (rank 1) only Town Board codes count, since another board's
+    agenda can be in the packet.
     Used only for the meeting's date and type, never for publishing."""
     found = []
     try:
@@ -1280,6 +1293,12 @@ def collect_unposted_agendas(token, drive_id):
         return found
     for item in children:
         if "folder" not in item:
+            # A draft agenda at the top level of Next Meeting isn't published
+            # (only minutes drafts are), but it still sets the date and type,
+            # as it did when it was posted.
+            fn = item["name"]
+            if _is_agenda_filename(fn) and is_unpublished_draft(fn):
+                found.append((0, fn))
             continue
         internal = is_internal(item["name"])
         try:
@@ -1363,6 +1382,10 @@ def scan_folder(token, drive_id, folder_path):
             print(f"    Skipping template file: {name}")
             continue
 
+        if is_unpublished_draft(name):
+            print(f"    Skipping draft (only minutes drafts are published): {name}")
+            continue
+
         try:
             link = make_link(token, drive_id, item["id"])
         except Exception as e:
@@ -1429,6 +1452,10 @@ def scan_subfolder(token, drive_id, folder_path, include_nested=False):
                 groups.append(group)
             continue
 
+        if is_unpublished_draft(name):
+            print(f"      Skipping draft (only minutes drafts are published): {name}")
+            continue
+
         try:
             link = make_link(token, drive_id, item["id"])
         except Exception as e:
@@ -1473,6 +1500,10 @@ def scan_library(token, drive_id, folder_path=None, folder_label=None, depth=0, 
             if depth < limit:
                 sub_path = f"{folder_path}/{name}" if folder_path else name
                 docs.extend(scan_library(token, drive_id, sub_path, name, depth + 1, max_depth))
+            continue
+
+        if is_unpublished_draft(name):
+            print(f"      Skipping draft (only minutes drafts are published): {name}")
             continue
 
         try:

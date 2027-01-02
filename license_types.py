@@ -12,8 +12,8 @@ website form. Nothing here is secret (this repository is public).
 Sources for the accommodations settings:
   - Ordinance 2026-08, Short Term Rental Tax (adopted Nov 9, 2026 as "Accommodations Tax"; effective Dec 9, 2026;
     Luke, Dec 31, 2026: the ordinance's name is being updated to Short Term Rental Tax):
-    $25 initial and annual renewal fee, one permit per place of business, calendar
-    year permits that end Dec 31, renew before Dec 15.
+    $25 initial and annual renewal fee, one license per place of business, calendar
+    year licenses that end Dec 31, renew before Dec 15.
   - Application for Accommodation Tax Authorization, Revision 2 July 2025
     (forms/RoomTaxPermit_rev2-2025.pdf): the questions, the three copies to attach,
     and "The Clerk and Treasurer will review the form for completeness, assign an
@@ -23,7 +23,10 @@ Sources for the accommodations settings:
 LICENSE_TYPES = {
     "accommodations": {
         "enabled": True,
-        "prefix": "ACC",                          # application numbers: ACC-20261212-AB12
+        # Application numbers STR-YYMMDD-NN (Luke, Dec 31, 2026: "STR-xxxxxx-xx instead of ACC").
+        # Numbers already given out (ACC-20261227-07, ACC-20261218-AB12) stay valid.
+        "prefix": "STR",
+        "old_prefixes": ["ACC"],
         # Short Term Rental wording in place of "accommodations tax" and "room tax", and "license" in place
         # of "permit" and "authorization" (Luke, Dec 31, 2026). The register sheet, table, folder and its
         # authorization_number column keep their old names so nothing already saved moves.
@@ -38,6 +41,16 @@ LICENSE_TYPES = {
         # paper form (Luke, Dec 31, 2026). FOLLOW UP: switch back to the Clerk's details once the Clerk
         # and Treasurer positions are combined (delete this "contact" entry to use the Clerk's again).
         "contact": {"title": "the Town Treasurer", "phone": "608-772-2671", "email": "John@winchester.wi.gov"},
+        # The license itself (str_license.py, the gold version of the liquor license, signed by the
+        # Treasurer) is emailed with the approved application; the Clerk mails a formal copy with the
+        # Town seal (Luke, Dec 31, 2026). Delete "license_doc" to send only the approved application.
+        "license_doc": "str_license",
+        # The Clerk also mails a formal copy (Luke, Dec 31, 2026): the Clerk Hub lists approved licenses
+        # to print and mail, like dog licenses, and records the mailing ("mailed" note). Adds the
+        # register columns license_pdf (link to the license PDF) and mailed.
+        "mail_copy": True,
+        "issued_attached": ("Your Short Term Rental License and your approved application are attached. "
+                            "You'll also receive a formal, complete copy of your license in the mail."),
         "issued_note": "Please put your license number on each quarterly Short Term Rental return. "
                        "Returns and payment go to the Town Treasurer.",
         "sheet": "Accommodations",                # sheet and table in License Register.xlsx
@@ -45,7 +58,11 @@ LICENSE_TYPES = {
         "folder": "Accommodations",               # License Applications/<folder>/<year>/
         "apply_url": "https://winchesterwi.com/your-government/short-term-rental/",
         "fee": 25.00,
-        "pay_link": "https://connect.intuit.com/pay/Winchester/scs-v1-1afbd9ce6c294f66806484bb34c30a8fe2fa71d9fe174764910597b79bb22ffdbccc69f3141246fcbc8461239a0ddee2-0?locale=EN_US",
+        # No online payment for anything Short Term Rental (Luke, Dec 31, 2026): mail or drop off only.
+        # No "pay_link"; the Clerk Hub marks these paid by cash or check only ("pay_methods").
+        "pay_methods": ["Cash", "Check"],
+        "pay_offline": {"methods": "cash or check, mailed or dropped off", "payee": "the Town of Winchester",
+                        "address": "the Town Treasurer, 7228 County Hwy W, Winchester, WI 54557"},
         # License year = calendar year. Applications from this date on are for next year.
         "term": {"kind": "calendar", "next_year_from": (12, 1)},
         # Renewal reminder: emailed to every holder of an issued permit that ends
@@ -77,7 +94,7 @@ LICENSE_TYPES = {
         "title_field": "property_name",
         "fields": [
             # key, label, kind, required, max length / options
-            ("license_year",      "Permit year",                          "year",   True,  None),
+            ("license_year",      "License year",                          "year",   True,  None),
             ("application_type",  "New or renewal",                       "choice", True,  ["New", "Renewal"]),
             ("property_name",     "Name of property to be rented",        "text",   True,  120),
             ("property_address",  "Physical address of rental property",  "text",   True,  200),
@@ -99,7 +116,7 @@ LICENSE_TYPES = {
             ("signed_name",       "Signature of owner (typed name)",      "text",   True,  120),
             ("signature_method",  "How the owner signed",                 "choice", False, ["Typed", "Drawn"]),
             # "How will you pay?" on the website form; saved as the expected payment_type (Luke, Dec 19, 2026)
-            ("pay_plan",          "How the owner will pay",               "choice", False, ["Online", "Mail", "Drop off"]),
+            ("pay_plan",          "How the owner will pay",               "choice", False, ["Mail", "Drop off"]),
             ("notes",             "Notes for the Clerk",                  "text",   False, 500),
         ],
         "attachments": [
@@ -128,8 +145,7 @@ LICENSE_TYPES = {
             # check boxes: box name -> (column, {answer: words after the colon in the box's name})
             "choice": {"kind": ("application_type", {"New": "New", "Renewal": "Renewal"}),
                        "legal_org": ("legal_org", None), "marketplace": ("marketplace", None),
-                       "pay": ("pay_plan", {"Online": "Pay online", "Mail": "Mail cash or check",
-                                            "Drop off": "Drop off cash or check"})},
+                       "pay": ("pay_plan", {"Mail": "Mail cash or check", "Drop off": "Drop off cash or check"})},
             # boxes checked on every online application (the website requires all three copies)
             "always": ["seller_permit_copy", "trh_permit_copy", "trh_license_copy", "fee"],
         },

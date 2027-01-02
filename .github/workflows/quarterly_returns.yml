@@ -1,0 +1,61 @@
+name: Quarterly returns
+
+# Accommodations tax quarterly returns (see quarterly_returns.py): returns from the website form, the
+# Clerk Hub's notes (paid, paper return, stop reminders, attorney letter sent), the reminders for returns
+# that haven't come in, and the Hub's view file.
+#  - Make.com can start it right after each return from the website form (route not added yet).
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started, which covers the
+#    Clerk Hub's buttons and Make's hourly Portal sync schedule.
+#  - It also runs every hour on weekdays during the work day, so reminders go out on working days.
+# Test mode is on until settings.json in Internal Only/Accommodations Tax Returns says
+# {"test_mode": false}: every email goes to the Clerk.
+# Runs never overlap. Nothing is committed and logs show return numbers only (public repo).
+# No Claude and no credits.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '25 13-23 * * 1-5'
+
+concurrency:
+  group: quarterly-returns
+  cancel-in-progress: false
+
+jobs:
+  quarterly_returns:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl reportlab
+
+      - name: Test quarterly_returns.py
+        run: python tools/test_quarterly_returns.py
+
+      - name: Run quarterly_returns.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          PYTHONUNBUFFERED:    "1"
+        run: python quarterly_returns.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Quarterly returns" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

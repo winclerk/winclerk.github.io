@@ -44,7 +44,10 @@
 <main>
   <div id="stat-tiles-container"></div>
   <div class="page-body">
-    <div class="section-label">Select a meeting</div>
+    <div class="list-head">
+      <div class="section-label">Select a meeting</div>
+      <div id="sort-slot"></div>
+    </div>
     <div class="folder-grid" id="folder-grid" style="margin-bottom:0">
       <div class="no-docs">Loading&hellip;</div>
     </div>
@@ -77,7 +80,17 @@ async function init() {
     const grid = document.getElementById('folder-grid');
     const more = document.getElementById('see-all-slot');
     // Last 36 months in the grid; older meetings go in "Older meetings".
-    const { recent, older } = splitByWindow(regular, m => m.date);
+    // Sort menu: newest (default) or oldest meeting first, remembered.
+    const sortKey = location.pathname.split('/').pop() || 'previous-regular.html';
+    let order = sortPref(sortKey, MEETING_SORTS);
+    document.getElementById('sort-slot').outerHTML = sortControlHtml('meeting-sort', MEETING_SORTS, order, 'meetings');
+    regular.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    let recent, older;
+    const split = () => {
+      const w = splitByWindow(orderMeetings(regular, m => m.id, order), m => m.date);
+      recent = w.recent; older = w.older;
+    };
+    split();
     const card = m => {
       const docCount = meetingTotalDocs(m);
       return renderFolderCard(
@@ -93,6 +106,7 @@ async function init() {
       more.innerHTML = seeAllHtml(recent.length, showAll)
         + olderMeetingsHtml(older.length ? `<div class="folder-grid">${older.map(card).join('')}</div>` : '', older.length, []);
     };
+    wireSort('meeting-sort', sortKey, v => { order = v; split(); draw(); });
     more.addEventListener('click', e => {
       if (!e.target.closest('.see-all')) return;
       showAll = !showAll;

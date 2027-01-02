@@ -82,6 +82,7 @@ REQUESTS_DONE   = "Processed"                        # in REQUESTS: each note, w
 SIGNATURE_FOLDER = "Dog License Certificates"        # the Clerk's signature and name files (same as dogs)
 SIGNATURE_FILE  = "Clerk signature.png"
 CLERK_NAME_FILE = "Clerk name.txt"
+TREASURER_SIGNATURE_FILE = "Treasurer signature.png"  # printed on the Short-Term Rental License (Dec 31, 2026)
 
 SEND_FROM   = "luke@winchester.wi.gov"    # real mailbox (clerk@ is a forward, not a mailbox)
 ALERT_TO    = "clerk@winchester.wi.gov"   # change when notify@winchester.wi.gov is live
@@ -151,6 +152,8 @@ STATE_COLUMNS = ["payment_status", "payment_type", "payment_date", "check_number
                  "confirmation_sent", "license_sent", "renewal_notice_sent", "clerk_notes"]
 # Only for licenses handed over in person or by mail ("handover" in license_types.py)
 HANDOVER_COLUMNS = ["contacted", "ready_email_sent", "handed_over"]
+# Only for licenses emailed and also mailed as a formal copy ("mail_copy", Short Term Rental, Dec 31, 2026)
+MAIL_COPY_COLUMNS = ["license_pdf", "mailed"]
 # Paper applications typed in from the Clerk Hub (Luke, Dec 18, 2026: "i don't want to invent
 # signatures"): these answers are never filled in for the applicant.
 PAPER_SKIP_FIELDS = ("signed_name",)
@@ -252,6 +255,8 @@ def columns_for(cfg):
     names += ["license_year", "certified"] + [c for c, _ in cfg["checks"]] + [cfg["number_column"]] + STATE_COLUMNS
     if cfg.get("handover"):
         names += HANDOVER_COLUMNS
+    if cfg.get("mail_copy"):
+        names += MAIL_COPY_COLUMNS
     out = []
     for n in names:
         if n not in out:
@@ -575,7 +580,7 @@ def check_application(p, paper=False):
     if not cfg or not cfg.get("enabled"):
         return key, {}, [], ["unknown license type"]
     app_id = s(p.get("application_id"))
-    if not re.fullmatch(cfg["prefix"] + "-" + ID_TAIL, app_id):
+    if not re.fullmatch("(?:" + "|".join([cfg["prefix"]] + cfg.get("old_prefixes", [])) + ")-" + ID_TAIL, app_id):
         problems.append("application number")
     raw = p.get("fields") if isinstance(p.get("fields"), dict) else {}
     out = {"application_id": app_id}
@@ -682,7 +687,7 @@ def check_application(p, paper=False):
 
 
 # ── PDFs ──────────────────────────────────────────────────────────────
-SIGNATURE = {"png": None, "name": ""}
+SIGNATURE = {"png": None, "name": "", "treasurer_png": None}
 APPLICANT_SIGNATURES = {}      # application number -> the drawn signature (PNG bytes) seen this run
 
 
@@ -717,6 +722,9 @@ def load_signature(g):
         r = g.get(g.path(SIGNATURE_FOLDER, CLERK_NAME_FILE) + "/content")
         if r.ok and r.content.strip():
             SIGNATURE["name"] = r.content.decode("utf-8-sig", "replace").strip().splitlines()[0][:60]
+        r = g.get(g.path(SIGNATURE_FOLDER, TREASURER_SIGNATURE_FILE) + "/content")
+        if r.ok and r.content[:8] == b"\x89PNG\r\n\x1a\n":
+            SIGNATURE["treasurer_png"] = r.content
     except requests.RequestException:
         pass
 
@@ -1134,6 +1142,35 @@ def license_sheet(cfg, row):
     return getattr(license_card, cfg["license_sheet"] + "_sheet")(v)
 
 
+def license_doc(cfg, row):
+    """The license document emailed with the approved form, for a license type with "license_doc"
+       in license_types.py (Short Term Rental, Dec 31, 2026: str_license.py, the gold version of the
+       liquor license, signed by the Town Treasurer). None for other license types."""
+    if cfg.get("license_doc") != "str_license":
+        return None
+    import str_license
+    issued = as_date(row.get("issued_date")) or today()
+    ends = as_date(row.get("expires")) or expires_for(cfg, row.get("license_year"))
+    fee = s(row.get("fee")) or f"{cfg['fee']:.2f}"
+    try:
+        f = float(fee)
+        fee = f"{f:,.0f}" if f == int(f) else f"{f:,.2f}"
+    except ValueError:
+        pass
+    addr = s(row.get("property_address")).lstrip("'")
+    # "1234 Sample Rd, Winchester, WI 54557" -> two lines, split at the first comma
+    lines = [x.strip() for x in addr.split(",", 1)] if "," in addr else [addr]
+    v = {
+        "number": s(row.get(cfg["number_column"])),
+        "holder": s(row.get("owner_name")).lstrip("'"),
+        "property": s(row.get("property_name")).lstrip("'"),
+        "address": [x for x in lines if x] or [""],
+        "issued": issued, "ends": ends, "fee": fee,
+        "treasurer_sig": SIGNATURE["treasurer_png"],
+    }
+    return str_license.short_term_rental_license(v)
+
+
 # ── Email HTML ────────────────────────────────────────────────────────
 def detail_rows(pairs):
     trs = "".join(
@@ -1361,6 +1398,7 @@ def intake(g, reg, alerts):
 #   contacted   method (one of contact_methods), date: how the holder was told it's ready
 #   ready-email send the ready-for-pickup email (sent later in the same run)
 #   handed-over method (one of handover_methods: Picked up, Mailed), date
+#   mailed      date (mail_copy licenses, Short Term Rental: the formal copy was mailed)
 #   paper-application  a paper form the Clerk typed in: fields (the answers), received (the
 #               date the office got it), scan (paper-<number>-<time>.pdf/.jpg/.png saved beside
 #               the note, required) and files ({attachment key: paper-<number>-<time>-<key>.pdf},
@@ -1389,6 +1427,8 @@ def check_request(note, app_id, cfg):
         method = s(note.get("payment_type"))
         if method not in PAY_METHODS:
             return None, "unknown payment method"
+        if method not in cfg.get("pay_methods", PAY_METHODS):
+            return None, f"{cfg['name']} payments are {' or '.join(m.lower() for m in cfg['pay_methods'])} only"
         check = s(note.get("check_number")) if method == "Check" else ""
         if method == "Check" and not re.fullmatch(r"\d{1,12}", check):
             return None, "check number missing or not a number"
@@ -1424,6 +1464,13 @@ def check_request(note, app_id, cfg):
         if why:
             return None, why
         return {"kind": kind, "method": method, "day": d}, None
+    if kind == "mailed":
+        if not cfg.get("mail_copy"):
+            return None, "this license has no mailed copy"
+        d, why = note_day(note, "date")
+        if why:
+            return None, why
+        return {"kind": kind, "day": d}, None
     if kind == "ready-email":
         if not cfg.get("handover"):
             return None, "this license is emailed, not handed over"
@@ -1456,6 +1503,15 @@ def apply_request(row, req, cfg):
         return ({req["check"]: value,
                  "clerk_notes": (notes + f" {label} recorded in Clerk Hub {stamp}.").strip()},
                 f"done: {label.lower()} recorded")
+    if req["kind"] == "mailed":
+        if status != "Issued":
+            return None, "not changed: the license isn't issued yet"
+        if s(row.get("mailed")):
+            return None, f"not changed: already {s(row.get('mailed')).lower()}"
+        value = f"Mailed {req['day'].isoformat()}"
+        return ({"mailed": value,
+                 "clerk_notes": (notes + f" License mailed ({req['day'].isoformat()}), recorded in Clerk Hub {stamp}.").strip()},
+                "done: mailed recorded")
     if req["kind"] in ("contacted", "ready-email", "handed-over"):
         if status != "Issued":
             return None, "not changed: the license isn't issued yet"
@@ -1573,7 +1629,8 @@ def paper_application(g, reg, key, cfg, app_id, note, items):
 
 
 def process_requests(g, reg):
-    prefixes = {cfg["prefix"]: key for key, cfg in LICENSE_TYPES.items() if cfg.get("enabled")}
+    prefixes = {p: key for key, cfg in LICENSE_TYPES.items() if cfg.get("enabled")
+                for p in [cfg["prefix"]] + cfg.get("old_prefixes", [])}
     notes = []
     # scans the Clerk Hub sent in pieces (over 1 MB) are put back together before the notes are read
     try:
@@ -1766,13 +1823,22 @@ def remake(g, reg, key, cfg, row):
         return "refused: the license hasn't been issued and saved yet"
     if (cfg.get("license_sheet") or (cfg.get("license_pdf") or {}).get("signature")) and not SIGNATURE["png"]:
         return "refused: the clerk signature picture couldn't be read this run; try again"
+    if cfg.get("license_doc") and not SIGNATURE["treasurer_png"]:
+        return "refused: the Treasurer signature picture couldn't be read this run; try again"
     pdf, doc = issued_document(g, cfg, row)
     app_id = s(row.get("application_id"))
     it = g.upload([APPS_FOLDER, cfg["folder"], s(row.get("license_year")), f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+    extra = license_doc(cfg, row)
+    if extra:
+        ex = g.upload([APPS_FOLDER, cfg["folder"], s(row.get("license_year")), f"{app_id} - License.pdf"], extra, "application/pdf")
+        xlink = ex.get("webUrl", "")
+        if cfg.get("mail_copy") and xlink and xlink != "(dry run)" and xlink != s(row.get("license_pdf")):
+            reg.write(key, cfg, row, {"license_pdf": xlink})
     link = it.get("webUrl", "")
     if link and link != "(dry run)" and link != s(row.get("issued_pdf")):
         reg.write(key, cfg, row, {"issued_pdf": link})
-    return f"done: {doc.lower()} made again and saved over the old PDF (not emailed)"
+    return (f"done: {doc.lower()}{' and license' if extra else ''} made again and saved over the old "
+            f"PDF{'s' if extra else ''} (not emailed)")
 
 
 def issue(g, reg, alerts):
@@ -1806,13 +1872,25 @@ def issue(g, reg, alerts):
                 status = "Issued"
                 print(f" * {app_id}: issued")
             if status == "Issued" and not s(row.get("license_sent")):
+                if cfg.get("license_doc") and not SIGNATURE["treasurer_png"]:
+                    # Not sent without the Treasurer's signature; tried again on the next run
+                    alerts.append(("License not sent yet", app_id,
+                                   f"The Treasurer signature picture ({TREASURER_SIGNATURE_FILE} in "
+                                   f"{SIGNATURE_FOLDER}) couldn't be read this run, so the {cfg['name']} "
+                                   "wasn't emailed. It goes out on the next run that can read it."))
+                    continue
                 pdf, doc = issued_document(g, cfg, row)
+                extra = license_doc(cfg, row)
                 if cfg.get("license_sheet") and not s(cfg.get("apply_url")):
                     alerts.append(("Renewal QR code left off", app_id,
                                    f"Set apply_url for {cfg['name']} in license_types.py to the "
                                    "online form's page; until then the cards say to contact the Clerk."))
                 year = s(row.get("license_year"))
                 it = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - {doc}.pdf"], pdf, "application/pdf")
+                xlink = ""
+                if extra:
+                    ex = g.upload([APPS_FOLDER, cfg["folder"], year, f"{app_id} - License.pdf"], extra, "application/pdf")
+                    xlink = ex.get("webUrl", "") if cfg.get("mail_copy") else ""
                 if cfg.get("handover"):
                     # Saved for printing; the Clerk contacts the holder and hands it over
                     if reg.write(key, cfg, row, {"license_sent": "Saved for pickup " + now_stamp(),
@@ -1827,10 +1905,14 @@ def issue(g, reg, alerts):
                 if EMAIL_RE.match(to):
                     sent = g.send_mail(to, f"{cfg.get('issued_subject', 'Approved')}: {cfg['name']} {s(row.get(cfg['number_column']))}",
                                        issued_email(cfg, row, reissue=bool(s(row.get("issued_pdf")))),
-                                       [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)],
+                                       ([(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", extra),
+                                         (f"{s(row.get(cfg['number_column']))} - Approved application.pdf", pdf)]
+                                        if extra else
+                                        [(f"{s(row.get(cfg['number_column']))} - {cfg['name']}.pdf", pdf)]),
                                        reply_to=contact(cfg)["email"])
                 if sent:
-                    reg.write(key, cfg, row, {"license_sent": now_stamp(), "issued_pdf": it.get("webUrl", "")})
+                    reg.write(key, cfg, row, dict({"license_sent": now_stamp(), "issued_pdf": it.get("webUrl", "")},
+                                                  **({"license_pdf": xlink} if xlink else {})))
                     print(f" > {app_id}: {doc.lower()} copy sent")
 
 
@@ -1870,6 +1952,11 @@ def waiting_items(reg):
                 out.append((cfg["name"], s(row.get("application_id")),
                             f"Waiting for pickup (contacted: {contacted})" if contacted
                             else "Ready to hand over: contact the holder"))
+                continue
+            if (status == "Issued" and cfg.get("mail_copy") and s(row.get("license_sent"))
+                    and not s(row.get("mailed"))):
+                out.append((cfg["name"], s(row.get("application_id")),
+                            "Ready to mail: print the license, mail it, and mark it mailed in the Clerk Hub"))
                 continue
             if status in ("Issued", "Void", "Denied", "Withdrawn"):
                 continue

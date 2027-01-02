@@ -16,6 +16,7 @@ never publishes anything in an "Internal Only" folder):
                                  a note, an insurance claim number. Each is filed in Hub notes/Processed.
   Reports/<year>/<number>/       the report as a PDF, its answers as JSON, and every attached file
   incidents-view.json            what the Clerk Hub's Incident reports section shows (written every run)
+  chat-queue.json                Teams posts waiting for 8 AM (or for Make to answer)
 
 Each run:
   1. HUB NOTES from the Clerk Hub.
@@ -23,7 +24,13 @@ Each run:
      ones) is checked, numbered, filed and added to the log.
   3. EMAILS: the Clerk gets each new report in full; the person who reported it gets a receipt if they gave an
      email address.
-  4. HUB VIEW.
+  4. TEAMS: each new report, and each change the Clerk Hub makes (reviewed, closed, reopened, a note or claim
+     number), is posted to the "Incident Reports" chat in Teams with the report PDF attached (Luke, Dec 31
+     2026). Make posts it (route "Incident chat notice"), since the Town's Microsoft app can't post to chats.
+     Posts go out only 8 AM to 6 PM Central, like every Teams alert (Luke, Dec 27 2026); outside those hours
+     they wait in chat-queue.json and the first run after 8 AM posts them. The PDF is made again after each
+     change, so it always shows the status and notes.
+  5. HUB VIEW.
 
 Reference numbers: IR-YYYYMMDD-NN (two digits at the end, Luke's rule for every workflow, Dec 27 2026). The form
 draws the two digits; if that number is already in the log, this script gives the report a free one and the
@@ -49,6 +56,8 @@ import urllib.parse
 from datetime import datetime, timedelta
 from html import escape
 
+import requests
+
 import records_requests as R
 from records_requests import s, clean, clean_block, as_date, chicago_now, now_stamp, today, col_letter, cell
 
@@ -62,6 +71,10 @@ INCOMING, PROCESSED, REJECTED = "Incoming", "Processed", "Rejected"
 NOTES, NOTES_DONE = "Hub notes", "Processed"
 REPORTS  = "Reports"
 VIEW_FILE = "incidents-view.json"
+CHAT_QUEUE = "chat-queue.json"
+MAKE_HOOK = "https://hook.us2.make.com/gatf2jagb2qfxkmczko6gugq2qx80uxr"   # "Permit email workflow"
+CHAT_START, CHAT_END = 8, 18             # Teams posts only 8 AM to 6 PM Central (Luke, Dec 27 2026)
+CHAT_TRIES = 12                          # a post Make keeps refusing is dropped after this many runs
 HUB_URL  = R.HUB_URL
 ALERT_TO = R.ALERT_TO
 
@@ -83,7 +96,7 @@ YES_NO_UNSURE = ("Yes", "No", "Not sure yet")
 FILE_KINDS = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png",
               "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
-COLUMNS = ["report_id", "received", "source", "status", "reporter_name", "reporter_role", "reporter_phone",
+COLUMNS = ["report_id", "received", "source", "status", "problems", "reporter_name", "reporter_role", "reporter_phone",
            "reporter_email", "told", "incident_date", "incident_time", "location", "incident_types", "description",
            "injured_who", "injured_name", "injury", "treatment", "work_missed", "damage", "vehicle_unit",
            "property_owner", "police_called", "police_report", "witnesses", "actions_taken", "files",
@@ -192,11 +205,25 @@ class Log:
         heads = [s(h) for h in vals[0]] if vals else []
         self.rows = [{h: v for h, v in zip(heads, r)} for r in vals[1:]
                      if any(x not in (None, "") for x in r) and s(r[0])]
-        self.headers = heads or list(COLUMNS)
-        missing = [c for c in COLUMNS if c not in self.headers]
-        if missing:
-            print(f" ! the log is missing {len(missing)} column(s); add them at the right end of the table: "
-                  + ", ".join(missing))
+        self.headers = self.ensure_columns(heads or list(COLUMNS))
+
+    def ensure_columns(self, headers):
+        """A column added to COLUMNS later (problems, Dec 31 2026) is added at the right end of the table."""
+        for name in COLUMNS:
+            if name in headers:
+                continue
+            if DRY_RUN:
+                headers = headers + [name]
+                continue
+            r = self.g.send("POST", self.url + f"/workbook/tables/{TABLE}/columns/add", json={"index": None})
+            if not r.ok:
+                print(f" ! could not add column {name} ({r.status_code})")
+                return headers
+            idx = r.json().get("index", len(headers))
+            if self.patch(f"{col_letter(idx)}1", [[name]]):
+                headers = headers + [name]
+                print(f" Added column {name} to the log")
+        return headers
 
     def patch(self, address, values):
         if DRY_RUN:
@@ -305,8 +332,9 @@ def check_fields(f, signature=None):
     o["location"] = clean_block(f.get("location"), LIMITS["location"])
     if not o["location"]:
         problems.append("no location")
-    types = many_of(f.get("incident_types"), TYPES)
+    kinds = many_of(f.get("incident_types"), TYPES)     # the boxes checked, from the list
     tother = clean(f.get("type_other"), LIMITS["type_other"])
+    types = list(kinds)
     if "Other" in types and tother:
         types = [x for x in types if x != "Other"] + [f"Other: {tother}"]
     if not types:
@@ -315,7 +343,9 @@ def check_fields(f, signature=None):
     o["description"] = clean_block(f.get("description"), LIMITS["description"])
     if not o["description"]:
         problems.append("no description")
-    hurt = any(x.startswith("Injury") for x in types)
+    # The injury and damage parts go by the boxes checked, never by words typed under Other (Dec 31 2026:
+    # "Possible paint chip damage..." under Other made a report fail the damage check).
+    hurt = "Injury or illness" in kinds
     o["injured_who"] = one_of(f.get("injured_who"), HURT_WHO) if hurt else ""
     o["injured_name"] = clean(f.get("injured_name"), LIMITS["injured_name"]) if hurt else ""
     if o["injured_who"] == "Me":
@@ -327,7 +357,8 @@ def check_fields(f, signature=None):
         problems.append("injury checked, but not who was hurt")
     if hurt and not o["injury"]:
         problems.append("injury checked, but no description of the injury")
-    damage = any("damage" in x.lower() for x in types)
+    damage = any(x in kinds for x in ("Vehicle or equipment damage", "Damage to Town property",
+                                       "Damage to someone else's property"))
     o["damage"] = clean_block(f.get("damage"), LIMITS["damage"]) if damage else ""
     o["vehicle_unit"] = clean(f.get("vehicle_unit"), LIMITS["vehicle_unit"]) if damage else ""
     o["property_owner"] = clean_block(f.get("property_owner"), LIMITS["property_owner"]) if damage else ""
@@ -436,6 +467,9 @@ def report_pdf(row):
                                        ("Their report number", r.get("police_report")), ("Witnesses", r.get("witnesses")),
                                        ("Done since / could prevent it", r.get("actions_taken")),
                                        ("Files attached", r.get("files")), ("Files that didn't arrive", r.get("missing_files"))])
+    story += section("Status and notes", [("Status", r.get("status")), ("Reviewed", r.get("reviewed")),
+                                          ("Closed", r.get("closed")), ("Insurance claim number", r.get("claim_number")),
+                                          ("Notes", r.get("notes"))])
     story += section("Statement", [("Statement", "The person reporting checked: \u201cThe information in this report is true "
                                                  "and complete to the best of my knowledge.\u201d"),
                                    ("Signed", f"{s(r.get('signed_name'))} ({s(r.get('signed_how')).lower()} signature)")])
@@ -443,6 +477,25 @@ def report_pdf(row):
     SimpleDocTemplate(buf, pagesize=LETTER, leftMargin=0.9 * inch, rightMargin=0.9 * inch, topMargin=0.8 * inch,
                       bottomMargin=0.8 * inch, title="Incident Report " + s(r.get("report_id"))).build(story)
     return buf.getvalue()
+
+
+def report_folder(row):
+    rid = s(row.get("report_id"))
+    return [REPORTS, str((as_date(s(row.get("received"))[:10]) or today()).year), rid]
+
+
+def save_pdf(g, row):
+    """(Re)makes the report PDF in the report's folder. Never stops the run."""
+    try:
+        g.upload(report_folder(row) + [f"{s(row.get('report_id'))}-report.pdf"], report_pdf(row), "application/pdf")
+        return True
+    except Exception as e:
+        print(f"   ! the PDF couldn't be made ({type(e).__name__})")
+        return False
+
+
+# Teams posts this run found (kind, report number, note text); post_chat() queues and sends them.
+CHAT_EVENTS = []
 
 
 # ── 1. Hub notes ──────────────────────────────────────────────────────
@@ -464,8 +517,16 @@ def process_notes(g, log, results):
         row = log.find(rid)
         result = apply_note(log, row, note) if row else "No such report in the log."
         print(f" Hub note for {rid}: {result.split('.')[0]}")
+        if row and result in CHANGED:
+            save_pdf(g, row)
+            CHAT_EVENTS.append({"kind": s(note.get("kind")), "report_id": rid, "at": now_stamp(),
+                                "note": clean_block(note.get("note"), LIMITS["note"]),
+                                "claim_number": clean(note.get("claim_number"), LIMITS["claim_number"])})
         results.insert(0, {"report_id": rid, "at": now_stamp(), "result": result, "note": name})
         g.move(it["id"], NOTES, NOTES_DONE)
+
+
+CHANGED = ("Marked reviewed.", "Closed.", "Reopened.", "Note added.")
 
 
 def apply_note(log, row, note):
@@ -551,6 +612,7 @@ def intake(g, log, alerts):
             print(f"   a report is waiting for its files to finish arriving")
             continue
         take_report(g, log, alerts, key, it, raw, specs, have)
+    rescue_rejected(g, log, alerts)
     # pieces whose report never came: kept a day, then filed in Rejected
     for key, files in pieces.items():
         if key in reports:
@@ -561,19 +623,53 @@ def intake(g, log, alerts):
                     g.move(p["id"], INCOMING, REJECTED)
 
 
-def take_report(g, log, alerts, key, it, raw, specs, have):
-    fields, problems = check_fields(raw.get("fields"), raw.get("signature"))
-    if problems:
-        print(f"   a report was refused ({len(problems)} problem(s)); it goes to Rejected")
-        alerts.append(("Refused", "", "A report from the website was refused: " + "; ".join(problems)
-                       + ". It is in Incident Reports/Incoming/Rejected."))
-        g.move(it["id"], INCOMING, REJECTED)
+def is_robot(raw):
+    f = raw.get("fields") if isinstance(raw, dict) else None
+    return isinstance(f, dict) and bool(s(f.get("website")))
+
+
+def rescue_rejected(g, log, alerts):
+    """Reports that an older version of this script refused for a missing answer are still in Incoming/Rejected.
+       Each one that isn't in the log yet is logged with its problems, once, and no receipt goes out (the person
+       sent it days ago). Robots' reports and files that aren't reports stay where they are."""
+    logged = {s(r.get("intake_file")) for r in log.rows}
+    for it in g.children(INCOMING, REJECTED):
+        m = REPORT_NAME_RE.match(it.get("name", ""))
+        if "file" not in it or not m or m.group(1) in logged:
+            continue
+        try:
+            raw = json.loads(g.download(it["id"]).decode("utf-8-sig"))
+        except Exception:
+            continue
+        if not isinstance(raw, dict) or not isinstance(raw.get("fields"), dict) or is_robot(raw):
+            continue
+        key = m.group(1)
+        specs = [f for f in (raw.get("files") or []) if isinstance(f, dict)][:MAX_FILES]
+        have = {}
+        for folder in ((INCOMING,), (INCOMING, REJECTED)):          # its file pieces, wherever they ended up
+            for p in g.children(*folder):
+                pm = PIECE_NAME_RE.match(p.get("name", ""))
+                if pm and pm.group(1) == key and "file" in p:
+                    have.setdefault(int(pm.group(2)), {})[int(pm.group(3))] = p
+        print(" A report refused earlier is being logged")
+        take_report(g, log, alerts, key, it, raw, specs, have, receipt=False, from_folder=(INCOMING, REJECTED))
+
+
+def take_report(g, log, alerts, key, it, raw, specs, have, receipt=True, from_folder=(INCOMING,)):
+    """Logs one report. A report with problems (a missing answer, say) is still logged, with its problems in
+       the log's problems column, so the Clerk sees it in the Hub (Luke, Dec 31 2026). Only a robot's report
+       (the hidden box filled in) is refused."""
+    if is_robot(raw):
+        print("   a robot's report goes to Rejected")
+        if tuple(from_folder) != (INCOMING, REJECTED):
+            g.move(it["id"], INCOMING, REJECTED)
         return
+    fields, problems = check_fields(raw.get("fields"), raw.get("signature"))
     wanted = s(raw.get("report_id"))
     rid = free_id(wanted, log.rows)
     renumbered = rid != wanted
-    year = (as_date(raw.get("submitted")) or today()).year
-    folder = [REPORTS, str(year), rid]
+    received = s(raw.get("submitted"))[:16] or now_stamp()
+    folder = report_folder({"report_id": rid, "received": received})
     g.ensure_folder(*folder)
     saved, missing, total = [], [], 0
     for n, spec in enumerate(specs, start=1):
@@ -596,9 +692,9 @@ def take_report(g, log, alerts, key, it, raw, specs, have):
         g.upload(folder + [fname], data, FILE_KINDS[kind])
         saved.append(f"{fname} ({size_text(len(data))})")
     row = dict(fields)
-    row.update({"report_id": rid, "received": s(raw.get("submitted"))[:16] or now_stamp(), "source": "Online",
-                "status": "New", "files": "; ".join(saved), "missing_files": "; ".join(missing),
-                "intake_file": key})
+    row.update({"report_id": rid, "received": received, "source": "Online",
+                "status": "New", "problems": "; ".join(problems), "files": "; ".join(saved),
+                "missing_files": "; ".join(missing), "intake_file": key})
     try:
         folder_item = g.item(*folder) or {}
         row["folder_link"] = s(folder_item.get("webUrl"))
@@ -616,15 +712,14 @@ def take_report(g, log, alerts, key, it, raw, specs, have):
                 g.upload(folder + [f"{rid}-signature.png"], png, "image/png")
         except (ValueError, TypeError):
             pass
-    try:
-        g.upload(folder + [f"{rid}-report.pdf"], report_pdf(row), "application/pdf")
-    except Exception as e:
-        print(f"   ! the PDF couldn't be made ({type(e).__name__}); the answers are saved")
+    if not save_pdf(g, row):
+        print("   (the answers are saved)")
     log.add_row(row)
+    CHAT_EVENTS.append({"kind": "new", "report_id": rid, "at": now_stamp(), "note": "", "claim_number": ""})
     print(f" Logged {rid}" + (" (renumbered)" if renumbered else "") + f": {len(saved)} file(s)"
-          + (f", {len(missing)} missing" if missing else ""))
+          + (f", {len(missing)} missing" if missing else "") + (f", {len(problems)} problem(s)" if problems else ""))
     alerts.append(("New report", rid, "Renumbered from " + wanted if renumbered else ""))
-    if row["reporter_email"]:
+    if row["reporter_email"] and receipt:
         send_receipt(g, log, row, wanted if renumbered else "")
     g.move(it["id"], INCOMING, PROCESSED)
     for fn in have.values():
@@ -698,6 +793,10 @@ def clerk_email(g, log, alerts):
             hurt = s(row.get("injured_who"))
             flag = ("<p style=\"margin:4px 0;color:#7a3b00;\"><strong>Someone was hurt.</strong> The Town&#8217;s insurance "
                     "agent may need to hear about it soon (Policy section 5.2).</p>" if hurt else "")
+            if s(row.get("problems")):
+                flag += ("<p style=\"margin:4px 0;color:#7a3b00;\"><strong>Something&#8217;s missing:</strong> "
+                         f"{escape(s(row.get('problems')))}. It&#8217;s logged anyway; you may want to ask the person "
+                         "who reported it.</p>")
             lis.append(f'<li style="margin-bottom:16px;"><strong>Incident report {escape(rid)}</strong>'
                        + (f" <span style=\"color:#7a5a00;\">({escape(text)})</span>" if text else "")
                        + flag + summary_html(row)
@@ -713,7 +812,98 @@ def clerk_email(g, log, alerts):
     g.send_mail(ALERT_TO, subj, html)
 
 
-# ── 4. What the Hub shows ─────────────────────────────────────────────
+# ── 4. Teams: the "Incident Reports" chat ─────────────────────────────
+CHAT_HEADLINES = {"new": "New incident report {rid}", "reviewed": "Incident report {rid} marked reviewed",
+                  "closed": "Incident report {rid} closed", "reopen": "Incident report {rid} reopened",
+                  "note": "Note added to incident report {rid}"}
+
+
+def chat_window_open(now=None):
+    now = now or chicago_now()
+    return CHAT_START <= now.hour < CHAT_END
+
+
+def chat_html(row, ev, pdf_url):
+    """The Teams message for one event, built from the log row as it is now."""
+    def tr(label, v):
+        v = s(v)
+        return (f'<tr><td style="padding:4px 12px 4px 0;font-weight:bold;vertical-align:top">{escape(label)}</td>'
+                f'<td>{escape(v).replace(chr(10), "<br>")}</td></tr>') if v else ""
+    rid = s(row.get("report_id"))
+    kind = ev.get("kind")
+    when = R.short_date(row.get("incident_date")) + (f" at {nice_time(row.get('incident_time'))}" if s(row.get("incident_time")) else "")
+    who = ", ".join(x for x in (s(row.get("reporter_name")), s(row.get("reporter_role"))) if x)
+    hurt = s(row.get("injured_who"))
+    if hurt and s(row.get("treatment")):
+        hurt += f" ({s(row.get('treatment'))})"
+    rows = tr("Report", rid) + tr("Status", row.get("status"))
+    if kind != "new":
+        rows += tr("Note", ev.get("note")) + tr("Claim number", ev.get("claim_number") or row.get("claim_number"))
+    rows += (tr("When", when) + tr("Where", row.get("location")) + tr("Kind", row.get("incident_types"))
+             + tr("Reported by", who) + tr("Someone hurt", hurt) + tr("Damage", row.get("damage")))
+    if kind == "new":
+        rows += tr("Something's missing", row.get("problems")) + tr("Files that didn't arrive", row.get("missing_files"))
+    links = []
+    if pdf_url:
+        links.append(f'<a href="{escape(pdf_url)}">Open the report PDF</a>')
+    if s(row.get("folder_link")):
+        links.append(f'<a href="{escape(s(row.get("folder_link")))}">Open its folder</a>')
+    return (f"<h3>{escape(CHAT_HEADLINES.get(kind, 'Incident report {rid}').format(rid=rid))}</h3>"
+            f'<table style="border-collapse:collapse;font-size:14px">{rows}</table><br>' + " · ".join(links))
+
+
+def post_one(payload):
+    """Asks Make to post one message. True only when Make answers that it posted."""
+    if DRY_RUN:
+        print(f"   [dry run] would post {payload['report_id']} ({payload['kind']}) to the Incident Reports chat")
+        return True
+    try:
+        r = requests.post(MAKE_HOOK, json=payload, timeout=60)
+        return r.status_code < 300 and bool((r.json() or {}).get("ok"))
+    except (requests.RequestException, ValueError, AttributeError):
+        return False
+
+
+def post_chat(g, log):
+    """Adds this run's events to chat-queue.json and, 8 AM to 6 PM Central, posts everything waiting."""
+    it = g.item(CHAT_QUEUE)
+    queue = []
+    if it and it.get("id"):
+        try:
+            queue = [x for x in json.loads(g.download(it["id"]).decode("utf-8")) if isinstance(x, dict)]
+        except Exception:
+            queue = []
+    before = json.dumps(queue)
+    queue += CHAT_EVENTS
+    del CHAT_EVENTS[:]
+    if queue and not chat_window_open():
+        print(f" Teams: {len(queue)} post(s) wait for 8 AM")
+    elif queue:
+        left = []
+        for ev in queue:
+            rid = s(ev.get("report_id"))
+            row = log.find(rid)
+            if not row:
+                print(f" Teams: {rid} isn't in the log; post dropped")
+                continue
+            pdf = g.item(*(report_folder(row) + [f"{rid}-report.pdf"])) or {}
+            payload = {"form_type": "incident_chat_notice", "report_id": rid, "kind": s(ev.get("kind")),
+                       "message_html": chat_html(row, ev, s(pdf.get("webUrl"))), "pdf_url": s(pdf.get("webUrl"))}
+            if post_one(payload):
+                print(f" Teams: posted {rid} ({payload['kind']})")
+                continue
+            ev["tries"] = int(ev.get("tries") or 0) + 1
+            if ev["tries"] >= CHAT_TRIES:
+                print(f" Teams: gave up on {rid} ({payload['kind']}) after {CHAT_TRIES} tries")
+                continue
+            print(f" Teams: couldn't post {rid} ({payload['kind']}); trying again next run")
+            left.append(ev)
+        queue = left
+    if json.dumps(queue) != before:
+        g.upload([CHAT_QUEUE], json.dumps(queue, indent=1).encode("utf-8"), "application/json")
+
+
+# ── 5. What the Hub shows ─────────────────────────────────────────────
 VIEW_FIELDS = [c for c in COLUMNS if c != "intake_file"]
 
 
@@ -753,6 +943,7 @@ def main():
     steps = (("hub notes", lambda: process_notes(g, log, results)),
              ("intake", lambda: intake(g, log, alerts)),
              ("clerk email", lambda: clerk_email(g, log, alerts)),
+             ("teams", lambda: post_chat(g, log)),
              ("hub view", lambda: write_view(g, log, results)))
     failed = False
     for name, fn in steps:

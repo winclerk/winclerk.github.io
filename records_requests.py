@@ -318,14 +318,50 @@ class Calendar:
 
 
 # ── Graph ─────────────────────────────────────────────────────────────
+# Microsoft sometimes takes minutes to answer, or answers "busy" (429/5xx). Each call is tried up to
+# GRAPH_TRIES times, waiting a little longer each time, before the run gives up (Luke, Dec 31 2026, after an
+# incident reports run failed on one slow answer). A POST (an email, a new log row) is tried again only when
+# Microsoft answered 429 or 503 (refused, so nothing was done), never after a timeout or another error, so
+# nothing is sent or added twice.
+GRAPH_TRIES = 4
+GRAPH_WAITS = (5, 20, 60)
+RETRY_STATUS = (429, 500, 502, 503, 504)
+
+
+def _retry(do, method="GET", sleep=None):
+    import time
+    sleep = sleep or time.sleep
+    safe = method.upper() != "POST"
+    for n in range(GRAPH_TRIES):
+        last = n == GRAPH_TRIES - 1
+        try:
+            r = do()
+        except (requests.Timeout, requests.ConnectionError):
+            if last or not safe:
+                raise
+            print(f"   (Microsoft didn't answer; trying again, {n + 2} of {GRAPH_TRIES})")
+            sleep(GRAPH_WAITS[min(n, len(GRAPH_WAITS) - 1)])
+            continue
+        if r.status_code in (RETRY_STATUS if safe else (429, 503)) and not last:
+            wait = GRAPH_WAITS[min(n, len(GRAPH_WAITS) - 1)]
+            try:
+                wait = max(wait, min(int(r.headers.get("Retry-After", 0)), 120))
+            except (TypeError, ValueError):
+                pass
+            print(f"   (Microsoft answered {r.status_code}; trying again, {n + 2} of {GRAPH_TRIES})")
+            sleep(wait)
+            continue
+        return r
+
+
 class Graph:
     def __init__(self):
-        r = requests.post(
+        r = _retry(lambda: requests.post(
             f"https://login.microsoftonline.com/{os.environ['AZURE_TENANT_ID']}/oauth2/v2.0/token",
             data={"client_id": os.environ["AZURE_CLIENT_ID"],
                   "client_secret": os.environ["AZURE_CLIENT_SECRET"],
                   "grant_type": "client_credentials",
-                  "scope": "https://graph.microsoft.com/.default"}, timeout=60)
+                  "scope": "https://graph.microsoft.com/.default"}, timeout=60), method="TOKEN")
         r.raise_for_status()
         self.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
@@ -333,12 +369,12 @@ class Graph:
         return f"{GRAPH}/drives/{DRIVE_ID}/root:/{path_url(*BASE, *parts)}:"
 
     def get(self, url, **kw):
-        return requests.get(url, headers=self.h, timeout=120, **kw)
+        return _retry(lambda: requests.get(url, headers=self.h, timeout=120, **kw))
 
     def send(self, method, url, **kw):
         h = dict(self.h)
         h.update(kw.pop("headers", {}))
-        return requests.request(method, url, headers=h, timeout=180, **kw)
+        return _retry(lambda: requests.request(method, url, headers=h, timeout=180, **kw), method=method)
 
     def item(self, *parts):
         r = self.get(self.path(*parts))

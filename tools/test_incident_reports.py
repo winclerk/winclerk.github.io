@@ -30,7 +30,7 @@ class FakeGraph:
     def item(self, *parts):
         v = self.files.get(tuple(parts))
         if v:
-            return dict(v)
+            return dict(v, webUrl="https://example.sharepoint.com/" + "/".join(parts))
         if any(k[:len(parts)] == tuple(parts) for k in self.files) or parts and parts[0] in (I.REPORTS,):
             return {"id": "folder", "webUrl": "https://example.sharepoint.com/" + "/".join(parts)}
         return None
@@ -181,13 +181,48 @@ check("after 30 minutes it is logged, with the missing file named",
       log2.rows and "never arrived" in log2.rows[0]["missing_files"] and log2.rows[0]["files"] == "")
 I.datetime = real
 
-# a refused report
+# a report with a missing answer is logged anyway, with its problems (Luke, Dec 31 2026)
 g3, log3, al3 = FakeGraph(), FakeLog(), []
 submission(g3, "C" * 16, "IR-20261230-12", [], fields=dict(FIELDS, description=""))
 with quiet:
     I.intake(g3, log3, al3)
-check("a report with problems goes to Rejected and the Clerk is told", not log3.rows
-      and any(k[:2] == (I.INCOMING, I.REJECTED) for k in g3.files) and al3 and al3[0][0] == "Refused")
+check("a report with a problem is logged with the problem named, and the Clerk is told",
+      log3.rows and log3.rows[0]["problems"] == "no description" and log3.rows[0]["status"] == "New"
+      and al3 and al3[0][0] == "New report")
+with quiet:
+    I.clerk_email(g3, log3, al3)
+check("the Clerk's email says what's missing", "Something&#8217;s missing" in g3.mail[-1][2] and "no description" in g3.mail[-1][2])
+g3r, log3r = FakeGraph(), FakeLog()
+submission(g3r, "R" * 16, "IR-20261230-15", [], fields=dict(FIELDS, website="http://spam"))
+with quiet:
+    I.intake(g3r, log3r, [])
+check("a robot's report is still refused", not log3r.rows and any(k[:2] == (I.INCOMING, I.REJECTED) for k in g3r.files))
+
+# Dec 31 2026: "Other" with the word damage in its text, and nothing else checked, is not a damage report
+derek = dict(FIELDS, incident_types=["Other"], type_other="Possible paint chip damage to a resident's vehicle",
+             injured_who="", injury="", treatment="", work_missed="", damage="")
+o, p = I.check_fields(derek, {"method": "typed", "name": "D"})
+check("words typed under Other don't make it a damage or injury report", p == [] and o["damage"] == "" and
+      o["incident_types"].startswith("Other: Possible paint chip damage"))
+o, p = I.check_fields(dict(derek, incident_types=["Other", "Vehicle or equipment damage"]), {"method": "typed", "name": "D"})
+check("a damage box checked still needs what was damaged", "damage checked, but nothing says what was damaged" in p)
+
+# a report an older version refused, still in Incoming/Rejected, is logged once, with no receipt
+g7, log7, al7 = FakeGraph(), FakeLog(), []
+submission(g7, "K" * 16, "IR-20261231-34", [("photo.pdf", pdf(300))], fields=derek)
+for k in [k for k in g7.files if k[0] == I.INCOMING and len(k) == 2]:
+    g7.files[(I.INCOMING, I.REJECTED, k[-1])] = g7.files.pop(k)
+g7.put([I.INCOMING, I.REJECTED, "S" * 16 + ".json"], json.dumps({"fields": dict(FIELDS, website="x"), "files": []}).encode())
+with quiet:
+    I.intake(g7, log7, al7)
+check("a report refused before is logged with its number and file", log7.rows and log7.rows[0]["report_id"] == "IR-20261231-34"
+      and log7.rows[0]["files"].startswith("01-photo.pdf") and log7.rows[0]["problems"] == "")
+check("no receipt goes out for it", not any(to == "pat@example.com" for to, _, _ in g7.mail))
+check("it moves to Processed; the robot's stays in Rejected",
+      (I.INCOMING, I.PROCESSED, "K" * 16 + ".json") in g7.files and (I.INCOMING, I.REJECTED, "S" * 16 + ".json") in g7.files)
+with quiet:
+    I.intake(g7, log7, al7)
+check("it's logged only once", len(log7.rows) == 1)
 
 # over 10 MB together (a doctored form)
 g4, log4 = FakeGraph(), FakeLog()
@@ -222,6 +257,124 @@ with quiet:
     I.process_notes(gn, lg, res)
 check("Hub notes are applied and filed in Processed", "Called Pat" in r["notes"] and not gn.children(I.NOTES)
       and len([k for k in gn.files if k[:2] == (I.NOTES, I.NOTES_DONE)]) == 2)
+
+# ── Teams: the Incident Reports chat (Luke, Dec 31 2026) ──────────────
+posted, answer = [], [True]
+def fake_post(payload):
+    posted.append(payload)
+    return answer[0]
+I.post_one = fake_post
+del I.CHAT_EVENTS[:]
+gt, lt = FakeGraph(), FakeLog()
+submission(gt, "T" * 16, "IR-20261230-40", [("scene.pdf", pdf(200))], fields=dict(FIELDS, reporter_name="Pat <b>Tester</b>"))
+os.environ["RECORDS_NOW"] = "2026-12-30 19:30"
+with quiet:
+    I.intake(gt, lt, [])
+    I.post_chat(gt, lt)
+queued = json.loads(gt.files[(I.CHAT_QUEUE,)]["data"])
+check("after 6 PM nothing is posted; the new report waits in the queue",
+      posted == [] and [q["kind"] for q in queued] == ["new"] and queued[0]["report_id"] == "IR-20261230-40")
+os.environ["RECORDS_NOW"] = "2026-12-31 07:59"
+with quiet:
+    I.post_chat(gt, lt)
+check("before 8 AM it still waits", posted == [])
+os.environ["RECORDS_NOW"] = "2026-12-31 08:20"
+with quiet:
+    I.post_chat(gt, lt)
+pl = posted[0] if posted else {}
+check("at 8:20 AM it's posted and the queue is empty",
+      len(posted) == 1 and json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+check("the post goes to Make's incident chat route with the PDF's link",
+      pl.get("form_type") == "incident_chat_notice" and pl.get("kind") == "new"
+      and pl.get("pdf_url", "").endswith("IR-20261230-40-report.pdf") and "Open the report PDF" in pl.get("message_html", ""))
+check("the post says what happened, who reported it and who was hurt, with names escaped",
+      "New incident report IR-20261230-40" in pl.get("message_html", "") and "Fire station bay 2" in pl["message_html"]
+      and "Pat &lt;b&gt;Tester&lt;/b&gt;" in pl["message_html"] and "<b>Tester" not in pl["message_html"]
+      and "Me (First aid at the scene)" in pl["message_html"])
+check("the Teams post doesn't mention the Clerk Hub (Luke, Dec 31 2026)", "Clerk Hub" not in pl["message_html"]
+      and I.HUB_URL not in pl["message_html"])
+
+# a Hub change remakes the PDF and is posted
+row_t = lt.find("IR-20261230-40")
+pdf_path = (I.REPORTS, "2026", "IR-20261230-40", "IR-20261230-40-report.pdf")
+first_pdf = gt.files[pdf_path]["data"]
+gt.put([I.NOTES, "note-IR-20261230-40-1798650000001.json"],
+       json.dumps({"kind": "closed", "claim_number": "WC-77", "note": "Sent to the agent"}).encode())
+gt.put([I.NOTES, "note-IR-20261230-40-1798650000002.json"], json.dumps({"kind": "note", "note": ""}).encode())
+with quiet:
+    I.process_notes(gt, lt, [])
+check("closing it remakes the report PDF", gt.files[pdf_path]["data"] != first_pdf)
+check("a note that changed nothing isn't posted", [e["kind"] for e in I.CHAT_EVENTS] == ["closed"])
+answer[0] = False
+with quiet:
+    I.post_chat(gt, lt)
+q = json.loads(gt.files[(I.CHAT_QUEUE,)]["data"])
+check("if Make doesn't answer, the post stays in the queue for the next run", len(q) == 1 and q[0]["tries"] == 1)
+answer[0] = True
+with quiet:
+    I.post_chat(gt, lt)
+pl = posted[-1]
+check("the next run posts the closing with its note and claim number",
+      pl["kind"] == "closed" and "Incident report IR-20261230-40 closed" in pl["message_html"]
+      and "Sent to the agent" in pl["message_html"] and "WC-77" in pl["message_html"] and "Closed" in pl["message_html"]
+      and json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+answer[0] = False
+I.CHAT_EVENTS.append({"kind": "reviewed", "report_id": "IR-20261230-40", "at": "x", "note": "", "claim_number": ""})
+with quiet:
+    for _ in range(I.CHAT_TRIES):
+        I.post_chat(gt, lt)
+check("a post Make keeps refusing is dropped after its last try", json.loads(gt.files[(I.CHAT_QUEUE,)]["data"]) == [])
+answer[0] = True
+check("the report PDF shows its status and notes", b"%PDF-" == I.report_pdf(dict(row_t))[:5])
+os.environ["RECORDS_NOW"] = "2026-12-30 11:00"
+del I.CHAT_EVENTS[:]
+
+# ── Microsoft slow or busy: calls are tried again (Luke, Dec 31 2026) ─
+import requests as _rq
+R = I.R
+class Resp:
+    def __init__(self, code, headers=None):
+        self.status_code, self.headers = code, headers or {}
+def calls(seq):
+    seq, log = list(seq), []
+    def do():
+        log.append(1)
+        x = seq.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        return Resp(x)
+    return do, log
+nosleep = lambda s: None
+with quiet:
+    do, n = calls([_rq.Timeout(), _rq.Timeout(), 200])
+    ok = R._retry(do, "GET", nosleep).status_code == 200
+check("a read that times out is tried again until it works", ok and len(n) == 3)
+with quiet:
+    do, n = calls([503, 429, 200])
+    ok = R._retry(do, "PUT", nosleep).status_code == 200
+check("a busy answer (503, 429) is tried again", ok and len(n) == 3)
+with quiet:
+    do, n = calls([_rq.Timeout(), 200])
+    try:
+        R._retry(do, "POST", nosleep); raised = False
+    except _rq.Timeout:
+        raised = True
+check("a POST that timed out isn't sent again (it may have gone through)", raised and len(n) == 1)
+with quiet:
+    do, n = calls([503, 202])
+    ok = R._retry(do, "POST", nosleep).status_code == 202
+check("a POST Microsoft refused as busy is sent again", ok and len(n) == 2)
+with quiet:
+    do, n = calls([_rq.Timeout()] * R.GRAPH_TRIES)
+    try:
+        R._retry(do, "GET", nosleep); raised = False
+    except _rq.Timeout:
+        raised = True
+check("after its last try the run stops as before", raised and len(n) == R.GRAPH_TRIES)
+with quiet:
+    do, n = calls([500] * R.GRAPH_TRIES)
+    last = R._retry(do, "GET", nosleep)
+check("a call still failing after its last try returns Microsoft's answer", last.status_code == 500 and len(n) == R.GRAPH_TRIES)
 
 # ── the browser test's own calls, if given ────────────────────────────
 if len(sys.argv) > 1:
