@@ -391,5 +391,40 @@ if len(sys.argv) > 1:
     check("the browser's own report is logged with all its files", rr and rr["missing_files"] == "" and rr["files"].count(";") == 3)
     print("   files:", rr.get("files"))
 
+# ── paper reports and added files (Jan 2, 2027) ─────────────────────
+gp = FakeGraph(); lp = FakeLog()
+I.CHAT_EVENTS.clear()
+gp.put([I.NOTES, "paper-IR-20261230-41-1798880000000.pdf"], pdf(100))
+gp.put([I.NOTES, "note-IR-20261230-41-1798880000001.json"], json.dumps({"kind": "paper", "report_id": "IR-20261230-41", "received": "2026-12-30",
+       "scan": "paper-IR-20261230-41-1798880000000.pdf", "scan_key": "IR-20261230-41",
+       "fields": {"reporter_name": "Pat Paper", "reporter_role": "Volunteer", "incident_date": "2026-12-29", "location": "Town Hall",
+                  "incident_types": ["Near miss or safety concern"], "description": ""}}).encode())
+res = []
+with quiet:
+    I.process_notes(gp, lp, res)
+pr = lp.find("IR-20261230-41")
+check("paper report logged from the Hub with its scan", pr and pr["source"] == "Paper" and pr["signed_how"] == "Paper"
+      and pr["description"] == "See the paper report." and (I.REPORTS, "2026", "IR-20261230-41", "IR-20261230-41-paper-report.pdf") in gp.files)
+check("paper report: result, Teams post and PDF", res and res[0]["result"].startswith("Paper report logged") and I.CHAT_EVENTS and I.CHAT_EVENTS[-1]["kind"] == "new"
+      and (I.REPORTS, "2026", "IR-20261230-41", "IR-20261230-41-report.pdf") in gp.files)
+check("paper report: scan and note are out of Hub notes", not gp.children(I.NOTES))
+gp.put([I.NOTES, "note-IR-20261230-42-1798880000002.json"], json.dumps({"kind": "paper", "report_id": "IR-20261230-42", "fields": {"reporter_name": "X"}}).encode())
+res = []
+with quiet:
+    I.process_notes(gp, lp, res)
+check("paper report without a role and date isn't logged", res[0]["result"].startswith("Not logged") and not lp.find("IR-20261230-42"))
+gp.put([I.NOTES, "paper-IR-20261230-41-1798880000003.jpg"], b"\xff\xd8\xff" + b"y" * 40)
+gp.put([I.NOTES, "note-IR-20261230-41-1798880000004.json"], json.dumps({"kind": "scan", "scan": "paper-IR-20261230-41-1798880000003.jpg", "scan_key": "IR-20261230-41"}).encode())
+res = []
+with quiet:
+    I.process_notes(gp, lp, res)
+check("a file added to a report goes in its folder", res[0]["result"] == "Scan added." and (I.REPORTS, "2026", "IR-20261230-41", "IR-20261230-41-added.jpg") in gp.files
+      and "File added in the Clerk Hub" in pr["notes"])
+gp.put([I.NOTES, "paper-IR-20261230-41-1798880000005.pdf.p1of2"], b"%PDF")
+gp.put([I.NOTES, "note-IR-20261230-41-1798880000006.json"], json.dumps({"kind": "note", "note": "ok"}).encode())
+with quiet:
+    I.process_notes(gp, lp, [])
+check("a piece waiting for the rest stays in Hub notes", (I.NOTES, "paper-IR-20261230-41-1798880000005.pdf.p1of2") in gp.files)
+
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

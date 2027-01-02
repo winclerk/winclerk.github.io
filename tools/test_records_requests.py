@@ -297,6 +297,31 @@ check("Hub log: 'Online' isn't a Hub source", res[-1]["result"].startswith("refu
 quiet(R.confirmations, g8, reg8, {"test_mode": True}, [])
 check("Hub log: received email when checked", e and e["confirmation_sent"].startswith("Test ") and len(g8.mail) == 1)
 
+# ── paper request scan (Jan 2, 2027) ─────────────────────────────────
+import hashlib as _h
+g10 = FakeGraph(); reg10 = FakeRegister(g10)
+scan = b"%PDF-1.4 paper request scan"
+g10.put([R.UPLOADS, "upload-RR-20270104-11-1798200000100-1-1.part"], scan[:10])
+g10.put([R.UPLOADS, "upload-RR-20270104-11-1798200000100-1-2.part"], scan[10:])
+note(g10, "RR-20270104-11", {"kind": "log", "request_id": "RR-20270104-11", "source": "Paper", "received": "2027-01-04",
+     "send_confirmation": False, "fields": {"contact_name": "Sam Sample", "contact_method": "None", "record_types": ["Tax roll and assessments"],
+     "date_start": "2026-01-01", "date_end": "2026-12-31", "delivery": ["Printed copy, mailed"]},
+     "scan_files": [{"name": "request.pdf", "size": len(scan), "sha256": _h.sha256(scan).hexdigest(),
+                     "parts": ["upload-RR-20270104-11-1798200000100-1-1.part", "upload-RR-20270104-11-1798200000100-1-2.part"]}]}, t="1798200000101")
+res, _ = run_notes(g10, reg10)
+r10 = reg10.find("RR-20270104-11")
+saved = g10.files.get((R.FILES, "2027", "RR-20270104-11", "Paper request - request.pdf"))
+check("Hub log with a scan: request logged and the scan kept in Request files", r10 and saved and saved["data"] == scan)
+check("Hub log with a scan: the pieces are removed", not any(k[0] == R.UPLOADS for k in g10.files))
+check("Hub log with a scan: result and note say so", "scan saved" in res[-1]["result"] and "Scan of the paper request" in r10["notes"])
+g11 = FakeGraph(); reg11 = FakeRegister(g11)
+note(g11, "RR-20270104-12", {"kind": "log", "request_id": "RR-20270104-12", "source": "Mail", "received": "2027-01-04",
+     "send_confirmation": False, "fields": {"contact_name": "", "contact_method": "None", "record_types": ["Tax roll and assessments"],
+     "date_start": "2026-01-01", "date_end": "2026-12-31", "delivery": ["Printed copy, mailed"]},
+     "scan_files": [{"name": "r.pdf", "size": 5, "parts": ["upload-RR-20270104-12-1-1-1.part"]}]}, t="1798200000102")
+res, _ = run_notes(g11, reg11)
+check("Hub log: a scan whose pieces haven't arrived waits for the next run", not res and reg11.find("RR-20270104-12") is None)
+
 # ── overdue ──────────────────────────────────────────────────────────
 at("2027-01-20 09:00"); al = []
 quiet(R.overdue, g8, reg8, CAL, al)
