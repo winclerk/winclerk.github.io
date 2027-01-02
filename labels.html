@@ -9,9 +9,10 @@
   Address label printer for the Clerk Hub (Dec 31, 2026).
   Luke (Dec 31): the office printer can't take 9 x 13 clasp envelopes, so those addresses print on
   address labels instead, with a picker to choose which label on the sheet to start from, so a partly
-  used sheet gets used up. Sheet (Luke): standard Avery 1 x 2 5/8 in address labels.
-    Layout used here: Avery 5160 / 8160 / 5260 / 5960 family, letter paper, 30 labels a sheet,
-    3 across and 10 down, 1/2 in top and bottom margin, 3/16 in side margin, 1/8 in between columns.
+  used sheet gets used up. Sheet (Luke, Jan 2 2027, from the box): 2 x 4 in shipping labels, 10 a sheet
+    ("10-UP", Avery 5163 size). Layout used here: letter paper, 2 across and 5 down, 1/2 in top and
+    bottom margin, 5/32 in side margin, 3/16 in between columns, no gap between rows.
+    (Dec 31 2026 the page was built for 1 x 2 5/8 in labels, 30 a sheet; Luke's sheets have 10.)
     If the office sheet is laid out differently, change SHEET below.
   The Hub's "Print address label" links open this page with the address after "#", for example
     labels.html#to=Jane%20Doe%0A123%20Main%20St%0AWinchester%2C%20WI%2054557
@@ -57,9 +58,9 @@ button.ghost:hover { background: var(--tint); }
 .note { margin: 0; font-size: 14px; color: var(--deep); }
 .note:empty { display: none; }
 
-/* the picker: one button per label, laid out like the sheet (3 across, 10 down) */
-.picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; max-width: 330px; }
-.picker label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 32px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+/* the picker: one button per label, laid out like the sheet (columns set from SHEET in the script) */
+.picker { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; max-width: 330px; }
+.picker label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 15px; color: var(--muted); cursor: pointer; user-select: none; }
 .picker input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .picker label.used { background: repeating-linear-gradient(135deg, #eef1f1 0 6px, #e2e7e7 6px 12px); color: #8a9494; }
 .picker label.fill { background: var(--tint); border-color: var(--teal); color: var(--teal); font-weight: 500; }
@@ -79,10 +80,10 @@ button.ghost:hover { background: var(--tint); }
 /* the sheets themselves, drawn at their real size and scaled down on screen */
 .sheets { transform-origin: 0 0; display: grid; gap: 24px; width: 8.5in; }
 .sheet { position: relative; width: 8.5in; height: 11in; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.08); }
-.lab { position: absolute; display: flex; align-items: center; justify-content: center; padding: .06in .14in; border: 1px dashed #d5dddc; border-radius: .08in; overflow: hidden;
+.lab { position: absolute; display: flex; align-items: center; justify-content: center; padding: .16in .28in; border: 1px dashed #d5dddc; border-radius: .12in; overflow: hidden;
        color: var(--teal); font-family: Electrolize, "Segoe UI", sans-serif; }
 .lab.used { background: repeating-linear-gradient(135deg, #f3f5f5 0 8px, #eaeeee 8px 16px); }
-.lab div { line-height: 1.18; white-space: pre; text-align: left; font-size: 10.5pt; }
+.lab div { line-height: 1.25; white-space: pre; text-align: left; font-size: 16pt; }
 .center .lab div { text-align: center; }
 
 @media print {
@@ -101,7 +102,7 @@ button.ghost:hover { background: var(--tint); }
 <header><h1>Print address labels</h1></header>
 <main>
   <form id="f" autocomplete="off">
-    <p class="sheetinfo"><b>Label sheet:</b> Avery 1 × 2⅝ in address labels (5160 size), 30 on a letter sheet, 3 across and 10 down.</p>
+    <p class="sheetinfo"><b>Label sheet:</b> 2 × 4 in shipping labels (Avery 5163 size), 10 on a letter sheet, 2 across and 5 down.</p>
     <div>
       <label class="top" for="to">Addresses</label>
       <textarea id="to" rows="6" spellcheck="false" aria-describedby="toHint"></textarea>
@@ -109,7 +110,7 @@ button.ghost:hover { background: var(--tint); }
     </div>
     <div>
       <label class="top" for="copies">Copies of each address</label>
-      <input type="number" id="copies" min="1" max="30" value="1" inputmode="numeric">
+      <input type="number" id="copies" min="1" max="50" value="1" inputmode="numeric">
     </div>
     <fieldset>
       <legend id="pickLegend">Start at label</legend>
@@ -139,8 +140,8 @@ button.ghost:hover { background: var(--tint); }
 </main>
 <script>
 {
-/* Avery 5160 family (1 x 2 5/8 in, 30 per letter sheet). All sizes in inches. */
-const SHEET = { cols: 3, rows: 10, w: 2.625, h: 1, top: 0.5, left: 0.1875, gapX: 0.125, gapY: 0 };
+/* 2 x 4 in labels, 10 per letter sheet (Avery 5163 size). All sizes in inches. */
+const SHEET = { cols: 2, rows: 5, w: 4, h: 2, top: 0.5, left: 0.15625, gapX: 0.1875, gapY: 0 };
 const PER = SHEET.cols * SHEET.rows;
 const $ = id => document.getElementById(id);
 const ta = $("to"), copies = $("copies"), picker = $("picker"), sheets = $("sheets"), stage = $("stage");
@@ -181,6 +182,7 @@ function fromHash(){
 
 /* picker: radio buttons in a 3 x 10 grid, numbered across each row like the sheet */
 function buildPicker(){
+  picker.style.setProperty("--cols", SHEET.cols);
   for(let i = 1; i <= PER; i++){
     const r = Math.ceil(i / SHEET.cols), c = (i - 1) % SHEET.cols + 1;
     const lab = document.createElement("label"); lab.id = "pick-" + i;
@@ -276,7 +278,7 @@ $("f").addEventListener("submit", async ev => {
   const list = labelsToPrint();
   if(!list.length){ msg.textContent = "Enter a name and address first."; ta.focus(); return; }
   msg.textContent = "";
-  try { await document.fonts.load("10.5pt Electrolize"); await document.fonts.ready; } catch(e){}
+  try { await document.fonts.load("16pt Electrolize"); await document.fonts.ready; } catch(e){}
   draw();
   window.print();
   /* remember where this print ended, so the next one can start on the next empty label */
