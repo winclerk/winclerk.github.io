@@ -1,4 +1,4 @@
-"""Read-only (Jan 2 re-run): saves the website's pages and posts (rendered content) and the
+"""Read-only (Jan 2 re-run 2): saves the website's pages and posts (rendered content) and the
 home page, then prints them (base64) to the log. Changes nothing."""
 import base64, io, json, tarfile, time, urllib.request
 SITE = "https://winchesterwi.com"
