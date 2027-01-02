@@ -25,7 +25,7 @@
   display:flex;gap:14px;align-items:center;background:var(--surface,#fff);border:1px solid var(--gold,#A59664);
   border-radius:10px;padding:12px 14px;font:14px/1.45 var(--ui,"Segoe UI",system-ui,sans-serif);color:var(--ink,#1E2B2B)}
 .sh-note p{margin:0}
-/* Claude-only parts of the Hub: the workflow Run tiles and Ask Claude */
-html.staff-hub #grid, html.staff-hub #grid + p.help, html.staff-hub .rr-ai-btn,
+/* Claude-only parts of the Hub: the workflow Run tiles, Ask Claude (records requests, fire and street signs) and Sync now */
+html.staff-hub #grid, html.staff-hub #grid + p.help, html.staff-hub .rr-ai-btn, html.staff-hub button.fs-ai, html.staff-hub .fs-aibox,
 html.staff-hub #syncNowBtn{display:none !important}
 @media print{.sh-chip,.sh-note,.sh-gate{display:none !important}}

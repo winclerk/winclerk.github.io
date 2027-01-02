@@ -127,9 +127,12 @@ function accTodos(A){
   if(c.waiting.length){
     const needs = [...new Set(c.waiting.flatMap(r => A.needs(r)))];
     const what = needs.length === 1 ? needs[0] : needs.length === 2 ? needs.join(" or ") : "payment or validations";
-    out.push({ id:"acc-wait", level:"teal", tag:"To do", sort:52, strong:plural(c.waiting.length, "Short Term Rental permit application"),
+    out.push({ id:"acc-wait", level:"teal", tag:"To do", sort:52, strong:plural(c.waiting.length, "Short Term Rental license application"),
                rest:(c.waiting.length === 1 ? " is" : " are") + " waiting on " + what + ".", go:"Open Licenses", to });
   }
+  if(c.mail && c.mail.length)
+    out.push({ id:"acc-mail", level:"teal", tag:"To do", sort:53, strong:plural(c.mail.length, "Short Term Rental license"),
+               rest:" to print and mail.", go:"Open Licenses", to });
   return out;
 }
 function noticeTodos(C, today){
@@ -164,6 +167,21 @@ function recordTodos(R){
       strong:"Records request " + r.request_id, rest:" from " + name + (st.level === "red" ? " is due today or past its date." : " is due " + shortDate(new Date(st.due + "T12:00:00")) + "."),
       go:"Open requests", to:{ tab:"records" } });
   }
+  return out;
+}
+function signTodos(S){
+  // Fire and street signs (Jan 1, 2027): one row per kind of work, not one per sign
+  const out = [], t = S.todo(), to = { tab:"signs" };
+  if(!S.fs.view) return out;
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  if(t.kyle) out.push({ id:"fs-kyle", level:"teal", tag:"To do", sort:54, strong:plural(t.kyle, "email") + " from Kyle Larson",
+                        rest:" to look at for new signs.", go:"Open signs", to });
+  if(t.county) out.push({ id:"fs-county", level:"teal", tag:"To do", sort:55, strong:plural(t.county, "installed sign"),
+                          rest:" to tell the county about.", go:"Open signs", to });
+  if(t.fee) out.push({ id:"fs-fee", level:"teal", tag:"To do", sort:56, strong:plural(t.fee, "fire number sign"),
+                       rest:" with the fee not paid yet.", go:"Open signs", to });
+  if(t.order) out.push({ id:"fs-order", level:"teal", tag:"To do", sort:57, strong:plural(t.order, "sign"),
+                         rest:" for the next Lange order.", go:"Open signs", to });
   return out;
 }
 function incidentTodos(N){
@@ -255,13 +273,15 @@ function gather(now){
   safe("licenses", L && L.st && L.st.rows, () => dogTodos(L, now));
   safe("operator's licenses", O && O.st && (O.st.rows || O.st.setup), () => opTodos(O));
   const AC = window.__accTest;
-  safe("Short Term Rental permits", AC && AC.st && (AC.st.rows || AC.st.setup), () => accTodos(AC));
+  safe("Short Term Rental licenses", AC && AC.st && (AC.st.rows || AC.st.setup), () => accTodos(AC));
   safe("agendas", A && A.ag && A.ag.agendas, () => agendaTodos(A, today));
   safe("agenda lists", I && I.ai && I.ai.data, () => itemTodos(I));
   safe("notices", C && C.dueItems, () => noticeTodos(C, today));
   safe("office closure", K && K.oc && K.oc.loaded, () => closureTodos(K, now));
   safe("records requests", R && R.rr && (R.rr.view || R.rr.err || !R.rr.mcp), () => recordTodos(R));
   safe("incident reports", N && N.ir && (N.ir.view || N.ir.err || !N.ir.mcp), () => incidentTodos(N));
+  const FSG = window.__fsTest;
+  safe("fire and street signs", FSG && FSG.fs && (FSG.fs.view || FSG.fs.err || !FSG.fs.mcp), () => signTodos(FSG));
   const lights = lightsOnPage(); const checked = !!($("#sumWhen") && $("#sumWhen").textContent);
   safe("system status", checked, () => statusTodos(lights, failedOnPage()));
   let dog = null, op = null, up = [], rec = null, left = null;
@@ -444,6 +464,7 @@ function homeShowing(){ const p = $("#panel-hub"); return !p || !p.hidden; }
   window.addEventListener("wch-lic-count", () => render());
   window.addEventListener("wch-records-count", () => render());
   window.addEventListener("wch-incidents-count", () => render());
+  window.addEventListener("wch-signs-count", () => render());
   document.addEventListener("hubtab", e => { if(e.detail === "hub") render(); });
   document.addEventListener("visibilitychange", () => { if(!document.hidden) render(); });
   setInterval(() => { if(!document.hidden && homeShowing()) render(); }, DB.everyMs);

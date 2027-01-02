@@ -1,6 +1,6 @@
 {
-/* ======================================================= Licenses tab: Short Term Rental permits
-   (called accommodations permits until Dec 31, 2026; the register sheet and the code keys keep that name)
+/* ======================================================= Licenses tab: Short Term Rental licenses
+   (called accommodations permits until Dec 31, 2026, then license in place of permit and authorization; the register sheet and the code keys keep that name)
    Shows the Accommodations sheet of License Register.xlsx (Records Archive > Permits > 2026 and Newer),
    which licenses.py on GitHub keeps, the same way oplicenses.js shows operator's licenses (Luke, Dec 31, 2026:
    "yes" to an Accommodations section in line with dog and operator's licenses). The hub never edits the register.
@@ -9,9 +9,10 @@
    starts alongside it (workflow_run, requested). licenses.py applies the note, issues the permit once it's paid
    and both the Clerk and Treasurer validations are recorded (authorization number like 2027-01), emails the owner
    the approved form, and files the note in Requests/Processed with its result ("done: ...", "refused: ...").
-   Notes: mark-paid (payment_type Cash / Check / QuickBooks, payment_date, check_number),
+   Notes: mark-paid (payment_type Cash / Check, payment_date, check_number),
           check-done (check clerk_validated or treasurer_validated, date, initials),
           resend (email the approved form again), remake (make the approved form again, from Find an issued permit),
+          mailed (date): the formal copy was mailed (Dec 31, 2026: To mail, like the dog section's hand-over).
           paper-application (fields, received, scan, files): a paper form typed in with "Paper application".
           It has no signature or certification: the owner signed the paper, and its scan is kept as the application.
    The Licenses tab's badge adds the count here (event "wch-lic-count" with type "accommodations"). */
@@ -41,9 +42,11 @@ const ACC = {
 };
 const OPL = ACC;   // the reading and saving code below is shared with oplicenses.js
 const PENDING_KEY = "wchAccPending", IDS_KEY = "wchAccIds";
-const ID_RE = /^ACC-(?:\d{8}-(?:\d{2,3}|[A-Z0-9]{4})|\d{6}-(?:\d{2,3}|[A-Z]{2}))$/;  // ACC-20261227-07, or the older ACC-20261218-AB12
-const ROW_START = /^ACC-[A-Za-z0-9-]+\t/;
-const PAY = [["Cash", "Cash"], ["Check", "Check"], ["QuickBooks", "QuickBooks (online)"]];
+// STR-261231-07 from Dec 31, 2026 (Luke: "STR-xxxxxx-xx instead of ACC"); the older ACC-20261227-07 and ACC-20261218-AB12 stay valid
+const ID_RE = /^(?:STR-\d{6}-\d{2,3}|ACC-(?:\d{8}-(?:\d{2,3}|[A-Z0-9]{4})|\d{6}-(?:\d{2,3}|[A-Z]{2})))$/;
+const ROW_START = /^(?:STR|ACC)-[A-Za-z0-9-]+\t/;
+// No online payment for anything Short Term Rental (Luke, Dec 31, 2026): cash or check, mailed or dropped off.
+const PAY = [["Cash", "Cash"], ["Check", "Check"]];
 
 const $ = (s, root=document) => root.querySelector(s);
 function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
@@ -184,6 +187,7 @@ function applied(p, r){
   if(p.kind === "contacted") return plain(r.contacted).split("; ").includes(p.entry);
   if(p.kind === "ready-email") return !!plain(r.ready_email_sent) && plain(r.ready_email_sent) !== "Queued" && plain(r.ready_email_sent) !== p.sentBefore;
   if(p.kind === "handed-over") return !!plain(r.handed_over);
+  if(p.kind === "mailed") return !!plain(r.mailed);
   if(p.kind === "paper-application") return true;    // the row is there
   return false;
 }
@@ -251,13 +255,14 @@ function needs(r){
 const pkey = (id, kind, check) => id + ":" + kind + (kind === "check-done" && check ? ":" + check : "");
 function pendingFor(r, kind, check){ const p = st.pending[pkey(r.application_id, kind, check)]; return p && !p.result ? p : null; }
 function classify(){
-  const out = { waiting:[], issuing:[], recent:[] };
+  const out = { waiting:[], issuing:[], mail:[], recent:[] };
   const cutoff = Date.now() - ACC.recentDays * 86400000;
   for(const r of st.rows || []){
     if(closed(r)) continue;
     if(issued(r)){
       const d = parseDate(r.issued_date);
       if(!plain(r.license_sent) || pendingFor(r, "resend")) out.issuing.push(r);
+      else if(!plain(r.mailed) && !pendingFor(r, "mailed")) out.mail.push(r);   // the formal copy still to print and mail
       else if(!d || d.getTime() >= cutoff) out.recent.push(r);
       continue;
     }
@@ -270,7 +275,7 @@ function classify(){
 function meta(r){
   const m = el("p", "lic-meta");
   const add = (label, val) => { if(!val) return; const s = el("span"); s.append(label ? label + " " : "", el("b", null, val)); m.append(s); };
-  add("", r.application_id); add("Applied", dayText(r.submitted)); add("Fee", money(r.fee)); add("Permit year", period(r));
+  add("", r.application_id); add("Applied", dayText(r.submitted)); add("Fee", money(r.fee)); add("License year", period(r));
   if(plain(r.application_type)) add("", plain(r.application_type));
   if(plain(r.authorization_number)) add("No.", plain(r.authorization_number));
   if(low(r.source) === "paper") add("", "Paper");
@@ -301,7 +306,7 @@ function chips(r){
 }
 function pendingLine(r){
   const lines = [];
-  const keys = ["mark-paid", "resend"].map(k => pkey(r.application_id, k))
+  const keys = ["mark-paid", "resend", "mailed"].map(k => pkey(r.application_id, k))
     .concat(ACC.checks.map(([c]) => pkey(r.application_id, "check-done", c)));
   for(const k of keys){
     const p = st.pending[k]; if(!p) continue;
@@ -433,10 +438,71 @@ function issuingCard(r){
   const c = el("article", "lic-card"); c.id = "acccard-" + id;
   const top = el("div", "lic-top"); top.append(who(r)); c.append(top, meta(r), chips(r));
   const bad = pendingLine(r);
-  if(!bad.length) c.append(el("p", "msg", issued(r) ? "Approved. The form is being emailed to the owner on the license run." : "Paid and both validations recorded. The next license run gives it an authorization number and emails the owner the approved form."));
+  if(!bad.length) c.append(el("p", "msg", issued(r) ? "Approved. The license and the approved form are being emailed to the owner on the license run." : "Paid and both validations recorded. The next license run gives it a license number and emails the owner the approved form."));
   for(const [cls, t] of bad) c.append(el("p", "msg " + cls, t));
   c.append(msgEl(id));
   return c;
+}
+/* ---------- To mail: the formal copy, like the dog section's hand-over cards (Luke, Dec 31, 2026) ----------
+   After the license is emailed, it waits here until the Clerk prints it, stamps the Town seal in the blank space
+   at the bottom left, mails it, and records the date ("mailed" note; licenses.py fills the mailed column). */
+function licenseUrl(r){ return https(r.license_pdf) || ""; }
+function mailCard(r){
+  const id = r.application_id, key = "mailed-" + id;
+  const c = el("article", "lic-card"); c.id = "accmail-" + id;
+  const top = el("div", "lic-top"); top.append(who(r)); c.append(top, meta(r));
+  const f = el("div", "lic-flags"); const chip = (t, k) => f.append(el("span", "chip" + (k ? " " + k : ""), t));
+  chip("Emailed " + dayText(r.license_sent), "ok");
+  const addr = plain(r.owner_mailing);
+  chip(addr ? "Mail to " + [plain(r.owner_name), addr].filter(Boolean).join(", ") : "No mailing address on the application", addr ? null : "warn");
+  c.append(f);
+  if(st.open[key]) c.append(mailedForm(r));
+  else {
+    const acts = el("div", "lic-acts");
+    const u = licenseUrl(r);
+    if(u){ const pl = linkBtn(u, "Print license ↗"); pl.id = "accprint-" + id; acts.append(pl); }
+    if(window.wchEnvelope && addr) acts.append(window.wchEnvelope.link({ size:"9x13", name:plain(r.owner_name), address:window.wchEnvelope.split(addr) }));   // envelope.js: 9 x 13 clasp
+    const b = el("button", null, "Mark as mailed…"); b.type = "button"; b.id = "accmailedbtn-" + id; b.disabled = !st.mcp;
+    b.addEventListener("click", () => { st.open[key] = true; delete st.msgs[id]; render(); });
+    acts.append(b); c.append(acts);
+    if(!u) c.append(el("p", "msg warn", "The license PDF link isn't in the register yet. Use Reprint license to make it again, then Refresh."));
+    else c.append(el("p", "lic-text", "Print on letter paper, landscape, and stamp the Town seal in the blank space at the bottom left."));
+  }
+  for(const [cls, t] of pendingLine(r)) c.append(el("p", "msg " + cls, t));
+  c.append(msgEl(id));
+  return c;
+}
+function mailedForm(r){
+  const id = r.application_id, key = "mailed-" + id;
+  if(st.forms[key]) return st.forms[key];
+  const box = el("form", "lic-pay"); box.noValidate = true; box.setAttribute("aria-label", "Mark as mailed for " + (plain(r.property_name) || id));
+  const row = el("div", "row");
+  const dF = el("label", "field"); dF.append(el("span", null, "Date mailed"));
+  const dt = el("input"); dt.type = "date"; dt.value = todayISO(); dt.max = todayISO(); dt.id = "accmailed-date-" + id; dF.append(dt);
+  row.append(dF);
+  const err = el("p", "err"); err.setAttribute("role", "alert"); err.hidden = true;
+  const acts = el("div", "lic-acts");
+  const go = el("button", null, "Record mailed"); go.type = "submit";
+  const no = el("button", "ghost", "Cancel"); no.type = "button";
+  acts.append(go, no); box.append(row, err, acts);
+  no.addEventListener("click", () => { delete st.open[key]; delete st.forms[key]; render(); focusId("accmailedbtn-" + id); });
+  box.addEventListener("submit", async e => {
+    e.preventDefault();
+    const d = dt.value;
+    let problem = "";
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) problem = "Enter the date.";
+    else if(d > todayISO()) problem = "The date can't be in the future.";
+    if(problem){ err.textContent = problem; err.hidden = false; dt.focus(); return; }
+    err.hidden = true; go.disabled = no.disabled = true; go.textContent = "Saving…";
+    const res = await sendNote("mailed", r, { date:d });
+    go.disabled = no.disabled = false; go.textContent = "Record mailed";
+    if(!res.ok){ err.textContent = res.why; err.hidden = false; return; }
+    delete st.open[key]; delete st.forms[key];
+    st.msgs[id] = { cls:"ok", text:"Saved. The register updates within a few minutes." };
+    render(); schedule(); focusId("acc-" + id);
+  });
+  setTimeout(() => { if(box.isConnected) dt.focus(); }, 0);
+  st.forms[key] = box; return box;
 }
 function recentList(rows){
   const d = el("details", "lic-recent"); d.append(el("summary", null, "Recently approved (" + rows.length + ")"));
@@ -445,7 +511,8 @@ function recentList(rows){
     const id = r.application_id, key = "resend-" + id;
     const li = el("li");
     li.append(el("span", "grow", [plain(r.authorization_number), plain(r.property_name), plain(r.owner_name)].filter(Boolean).join(" · ")),
-              el("span", "help", "Approved " + dayText(r.issued_date) + (plain(r.expires) ? " · ends " + dayText(r.expires) : "")));
+              el("span", "help", "Approved " + dayText(r.issued_date) + (plain(r.mailed) ? " · " + plain(r.mailed).replace(/(\d{4}-\d{2}-\d{2})$/, (m) => dayText(m)) : "") + (plain(r.expires) ? " · ends " + dayText(r.expires) : "")));
+    const lu = licenseUrl(r); if(lu){ const a = el("a", null, "License ↗"); a.href = lu; a.target = "_blank"; a.rel = "noopener"; li.append(a); }
     const u = https(r.issued_pdf); if(u){ const a = el("a", null, "Approved form ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener"; li.append(a); }
     const to = plain(r.owner_email), canResend = /@/.test(to) && plain(r.license_sent);
     if(canResend && st.confirm[key]){
@@ -473,8 +540,8 @@ function recentList(rows){
 }
 /* ---------- paper applications ---------- */
 function paperId(received){
-  // ACC-YYYYMMDD-NN, the same shape the website form makes (two digits at the end, Luke, Dec 27 2026)
-  const head = "ACC-" + received.replace(/-/g, "") + "-";
+  // STR-YYMMDD-NN, the same shape the website form makes (Luke, Dec 31 2026; two digits at the end, Dec 27 2026)
+  const head = "STR-" + received.slice(2, 4) + received.slice(5, 7) + received.slice(8, 10) + "-";
   const taken = new Set((st.rows || []).map(r => r.application_id).concat(Object.values(st.pending).map(p => p.id)));
   const free = [];
   for(let n = 0; n < 100; n++){ const id = head + String(n).padStart(2, "0"); if(!taken.has(id)) free.push(id); }
@@ -562,7 +629,7 @@ function paperForm(){
   const r1 = el("div", "row");
   const recF = text("received", "Date the office received it", 10, false, "date"); inp.received.value = todayISO(); inp.received.max = todayISO();
   r1.append(recF);
-  const kind = radios("application_type", "New permit or renewal", ["New", "Renewal"]);
+  const kind = radios("application_type", "New license or renewal", ["New", "Renewal"]);
   const r2 = el("div", "row");
   r2.append(text("property_name", "Name of property to be rented", 120), text("property_address", "Physical address of rental property", 200));
   const r3 = el("div", "row");
@@ -580,7 +647,7 @@ function paperForm(){
   r6.append(text("agent_name", "Name of resident agent", 120), text("agent_address", "Address of resident agent", 200));
   const r7 = el("div", "row");
   r7.append(text("agent_phone", "Phone number of resident agent", 30, false, "tel"), text("agent_email", "Email address of resident agent", 120, true, "email"));
-  const pay = radios("pay_plan", "How they'll pay", ["Mail", "Drop off", "Online"]);
+  const pay = radios("pay_plan", "How they'll pay", ["Mail", "Drop off"]);
   const notes = el("textarea"); notes.id = "accp-notes"; notes.maxLength = 500; notes.rows = 2; inp.notes = notes;
   const nF = el("label", "field"); const nsp = el("span", null, "Notes for the Clerk"); nsp.append(el("em", "opt", " (optional)")); nF.append(nsp, notes);
   const fileIn = (n, label) => { const i = el("input"); i.type = "file"; i.accept = "image/*,.pdf,application/pdf"; i.id = "accp-" + n; i.required = true; i.setAttribute("aria-required", "true");
@@ -676,7 +743,7 @@ function paperLines(){
     if(p.kind !== "paper-application") continue;
     if(p.result && !p.result.startsWith("done")) out.push(["bad", p.id + " wasn't added: " + p.result.replace(/^(refused|not changed): /, "") + "."]);
     else if(p.result){
-      const m = / as (ACC-[A-Z0-9-]+)$/.exec(p.result), as = m && m[1] !== p.id ? m[1] : "";
+      const m = / as ((?:STR|ACC)-[A-Z0-9-]+)$/.exec(p.result), as = m && m[1] !== p.id ? m[1] : "";
       out.push(["ok", as ? "Added as " + as + " (" + p.id + " was already taken). It's under Waiting on you." : p.id + " was added. It's under Waiting on you."]);
     }
     else if(p.runNote) out.push(["warn", p.id + ": " + p.runNote]);
@@ -708,7 +775,7 @@ function section(title, help, items, count){
 async function saveRemake(r){
   const id = r.application_id, stamp = Date.now(), file = "request-" + id + "-" + stamp + ".json";
   const note = { kind:"remake", application_id:id, from:"Clerk Hub", requested:new Date(stamp).toISOString(),
-    _help:"Saved by the Clerk Hub's Find an issued permit. licenses.py makes the approved form again (no email, no Teams post) and files this in Processed." };
+    _help:"Saved by the Clerk Hub's Find an issued license. licenses.py makes the license and the approved form again (no email, no Teams post) and files this in Processed." };
   const up = await call(M365, "sharepoint_upload_file", { driveId:OPL.drive, parentItemId:st.ids.requests, filename:file, conflictBehavior:"fail", content:JSON.stringify(note, null, 1) });
   if(up.err) return { ok:false, why:"Nothing was saved. " + errText(M365, up.err, "save to SharePoint") };
   const run = await startRun();
@@ -726,12 +793,12 @@ function findBox(){
   const rows = (st.rows || []).filter(r => issued(r) && !closed(r))
     .map(r => Object.assign(r, { _sortDate: parseDate(r.issued_date) ? todayISO(parseDate(r.issued_date)) : "" }));
   return window.wchLicFind({
-    key:"acc", rows, state: st.find = st.find || {}, what:"permit", keeps:"authorization number and dates", ready: !!st.mcp && ready(),
-    help:"Every approved Short Term Rental permit, not only recent ones. Search by property, owner, authorization number or application number.",
+    key:"acc", rows, state: st.find = st.find || {}, what:"license", keeps:"license number and dates", ready: !!st.mcp && ready(),
+    help:"Every approved Short Term Rental License, not only recent ones. Search by property, owner, license number or application number.",
     hay: r => [plain(r.authorization_number), plain(r.property_name), plain(r.property_address), plain(r.owner_name), r.application_id, period(r)].join(" "),
     title: r => [plain(r.authorization_number), plain(r.property_name), plain(r.owner_name)].filter(Boolean).join(" · "),
     sub: r => ["Approved " + dayText(r.issued_date), plain(r.expires) ? "ends " + dayText(r.expires) : ""].filter(Boolean).join(" · "),
-    link: r => https(r.issued_pdf) ? { href:https(r.issued_pdf), label:"Approved form ↗" } : null,
+    link: r => licenseUrl(r) ? { href:licenseUrl(r), label:"License ↗" } : https(r.issued_pdf) ? { href:https(r.issued_pdf), label:"Approved form ↗" } : null,
     why: r => plain(r.license_sent) ? "" : "Still being approved; the form is made on the next run.",
     save: saveRemake, check: remakeResult, rerender: render,
   });
@@ -742,8 +809,8 @@ function render(){
   body.textContent = ""; notice.hidden = true; notice.textContent = "";
   renderPaper();
   const say = (t, retry) => { notice.hidden = false; notice.append(el("span", null, t)); if(retry){ const b = el("button", null, "Allow and load"); b.type = "button"; b.addEventListener("click", load); notice.append(b); } };
-  if(!st.mcp){ say("Open this hub inside Claude (the app or claude.ai) to see Short Term Rental permits."); return badge(null); }
-  if(st.setup){ body.append(el("p", "lic-empty", "Short Term Rental permits aren't running yet. The register and its folders are made on the first license run on GitHub (licenses.yml).")); return badge(null); }
+  if(!st.mcp){ say("Open this hub inside Claude (the app or claude.ai) to see Short Term Rental licenses."); return badge(null); }
+  if(st.setup){ body.append(el("p", "lic-empty", "Short Term Rental licenses aren't running yet. The register and its folders are made on the first license run on GitHub (licenses.yml).")); return badge(null); }
   if(st.err && !st.rows){
     say(st.err === "format" ? "License Register.xlsx didn't read as expected (no Accommodations sheet with application_id). Has the sheet or a column been renamed?" : errText(M365, st.err, "read License Register.xlsx"),
         st.err === "approval_required" || st.err === "not_in_manifest");
@@ -753,13 +820,15 @@ function render(){
   if(st.err) say("Couldn't refresh just now (" + errText(M365, st.err, "read the register") + ") Showing what was read at " + new Date(st.loadedAt).toLocaleTimeString([], { hour:"numeric", minute:"2-digit" }) + ".");
   $("#accWhen").textContent = "Updated " + new Date(st.loadedAt).toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
   const c = classify();
-  body.append(c.waiting.length ? section("Waiting on you", "Mark the payment, and record your validation and the Treasurer's. Once all three are in, the permit gets its authorization number and the owner is emailed the approved form.", c.waiting.map(waitingCard))
-                               : section("Waiting on you", null, [el("p", "lic-empty", "No Short Term Rental permit applications are waiting.")], 0));
+  body.append(c.waiting.length ? section("Waiting on you", "Mark the payment, and record your validation and the Treasurer's. Once all three are in, the license gets its license number and the owner is emailed the approved form.", c.waiting.map(waitingCard))
+                               : section("Waiting on you", null, [el("p", "lic-empty", "No Short Term Rental license applications are waiting.")], 0));
   if(c.issuing.length) body.append(section("Being approved", null, c.issuing.map(issuingCard)));
+  body.append(c.mail.length ? section("To mail", "Approved and emailed. Print the license, stamp the Town seal, mail it in a 9×13 envelope, then mark it mailed.", c.mail.map(mailCard))
+                            : section("To mail", null, [el("p", "lic-empty", "No Short Term Rental licenses are waiting to be mailed.")], 0));
   if(c.recent.length) body.append(recentList(c.recent));
   if(window.wchLicFind){ body.prepend(findBox()); if(window.wchLicReprintButton) window.wchLicReprintButton("acc", $("#accSection"), st.find = st.find || {}, render); }
   if(actId){ const back = document.getElementById(actId); if(back) back.focus({ preventScroll:true }); }
-  badge(c.waiting.length);
+  badge(c.waiting.length + c.mail.length);
 }
 function badge(n){ (window.wchLicCounts = window.wchLicCounts || {}).accommodations = n || 0; window.dispatchEvent(new CustomEvent("wch-lic-count", { detail: { type:"accommodations", n: n || 0 } })); }
 
@@ -769,7 +838,7 @@ function badge(n){ (window.wchLicCounts = window.wchLicCounts || {}).accommodati
   if(!panel || document.getElementById("accSection")) return;
   const s = el("section", "opl"); s.id = "accSection"; s.setAttribute("aria-labelledby", "accTitle");
   s.dataset.licType = "accommodations"; s.dataset.licLabel = "Short Term Rental";   // licswitch.js makes a switch button from these
-  const head = el("div", "lic-head"); const h2 = el("h2", null, "Short Term Rental permits"); h2.id = "accTitle";
+  const head = el("div", "lic-head"); const h2 = el("h2", null, "Short Term Rental licenses"); h2.id = "accTitle";
   const tools = el("div", "lic-tools"); const when = el("span"); when.id = "accWhen"; when.setAttribute("aria-live", "polite");
   const rb = el("button", "ghost", "Refresh"); rb.type = "button"; rb.id = "accRefresh"; rb.addEventListener("click", load);
   const a = el("a", null, "Open the register ↗"); a.href = ACC.registerUrl; a.target = "_blank"; a.rel = "noopener";
@@ -780,7 +849,7 @@ function badge(n){ (window.wchLicCounts = window.wchLicCounts || {}).accommodati
   const notice = el("div", "notice"); notice.id = "accNotice"; notice.hidden = true;
   const paper = el("div", "opl-paper"); paper.id = "accPaper";
   const body = el("div"); body.id = "accBody";
-  const help = el("p", "help", "Reads the Accommodations sheet of License Register.xlsx in SharePoint every 2 minutes while the hub is open. Each button saves a note in License Applications > Requests and asks Make to start the portal sync, which starts the license run on GitHub alongside it. The run updates the register and approves the permit once it's paid and both validations are recorded, usually within a few minutes, then emails the owner the approved form. If Make can't be reached, the hourly portal sync (at :45) picks the note up.");
+  const help = el("p", "help", "Reads the Accommodations sheet of License Register.xlsx in SharePoint every 2 minutes while the hub is open. Each button saves a note in License Applications > Requests and asks Make to start the portal sync, which starts the license run on GitHub alongside it. The run updates the register and approves the license once it's paid and both validations are recorded, usually within a few minutes, then emails the owner the license and the approved form. Approved licenses then wait under To mail until you print, mail and mark them. If Make can't be reached, the hourly portal sync (at :45) picks the note up.");
   s.append(head, notice, paper, body, help);
   panel.append(s);
 })();

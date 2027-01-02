@@ -12,7 +12,7 @@
 <script src="staff/graphmcp.js"></script>
 <script src="staff/staff.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Clerk Hub</title><meta name="claude:search" content="A clerk's office dashboard with a side menu for home, dog and operator's licenses, Short Term Rental permits, the meeting agenda, agenda items, notices, hours and system status. Home opens on a Needs you list of what is waiting on the clerk, soonest first, beside tiles with upcoming dates and license and agenda-list counts. Each license type lists applications waiting on payment or checks with buttons to record them or print a mailing envelope. Agenda items holds reorderable Priority and Future lists to tick for the next agenda. Like an office admin console.">
+<title>Clerk Hub</title><meta name="claude:search" content="A clerk's office dashboard with a side menu for home, dog and operator's licenses, Short Term Rental licenses, the meeting agenda, agenda items, notices, hours, fire number and street signs, records requests, incident reports and system status. Home opens on a Needs you list of what is waiting on the clerk, soonest first, beside tiles with upcoming dates and license and agenda-list counts. Each license type lists applications waiting on payment or checks with buttons to record them or print a mailing envelope. Agenda items holds reorderable Priority and Future lists to tick for the next agenda. Like an office admin console.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Electrolize&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
@@ -224,6 +224,7 @@ code{font-family:Consolas,"Courier New",monospace;font-size:13px;background:var(
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="docintake.css">
 <link rel="stylesheet" href="incidents.css">
+<link rel="stylesheet" href="signs.css">
 <link rel="stylesheet" href="records.css">
 <link rel="stylesheet" href="tablinks.css">
 <link rel="stylesheet" href="sidemenu.css">
@@ -1452,6 +1453,8 @@ window.__hubTest = { pillPortalSync, pillSignSync, hubState: state, SY, syncProg
 <script src="licenses.js"></script>
 <script src="oplicenses.js"></script>
 <script src="acclicenses.js"></script>
+<!-- Short Term Rental quarterly returns, under the licenses (quarterly_returns.py on GitHub). See strreturns.js. -->
+<script src="strreturns.js"></script>
 <script src="licswitch.js"></script>
 <script src="envelope.js"></script>
 <!-- Agenda tab: emails and prints the meeting agenda through GitHub (agenda_distribute.py). See agenda.js. -->
@@ -1472,6 +1475,7 @@ window.__hubTest = { pillPortalSync, pillSignSync, hubState: state, SY, syncProg
 <script src="docintake.js"></script>
 <script src="records.js"></script>
 <script src="incidents.js"></script>
+<script src="signs.js"></script>
 
 <script src="dashboard.js"></script>
 <!-- Tab links: puts the links at the top of each tab section (Open Next Meeting, Open the register...) in a row of buttons under its heading. Moves elements only; no reads, no credits. See tablinks.js. -->

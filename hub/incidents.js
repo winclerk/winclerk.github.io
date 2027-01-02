@@ -4,6 +4,8 @@
    Log.xlsx"), files each report with its photos and documents, emails the Clerk and writes incidents-view.json,
    which this section reads. Every button here saves a small note in "Hub notes"; GitHub does it on its next run
    (Make's "Portal sync" scenario starts it right away) and the result shows here in 1 to 3 minutes.
+   Dec 31, 2026 (Luke): a report with a missing answer is logged anyway, so it shows here with a red "Something's
+   missing" tag and what's missing (GitHub's problems column), instead of only being refused in an email.
    Folder (Records Archive library): Internal Only/Incident Reports. Rows are boxed all the way round, no
    one-sided borders (Luke, Dec 23). No Claude credits. */
 {
@@ -216,7 +218,7 @@ function render(){
     q.addEventListener("input", () => { ir.search = q.value; render(); });
     body.append(field("Search closed reports", q));
     const words = ir.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    list = closed.filter(r => { const hay = [r.report_id, r.reporter_name, r.location, r.incident_types, r.description, r.claim_number].join(" ").toLowerCase(); return words.every(w => hay.includes(w)); })
+    list = closed.filter(r => { const hay = [r.report_id, r.reporter_name, r.location, r.incident_types, r.description, r.claim_number, r.problems].join(" ").toLowerCase(); return words.every(w => hay.includes(w)); })
       .sort((x, y) => String(y.closed || y.received).localeCompare(String(x.closed || x.received)));
   }
   if(!list.length){ body.append(mk("p", "help", ir.show === "closed" ? (ir.search ? "No closed report matches." : "No closed reports yet.") : "Nothing open. New reports from the form show up here after GitHub's next run.")); restore(keep); return; }
@@ -240,9 +242,11 @@ function row(r, s){
   const side = mk("div", "rr-side");
   side.append(mk("span", "rr-tag" + (r.status === "New" ? " lv-" + s.level : ""), s.tag));
   if(s.hurt && s.tag !== "Someone was hurt") side.append(mk("span", "rr-tag lv-amber", "Someone was hurt"));
+  if(r.problems) side.append(mk("span", "rr-tag lv-red", "Something's missing"));
   if(r.missing_files) side.append(mk("span", "rr-tag lv-red", "Files missing"));
   if(busyHere) side.append(mk("span", "rr-tag", "Working…"));
   li.append(side);
+  if(r.problems && r.status === "New" && !open) li.append(mk("p", "msg warn rr-why", "Something's missing: " + r.problems + ". It's logged anyway; you may want to ask " + (r.reporter_name || "the person who reported it") + "."));
   if(!open) return li;
   const box = mk("div", "rr-box");
   box.append(details(r));
@@ -262,6 +266,7 @@ function row(r, s){
 function details(r){
   const dl = mk("dl", "rr-dl");
   const add = (k, v) => { if(!v) return; dl.append(mk("dt", "", k), mk("dd", "", v)); };
+  add("Something's missing", r.problems);
   add("Reported by", [r.reporter_name, r.reporter_role].filter(Boolean).join(", "));
   add("Phone", r.reporter_phone); add("Email", r.reporter_email); add("Told", r.told);
   add("When", shortDate(r.incident_date) + (r.incident_time ? " at " + niceTime(r.incident_time) : ""));

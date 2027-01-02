@@ -62,6 +62,20 @@ someone later is then: add them to the group, and assign them to the app (step 2
 Folders that have their own permissions (the Internal Only folders) need the group added on the folder too.
 Whatever someone can open here, they can open in SharePoint itself, with or without the Hub.
 
+### Keep the Short Term Rental tax returns folder to the Treasurer and the Clerk
+
+Ordinance 2026-08 (Section VI.L) keeps quarterly returns confidential to the Treasurer, and Luke chose to keep
+them closed to Adeline (Jan 2, 2027: "Close it to Adeline"). Do this before sharing Records Archive with the group:
+
+1. In Records Archive > Documents > Internal Only, select **Short Term Rental Tax Returns** > **Manage access**
+   (or **⋯** > **Manage access**) > **Advanced settings**.
+2. **Stop Inheriting Permissions** > **OK**.
+3. Remove every group and person except the Clerk (Luke) and John Grimmer (the site's Owners group can stay
+   if only Luke is in it). Don't add the `Clerk Hub users` group here.
+
+GitHub's returns job keeps working: it uses its own app permission, not these. In the staff Hub, the returns
+section then tells anyone else that returns are open only to the Treasurer and the Clerk.
+
 ## 5. Try it
 
 Open https://records.winchesterwi.com/hub/ in a private window and sign in. Edge or Chrome can install it
@@ -69,7 +83,7 @@ as its own app from the address bar's install button.
 
 ## What's different from Luke's Claude Hub
 
-- **Run tiles and Ask Claude** aren't shown: they start Claude.
+- **Run tiles, Sync now and Ask Claude** (records requests, fire and street signs) aren't shown: they start Claude.
 - **GitHub starts at its next scheduled run** instead of right away (Luke's Hub starts it through his Make
   connection): within 30 minutes on weekdays for licenses, records requests, documents and incident reports,
   and with the hourly portal sync. The Make status light shows gray.

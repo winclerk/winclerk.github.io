@@ -192,6 +192,12 @@ async function main(){
   err = null; try{ await mcp.callTool("Microsoft 365", "read_resource", { uri:"file:///b!nodrive/01ABCDEFGHIJKLMNOPQRSTUVWXYZ012345" }); }catch(e){ err = e; }
   ok(err && err.code === "tool_error", "an unreachable file is a tool_error");
 
+  // a folder SharePoint turns this person away from is reported (the staff Hub's returns message uses it)
+  const seen = [];
+  const mcp2 = createGraphMcp({ getToken: async () => "tok", fetch:G.fetch, sleep:async () => {}, onDenied:(u, code) => seen.push(code + " " + u) });
+  err = null; try{ await mcp2.callTool("Microsoft 365", "read_resource", { uri:"file:///" + D + "/01UVO6XCUJ2S3LR5DZ5RGIOHRT5FVNOJRF" }); }catch(e){ err = e; }
+  ok(err && err.code === "tool_error" && seen.length === 1 && /^404 .*01UVO6XCUJ2S3LR5DZ5RGIOHRT5FVNOJRF/.test(seen[0]), "refused reads are reported");
+
   // watchTool replays and stops
   let got = 0; const stop = mcp.watchTool("Claude Code Remote", "list_triggers", { limit:50 }, ev => { if(ev.type === "data") got++; }, { refetchInterval:60000 });
   await new Promise(ok => setTimeout(ok, 20)); stop();

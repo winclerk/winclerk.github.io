@@ -100,6 +100,7 @@ function createGraphMcp(opts){
   const now = opts.now || (() => Date.now());
   const sleep = opts.sleep || (ms => new Promise(ok => setTimeout(ok, ms)));
   const watches = new Map();
+  const onDenied = opts.onDenied || (() => {});      // told about each read SharePoint refused as not shared (403) or not there (404)
 
   async function graph(method, url, { body, headers, raw, okStatus } = {}){
     for(let attempt = 0; attempt < 3; attempt++){
@@ -117,6 +118,7 @@ function createGraphMcp(opts){
       }
       if(res.status >= 500 || res.status === 429) throw mcpError("server_unavailable", "Microsoft 365 is busy (" + res.status + ")");
       if(!res.ok && !(okStatus && okStatus.includes(res.status))){
+        if(res.status === 403 || res.status === 404){ try{ onDenied(url, res.status); }catch(e){} }
         let msg = "";
         try{ const j = await res.json(); msg = j && j.error && j.error.message || ""; }catch(e){}
         throw mcpError("tool_error", "Microsoft 365 refused the request (" + res.status + ")" + (msg ? ": " + msg : ""));

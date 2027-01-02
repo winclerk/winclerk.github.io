@@ -29,8 +29,21 @@ const REWORD = [
   [/Asking Claude isn't available in this view\. Open the hub in the Claude app or claude\.ai\./g,
    "Ask Claude is only in the Clerk's Claude Hub."]
 ];
+/* Short Term Rental tax returns are confidential to the Treasurer (Ordinance 2026-08, VI.L), and their folder
+   is shared only with the Treasurer and the Clerk (Luke, Jan 2, 2027: "Close it to Adeline"). When SharePoint
+   turns this person away from that folder, the returns section says why instead of "refused the request". */
+const RETURNS_FOLDER = "01UVO6XCUJ2S3LR5DZ5RGIOHRT5FVNOJRF";
+const denied = new Set();
+function noteDenied(url){ if(String(url).includes(RETURNS_FOLDER)){ denied.add(RETURNS_FOLDER); const s = document.getElementById("qrSection"); if(s) reword(s); } }
+function rewordReturns(node){
+  if(!denied.has(RETURNS_FOLDER)) return;
+  const sec = node.parentElement && node.parentElement.closest("#qrSection");
+  if(sec && /Microsoft 365 refused the request\./.test(node.nodeValue))
+    node.nodeValue = node.nodeValue.replace(/Microsoft 365 refused the request\./g, "Short Term Rental tax returns are open only to the Treasurer and the Clerk.");
+}
 function reword(node){
   if(node.nodeType === 3){
+    rewordReturns(node);
     let t = node.nodeValue, n = t;
     if(!/in this view|Add the Make connector/.test(t)) return;
     for(const [re, to] of REWORD) n = n.replace(re, to);
@@ -141,7 +154,7 @@ async function start(){
   catch(e){ showGate("signin", errorText(e)); return; }
   hideGate();
   accountChip();
-  resolveMcp(WinchesterGraphMcp.createGraphMcp({ getToken }));
+  resolveMcp(WinchesterGraphMcp.createGraphMcp({ getToken, onDenied:noteDenied }));
 }
 showGate("busy");
 start().catch(e => showGate("signin", errorText(e)));

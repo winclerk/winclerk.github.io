@@ -1,6 +1,6 @@
 /* ======================================================= Side menu (Luke picked layout B, Dec 23, 2026)
    Turns the four tabs into a menu down the left side, with a spot for each part of the Hub:
-   Home, Dog licenses, Operator's licenses, Short Term Rental permits, Meeting agenda, Agenda items, Notices, Hours and window sign, Records requests, Incident reports, Documents,
+   Home, Dog licenses, Operator's licenses, Short Term Rental licenses, Meeting agenda, Agenda items, Notices, Hours and window sign, Records requests, Incident reports, Documents,
    and System status at the bottom. Clicking a spot shows only that part on the right.
    It reuses the tabs (licenses.js) and the license switch (licswitch.js), which stay in the page, hidden:
    every other file keeps working the way it did. A part is hidden with the class "sm-off" (never with
@@ -25,6 +25,7 @@ const ICONS = {
   docs:"M2.5 5.5h5l1.5 2h8.5v8.5h-15zM2.5 9.5h15",
   records:"M5 2.5h10v15H5zM7.5 6h5M7.5 9h5M7.5 12h3M12 13.5l1.5 1.5 2.5-3",
   incidents:"M10 3 17.5 16.5h-15zM10 8v4M10 14.2h.01",
+  signs:"M10 2.5v15M6.5 17.5h7M4 4.5h10l2.5 2-2.5 2H4zM16 10H6l-2.5 2 2.5 2h10z",
   status:"M2.5 10h3.5l2-5.5 4 11 2-5.5h3.5",
   menu:"M3.5 5.5h13M3.5 10h13M3.5 14.5h13"
 };
@@ -41,6 +42,8 @@ const VIEWS = [
   { group:"Communication" },
   { key:"notices", label:"Notices",                tab:"communication", hide:["#weekHours"] },
   { key:"hours",   label:"Hours and window sign",  tab:"communication", only:["#weekHours"] },
+  { group:"Roads" },
+  { key:"signs",   label:"Fire and street signs", tab:"signs" },
   { group:"Records" },
   { key:"records", label:"Records requests",       tab:"records" },
   { key:"incidents", label:"Incident reports",     tab:"incidents" },
@@ -124,7 +127,7 @@ if(wrap && tabs && !$("#smRail")){
     const cur = byKey(current);
     if(cur && cur.tab === e.detail) return;
     const lic = $("#licSwitch [aria-pressed=\"true\"]");
-    const def = { hub:"home", licenses: (lic && LIC_SPOT[lic.dataset.licType]) || "dog", agenda:"agenda", communication:"notices", docs:"docs", records:"records", incidents:"incidents" }[e.detail];
+    const def = { hub:"home", licenses: (lic && LIC_SPOT[lic.dataset.licType]) || "dog", agenda:"agenda", communication:"notices", docs:"docs", records:"records", incidents:"incidents", signs:"signs" }[e.detail];
     if(def) show(def, false);
   });
   // the license switch was pressed by other code (the dashboard's "Open" buttons do this)
@@ -151,17 +154,19 @@ if(wrap && tabs && !$("#smRail")){
       n = Math.max(0, n | 0); b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n);
       buttons[k].setAttribute("aria-label", byKey(k).label + (n ? ", " + n + " " + what : ""));
     };
-    set("dog", c.dog, "need attention"); set("op", c.operator, "need attention"); set("acc", c.accommodations, "need attention");
+    set("dog", c.dog, "need attention"); set("op", c.operator, "need attention"); set("acc", (c.accommodations | 0) + (c.strReturns | 0), "need attention");   // licenses + quarterly returns (strreturns.js)
     set("home", window.wchNeedsCount, "waiting on you");
     set("docs", window.wchDocsCount, "waiting to be filed");
     set("records", window.wchRecordsCount, "open");
     set("incidents", window.wchIncidentsCount, "new");
+    set("signs", window.wchSignsCount, "need attention");
   }
   window.addEventListener("wch-lic-count", paint);
   window.addEventListener("wch-needs-count", paint);
   window.addEventListener("wch-docs-count", paint);
   window.addEventListener("wch-records-count", paint);
   window.addEventListener("wch-incidents-count", paint);
+  window.addEventListener("wch-signs-count", paint);
   // System status shows the same light shape as the header's summary light
   const sum = $("#sumLight"), light = $(".sm-light", rail);
   // copy only the level (green, yellow, red, gray): the header's own size classes would make it a 34px light (Luke, Dec 24: "the circle is huge")
@@ -203,7 +208,7 @@ if(wrap && tabs && !$("#smRail")){
   const saved = byKey(store.get(VIEW_KEY) || "");
   const licNow = $("#licSwitch [aria-pressed=\"true\"]");
   const start = saved && saved.tab === tabNow && !(saved.lic && licNow && licNow.dataset.licType !== saved.lic) ? saved.key
-    : ({ hub:"home", licenses: (licNow && LIC_SPOT[licNow.dataset.licType]) || "dog", agenda:"agenda", communication:"notices", docs:"docs", records:"records", incidents:"incidents" }[tabNow] || "home");
+    : ({ hub:"home", licenses: (licNow && LIC_SPOT[licNow.dataset.licType]) || "dog", agenda:"agenda", communication:"notices", docs:"docs", records:"records", incidents:"incidents", signs:"signs" }[tabNow] || "home");
   show(start, false); paint();
 
   // exposed for automated tests only
