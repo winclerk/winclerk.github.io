@@ -320,5 +320,32 @@ check("folder link is the folder view", _fl == "https://x.sharepoint.com/sites/R
       "?id=%2Fsites%2FRecordsArchive%2FShared%20Documents%2FInternal%20Only%2FA%20B%2FQTR-1")
 check("folder link left alone when it isn't a site address", Q.folder_view_link("") == "" and Q.folder_view_link("(dry run)") == "(dry run)")
 
+# ── paper return scans (Jan 2, 2027) ─────────────────────────────────
+class ScanGraph(FakeGraph):
+    def delete(self, item_id):
+        self.files.pop(self.by_id(item_id), None)
+        return True
+gs = ScanGraph(); ls = FakeLog()
+gs.put((Q.NOTES, "paper-WIN2027-01-26-2026Q4-1798880000000.pdf"), pdf())
+r = Q.apply_note(ls, {}, {"kind": "paper", "tax_year": "2026", "quarter": "4", "license_number": "WIN2027-01-26", "received": "2027-01-10",
+                          "scan": "paper-WIN2027-01-26-2026Q4-1798880000000.pdf", "scan_key": "WIN2027-01-26-2026Q4"}, gs)
+row = ls.rows[0]
+rid = row["return_id"]
+check("paper return with a scan: logged, scan in the return's folder", "The scan is in its folder" in r
+      and (Q.RETURNS, "2026", "Q4", rid, f"{rid} paper return.pdf") in gs.files and row["folder_link"])
+check("paper return with a scan: removed from Hub notes", not any(k[0] == Q.NOTES for k in gs.files))
+gs.put((Q.NOTES, "paper-" + rid + "-1798880000001.jpg"), b"\xff\xd8\xff" + b"x" * 50)
+r = Q.apply_note(ls, {}, {"kind": "scan", "return_id": rid, "scan": "paper-" + rid + "-1798880000001.jpg", "scan_key": rid}, gs)
+check("scan added to a paper return later", r.startswith("Scan added") and "Paper return scan added" in row["notes"]
+      and any(k[-1].startswith(f"{rid} paper return") and k[-1].endswith(".jpg") for k in gs.files))
+gs.put((Q.NOTES, "paper-" + rid + "-1798880000002.pdf"), b"not a pdf")
+r = Q.apply_note(ls, {}, {"kind": "scan", "return_id": rid, "scan": "paper-" + rid + "-1798880000002.pdf", "scan_key": rid}, gs)
+check("a fake PDF isn't saved", "isn't a real PDF" in r and "Nothing changed" in r)
+r = Q.apply_note(ls, {}, {"kind": "paper", "tax_year": "2026", "quarter": "4", "license_number": "WIN2027-02-26", "received": "2027-01-10",
+                          "scan": "paper-WIN2027-02-26-2026Q4-1.pdf", "scan_key": "WIN2027-02-26-2026Q4"}, gs)
+check("paper return whose scan didn't arrive is still logged", "Paper return logged" in r and "didn't arrive" in r)
+check("scans and pieces are skipped by the notes loop", Q.paper_scan.is_hub_file("paper-x12-1.pdf") and Q.paper_scan.is_hub_file("paper-x12-1.pdf.p1of2")
+      and not Q.paper_scan.is_hub_file("note-x12-1.json"))
+
 print("\n" + ("All passed" if not fails else f"{fails} failed"))
 sys.exit(1 if fails else 0)

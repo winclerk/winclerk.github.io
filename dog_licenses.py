@@ -31,6 +31,13 @@ file ID, so it can be renamed or moved within the library) and, for each row:
      in Dog License Requests) fills in the rest, moves any scan to Rabies Certificates/<year>, sets
      source to Counter, and the certificate is made on the same run.
 
+  PAPER APPLICATION SCAN (Luke, Jan 2, 2027: every license with a paper form gets a spot in the Hub
+     for the scanned paper application): Finish application can send a scan of the signed paper form
+     (paper-<application>-<time>.jpg/png/pdf in Dog License Requests, optional), and any waiting or
+     finishing application can get one with "Add paper application scan" (a paper-scan note). The run
+     moves it to Dog Paper Applications/<license year> and puts its link in paper_application_file.
+     A second scan for the same application is kept beside the first (never written over).
+
   RABIES CERTIFICATE (optional since Dec 21, 2026): the owner certifies under penalty of perjury
      that the dog is vaccinated and gives the expiration date; a photo or PDF of the certificate is
      optional. Make saves one, if sent, in Rabies Certificates/<year> after it answers the website,
@@ -142,6 +149,8 @@ RABIES_FOLDER = "Rabies Certificates"           # in FOLDER, one subfolder per l
 # DOG-YYYYMMDD-XXXX (four letters and digits) stays valid for applications already in the register.
 DOG_ID = r"DOG-\d{8}-(?:\d{2,3}|[A-Z0-9]{4})"
 SCAN_NAME_RE = re.compile(r"^scan-" + DOG_ID + r"-\d{1,15}\.(jpg|png|pdf)$")
+PAPER_FOLDER = "Dog Paper Applications"         # in FOLDER, one subfolder per license year (Jan 2, 2027)
+PAPER_NAME_RE = re.compile(r"^paper-" + DOG_ID + r"-\d{1,15}\.(jpg|png|pdf)$")
 FINISH_FIELDS = {   # column: longest allowed (same limits as the website form)
     "owner_first": 60, "owner_last": 60, "phone": 20, "email": 120, "address1": 100, "address2": 100,
     "city": 60, "state": 2, "zip": 10, "pet_name": 40, "breed": 60, "color": 40, "sex": 6,
@@ -183,7 +192,7 @@ MAIL_FIELDS = {"mail_address1": 100, "mail_address2": 100, "mail_city": 60, "mai
 #     tag_given_at  when the tag was marked mailed, picked up or handed over.
 TIME_COLUMNS = ["paid_at", "issued_at", "tag_given_at"]
 # Added at the far right of the register if missing, after NEW_COLUMNS.
-MORE_COLUMNS = list(MAIL_FIELDS) + TIME_COLUMNS
+MORE_COLUMNS = list(MAIL_FIELDS) + TIME_COLUMNS + ["paper_application_file"]   # the scan of a paper form (Jan 2, 2027)
 FINISH_FIELDS.update(MAIL_FIELDS)        # the Clerk Hub's Finish application form may send them too
 # SIGNATURE: a certificate is never made without the clerk's signature picture. If
 #   "Clerk signature.png" can't be read, certificates wait (nothing is emailed) and the Clerk's
@@ -668,7 +677,7 @@ def check_request(note):
     """Return (clean request, None) or (None, reason it was refused)."""
     kind = s(note.get("kind")) if isinstance(note, dict) else ""
     if kind not in ("mark-paid", "tag-given", "set-delivery", "reissue", "not-received", "not-received-undo",
-                    "quick-issue", "finish", "remake"):
+                    "quick-issue", "finish", "remake", "paper-scan"):
         return None, "unknown request kind"
     app_id = s(note.get("application_id"))
     if not APP_ID_RE.match(app_id):
@@ -677,6 +686,13 @@ def check_request(note):
         return check_quick(note, app_id)
     if kind == "finish":
         return check_finish(note, app_id)
+    if kind == "paper-scan":
+        paper, why = check_paper_name(note, app_id)
+        if why:
+            return None, why
+        if not paper:
+            return None, "no paper application scan"
+        return {"kind": kind, "application_id": app_id, "paper_scan": paper}, None
     if kind == "tag-given":
         how = s(note.get("how"))
         if how not in HANDED_OVER:
@@ -922,7 +938,18 @@ def check_finish(note, app_id):
     scan = s(note.get("scan"))
     if scan and not (SCAN_NAME_RE.match(scan) and scan.startswith("scan-" + app_id + "-")):
         return None, "bad scan file name"
-    return {"kind": "finish", "application_id": app_id, "fields": out, "scan": scan}, None
+    paper, why = check_paper_name(note, app_id)
+    if why:
+        return None, why
+    return {"kind": "finish", "application_id": app_id, "fields": out, "scan": scan, "paper_scan": paper}, None
+
+
+def check_paper_name(note, app_id):
+    """The optional paper_scan file name in a note: (name or "", None) or (None, reason)."""
+    paper = s(note.get("paper_scan"))
+    if paper and not (PAPER_NAME_RE.match(paper) and paper.startswith("paper-" + app_id + "-")):
+        return None, "bad paper application file name"
+    return paper, None
 
 
 def add_register_row(token, headers, values):
@@ -1112,23 +1139,32 @@ def link_rabies_files(token, headers, rows):
     return found
 
 
-def move_scan(token, scan, year, filename):
-    """Move the hub's uploaded rabies scan into Rabies Certificates/<year>. Returns its link or None."""
+def move_scan(token, scan, year, filename, folder=RABIES_FOLDER):
+    """Move a file the hub uploaded (a rabies scan, or a paper application scan with folder=PAPER_FOLDER)
+    into <folder>/<year>. Returns its link or None."""
     if DRY_RUN:
-        print(f"   [dry run] would move {scan} to {RABIES_FOLDER}/{year}")
+        print(f"   [dry run] would move {scan} to {folder}/{year}")
         return "(dry run)"
     auth = {"Authorization": f"Bearer {token}"}
     src = requests.get(item_url(FOLDER, REQUESTS_FOLDER, scan), headers=auth, timeout=60)
     if not src.ok:
         # moved on an earlier run whose register write failed?
-        done = requests.get(item_url(FOLDER, RABIES_FOLDER, str(year), filename), headers=auth, timeout=60)
+        done = requests.get(item_url(FOLDER, folder, str(year), filename), headers=auth, timeout=60)
         if done.ok:
             return done.json().get("webUrl")
         print(f"   ! scan {scan} not found ({src.status_code})")
         return None
-    dest = requests.get(item_url(FOLDER, RABIES_FOLDER, str(year)), headers=auth, timeout=60)
+    dest = requests.get(item_url(FOLDER, folder, str(year)), headers=auth, timeout=60)
     if dest.status_code == 404:
-        parent = requests.get(item_url(FOLDER, RABIES_FOLDER), headers=auth, timeout=60)
+        parent = requests.get(item_url(FOLDER, folder), headers=auth, timeout=60)
+        if parent.status_code == 404:        # first paper scan: make the folder beside Rabies Certificates
+            base = requests.get(item_url(FOLDER), headers=auth, timeout=60)
+            if not base.ok:
+                return None
+            parent = requests.post(f"{GRAPH}/drives/{DRIVE_ID}/items/{base.json()['id']}/children",
+                                   headers={**auth, "Content-Type": "application/json"},
+                                   json={"name": folder, "folder": {}, "@microsoft.graph.conflictBehavior": "fail"},
+                                   timeout=60)
         if not parent.ok:
             return None
         dest = requests.post(f"{GRAPH}/drives/{DRIVE_ID}/items/{parent.json()['id']}/children",
@@ -1136,7 +1172,7 @@ def move_scan(token, scan, year, filename):
                              json={"name": str(year), "folder": {}, "@microsoft.graph.conflictBehavior": "fail"},
                              timeout=60)
     if not dest.ok:
-        print(f"   ! rabies folder {year} not available ({dest.status_code})")
+        print(f"   ! {folder}/{year} not available ({dest.status_code})")
         return None
     r = requests.patch(f"{GRAPH}/drives/{DRIVE_ID}/items/{src.json()['id']}?@microsoft.graph.conflictBehavior=rename",
                        headers={**auth, "Content-Type": "application/json"},
@@ -1175,6 +1211,13 @@ def apply_finish(token, headers, row, req, item, note):
             print(f" - {app_id}: finish waiting, the rabies scan couldn't be moved; trying again next run")
             return
         updates["rabies_cert_file"] = link
+    if req.get("paper_scan"):
+        link = move_paper(token, req["paper_scan"], row, merged)
+        if not link:
+            print(f" - {app_id}: finish waiting, the paper application scan couldn't be moved; trying again next run")
+            return
+        updates["paper_application_file"] = link
+        updates = only_known(headers, updates)
     line = f"Application finished in Clerk Hub {today_iso()}."
     updates["source"] = "Counter"
     updates["clerk_notes"] = (s(row.get("clerk_notes")) + " " + line).strip()
@@ -1184,6 +1227,33 @@ def apply_finish(token, headers, row, req, item, note):
         file_request(token, item, note, "done: finished; certificate on this run")
     else:
         print(f" - {app_id}: finish could not be written; trying again next run")
+
+
+def move_paper(token, paper, row, names=None):
+    """Move a paper application scan into Dog Paper Applications/<license year>. Returns its link or None."""
+    names = names or row
+    ext = paper.rsplit(".", 1)[1]
+    parts = [s(row.get("application_id")), s(names.get("owner_last")).lstrip("'"), s(names.get("pet_name")).lstrip("'"), "Paper application"]
+    name = safe_filename(" - ".join(p for p in parts if p)) + "." + ext
+    return move_scan(token, paper, s(row.get("license_year")) or "unknown", name, folder=PAPER_FOLDER)
+
+
+def apply_paper_scan(token, headers, row, req, item, note):
+    """File the scan of a signed paper application (any application that isn't Void)."""
+    app_id = req["application_id"]
+    link = move_paper(token, req["paper_scan"], row)
+    if not link:
+        print(f" - {app_id}: paper application scan couldn't be moved; trying again next run")
+        return
+    line = f"Paper application scan added in Clerk Hub {today_iso()}."
+    updates = only_known(headers, {"paper_application_file": link,
+                                   "clerk_notes": (s(row.get("clerk_notes")) + " " + line).strip()})
+    if write_cells(token, headers, app_id, updates):
+        row.update(updates)
+        print(f" - {app_id}: paper application scan filed from the Clerk Hub")
+        file_request(token, item, note, "done: paper application scan filed")
+    else:
+        print(f" - {app_id}: paper application scan link could not be written; trying again next run")
 
 
 def file_request(token, item, note, result):
@@ -1299,6 +1369,9 @@ def process_requests(token, headers, rows):
             continue
         if req["kind"] == "remake":
             apply_remake(token, headers, row, item, note)
+            continue
+        if req["kind"] == "paper-scan":
+            apply_paper_scan(token, headers, row, req, item, note)
             continue
         if req["kind"] != "mark-paid":
             apply_other(token, headers, row, req, item, note)

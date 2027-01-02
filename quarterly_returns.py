@@ -71,6 +71,7 @@ from datetime import date, timedelta
 from html import escape
 
 import records_requests as R
+import paper_scan
 from records_requests import s, clean, as_date, now_stamp, today, col_letter, cell
 
 # ── Settings ──────────────────────────────────────────────────────────
@@ -507,24 +508,55 @@ def active_permits(rows, year):
 
 # ── 1. Hub notes ──────────────────────────────────────────────────────
 def process_notes(g, log, state, results):
+    paper_scan.join(g, DRIVE_ID, NOTES)       # a paper return's scan, if the Hub sent it in pieces
     for it in sorted(g.children(NOTES), key=lambda x: x.get("name", "")):
         name = it.get("name", "")
-        if "file" not in it:
+        if "file" not in it or paper_scan.is_hub_file(name):    # scans wait beside their note
             continue
         m = NOTE_RE.match(name)
         try:
             note = json.loads(g.download(it["id"]).decode("utf-8-sig")) if m else {}
         except Exception:
             note = {}
-        result = apply_note(log, state, note) if m else "Unexpected file name; nothing changed."
+        result = apply_note(log, state, note, g) if m else "Unexpected file name; nothing changed."
         print(f" Hub note: {result.split('.')[0]}")
         results.insert(0, {"key": m.group(1) if m else "", "at": now_stamp(), "result": result, "note": name})
         g.move(it["id"], NOTES, NOTES_DONE)
 
 
-def apply_note(log, state, note):
+def file_scan(g, note, rid, year, q):
+    """A paper return's scan (Luke, Jan 2, 2027: a spot for the scan wherever paper is an option), filed in the
+       return's folder, Returns/<year>/Q<n>/<number>/. Returns (folder link, words for the result)."""
+    name = s(note.get("scan"))
+    if not name or g is None:
+        return "", ""
+    key = s(note.get("scan_key"))
+    link, why = paper_scan.take(g, [NOTES], name, key, [RETURNS, str(year), f"Q{q}", rid], f"{rid} paper return")
+    if why:
+        return "", f" The scan wasn't saved: {why}."
+    try:
+        folder = folder_view_link(s((g.item(RETURNS, str(year), f"Q{q}", rid) or {}).get("webUrl")))
+    except Exception:
+        folder = ""
+    return folder, " The scan is in its folder."
+
+
+def apply_note(log, state, note, g=None):
     kind = s(note.get("kind"))
     stamp = now_stamp()
+    if kind == "scan":
+        # the scan of a paper return added after it was logged
+        row = log.find(s(note.get("return_id")))
+        if not row:
+            return "No such return in the log."
+        year, q = s(row.get("tax_year")), s(row.get("quarter"))
+        folder, words = file_scan(g, note, s(row.get("return_id")), year, q)
+        if not folder:
+            return (words.strip() or "No scan came with the note.") + " Nothing changed."
+        notes = s(row.get("notes"))
+        log.write(row, {"folder_link": s(row.get("folder_link")) or folder,
+                        "notes": (notes + "\n" if notes else "") + f"{stamp}: Paper return scan added"})
+        return "Scan added." + words
     if kind in ("paid", "note", "void"):
         row = log.find(s(note.get("return_id")))
         if not row:
@@ -554,12 +586,14 @@ def apply_note(log, state, note):
         rid = free_id("", log.rows, got)
         due = due_date(int(year), int(q))
         text = clean(note.get("note"), LIMITS["note"])
+        folder, words = file_scan(g, note, rid, year, q)
         log.add_row({"return_id": rid, "received": got.isoformat(), "source": "Paper", "status": "Filed",
                      "tax_year": year, "quarter": q, "license_number": auth,
                      "business_name": clean(note.get("business_name"), LIMITS["business_name"]),
                      "line7_total": total if ok and s(note.get("total")) else "",
-                     "days_late": max(0, (got - due).days), "notes": f"{stamp}: Paper return" + (f": {text}" if text else "")})
-        return f"Paper return logged as {rid}."
+                     "days_late": max(0, (got - due).days), "folder_link": folder,
+                     "notes": f"{stamp}: Paper return" + (f": {text}" if text else "") + (" (scan in its folder)" if folder else "")})
+        return f"Paper return logged as {rid}." + words
     key = s(note.get("license_quarter") or note.get("permit_quarter"))
     if not re.fullmatch(r"[A-Z0-9]{1,40}\|\d{4}Q[1-4]", key):
         return "Unknown license or quarter; nothing changed."

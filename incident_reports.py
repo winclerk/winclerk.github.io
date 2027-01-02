@@ -60,6 +60,7 @@ import requests
 
 import board_hub as B
 import records_requests as R
+import paper_scan
 from records_requests import s, clean, clean_block, as_date, chicago_now, now_stamp, today, col_letter, cell
 
 # ── Settings ──────────────────────────────────────────────────────────
@@ -504,9 +505,10 @@ CHAT_EVENTS = []
 
 # ── 1. Hub notes ──────────────────────────────────────────────────────
 def process_notes(g, log, results):
+    paper_scan.join(g, R.DRIVE_ID, NOTES)     # scans the Hub sent in pieces
     for it in sorted(g.children(NOTES), key=lambda x: x.get("name", "")):
         name = it.get("name", "")
-        if "file" not in it:
+        if "file" not in it or paper_scan.is_hub_file(name):    # scans wait beside their note
             continue
         m = NOTE_RE.match(name)
         if not m:
@@ -519,7 +521,12 @@ def process_notes(g, log, results):
         except Exception:
             note = {}
         row = log.find(rid)
-        result = apply_note(log, row, note) if row else "No such report in the log."
+        if s(note.get("kind")) == "paper" and not row:
+            result, rid, row = take_paper(g, log, rid, note)
+        elif s(note.get("kind")) == "scan" and row:
+            result = add_scan(g, log, row, note)
+        else:
+            result = apply_note(log, row, note) if row else "No such report in the log."
         print(f" Hub note for {rid}: {result.split('.')[0]}")
         if row and result in CHANGED:
             save_pdf(g, row)
@@ -530,7 +537,58 @@ def process_notes(g, log, results):
         g.move(it["id"], NOTES, NOTES_DONE)
 
 
-CHANGED = ("Marked reviewed.", "Closed.", "Reopened.", "Note added.")
+CHANGED = ("Marked reviewed.", "Closed.", "Reopened.", "Note added.", "Scan added.")
+
+
+def take_paper(g, log, wanted, note):
+    """A report turned in on paper (Incident Reporting policy: "On paper: get a paper copy from the Town Clerk and
+       turn it in"), typed in from the Clerk Hub with its scan (Luke, Jan 2, 2027). Logged like an online report,
+       source Paper; the paper holds the rest, so only the name, role and date are checked.
+       Returns (result, report number, row or None)."""
+    f = note.get("fields") if isinstance(note.get("fields"), dict) else {}
+    name = clean(f.get("reporter_name"), LIMITS["reporter_name"])
+    role = one_of(f.get("reporter_role"), ROLES)
+    d = as_date(f.get("incident_date"))
+    if not name or not role or not d or d > today():
+        return "Not logged: a paper report needs the name, role and incident date.", wanted, None
+    got = as_date(note.get("received")) or today()
+    rid = free_id(wanted, log.rows, got)
+    row = {k: "" for k in COLUMNS}
+    row.update({"report_id": rid, "received": got.isoformat() + " 00:00", "source": "Paper", "status": "New",
+                "reporter_name": name, "reporter_role": role, "incident_date": d.isoformat(),
+                "location": clean_block(f.get("location"), LIMITS["location"]),
+                "incident_types": "; ".join(many_of(f.get("incident_types"), TYPES)),
+                "description": clean_block(f.get("description"), LIMITS["description"]) or "See the paper report.",
+                "signed_name": name, "signed_how": "Paper", "intake_file": s(note.get("scan"))})
+    folder = report_folder(row)
+    g.ensure_folder(*folder)
+    link, why = paper_scan.take(g, [NOTES], s(note.get("scan")), s(note.get("scan_key")), folder, f"{rid}-paper-report")
+    row["files"] = f"{rid}-paper-report (scan)" if link else ""
+    row["missing_files"] = "" if link else f"paper report scan ({why})"
+    try:
+        row["folder_link"] = s((g.item(*folder) or {}).get("webUrl"))
+    except Exception:
+        row["folder_link"] = ""
+    text = clean_block(note.get("note"), LIMITS["note"])
+    if text:
+        row["notes"] = f"{now_stamp()}: {text}"
+    save_pdf(g, row)
+    log.add_row(row)
+    CHAT_EVENTS.append({"kind": "new", "report_id": rid, "at": now_stamp(), "note": "", "claim_number": ""})
+    return (f"Paper report logged as {rid}." + ("" if link else f" The scan wasn't saved: {why}.")), rid, row
+
+
+def add_scan(g, log, row, note):
+    """A scan or photo for a report already in the log (a paper report, or a file too big for the online form)."""
+    rid = s(row.get("report_id"))
+    link, why = paper_scan.take(g, [NOTES], s(note.get("scan")), rid, report_folder(row), f"{rid}-added")
+    if why:
+        return f"The scan wasn't saved: {why}. Nothing changed."
+    files = s(row.get("files"))
+    notes = s(row.get("notes"))
+    log.write(row, {"files": (files + "; " if files else "") + f"{rid}-added (from the Clerk Hub)",
+                    "notes": (notes + "\n" if notes else "") + f"{now_stamp()}: File added in the Clerk Hub"})
+    return "Scan added."
 
 
 def apply_note(log, row, note):
@@ -819,7 +877,7 @@ def clerk_email(g, log, alerts):
 # ── 4. Teams: the "Incident Reports" chat ─────────────────────────────
 CHAT_HEADLINES = {"new": "New incident report {rid}", "reviewed": "Incident report {rid} marked reviewed",
                   "closed": "Incident report {rid} closed", "reopen": "Incident report {rid} reopened",
-                  "note": "Note added to incident report {rid}"}
+                  "note": "Note added to incident report {rid}", "scan": "File added to incident report {rid}"}
 
 
 def chat_window_open(now=None):

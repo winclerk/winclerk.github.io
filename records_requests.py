@@ -1001,7 +1001,7 @@ def process_notes(g, reg, cal, settings, alerts, results):
                 if prefix == "choice":
                     result = apply_choice(g, reg, cal, settings, alerts, rid, note, from_page=True)
                 elif kind == "log":
-                    result = apply_log(g, reg, cal, settings, alerts, rid, note)
+                    result = apply_log(g, reg, cal, settings, alerts, rid, note, parts)
                 elif kind == "choice":
                     result = apply_choice(g, reg, cal, settings, alerts, rid, note, from_page=False)
                 elif kind == "complete":
@@ -1031,7 +1031,7 @@ class Retry(Exception):
     pass
 
 
-def apply_log(g, reg, cal, settings, alerts, rid, note):
+def apply_log(g, reg, cal, settings, alerts, rid, note, parts=None):
     if not ID_RE.match(rid):
         return "refused: request numbers from the Hub look like RR-20261224-AB12"
     if reg.find(rid):
@@ -1051,9 +1051,25 @@ def apply_log(g, reg, cal, settings, alerts, rid, note):
         vals["confirmation_sent"] = "Not sent (logged in the Hub)"
     if cal.count(rec, today()) >= CHECK_DAY and not note.get("ask_day3"):
         vals["check_sent"] = "Not asked (logged after day 3)"
+    # The scan of a paper or mailed request (Luke, Jan 2, 2027: a spot for the scan wherever paper is an option),
+    # uploaded in Uploads pieces like Complete's files, kept in Request files/<year>/<number>/.
+    scan_words, used = "", []
+    if note.get("scan_files"):
+        try:
+            files, used = gather_files(g, rid, {"files": note.get("scan_files")}, parts or {})
+        except ValueError as e:
+            files, scan_words = [], f"; the scan wasn't saved: {e}"
+        if files:
+            save_copies(g, {"request_id": rid, "received": rec.isoformat()},
+                        [("Paper request - " + n, d, c) for n, d, c in files], "scan")
+            vals["notes"] = (vals["notes"] + "\n" if vals["notes"] else "") + \
+                f"{now_stamp()}: Scan of the {source.lower()} request saved in Request files"
+            scan_words = f"; scan saved in Request files"
     reg.add_row(vals)
+    for pid in used:
+        g.delete(pid)
     alerts.append(("Logged", rid, f"{source} request added to the log"))
-    return f"done: added to the log ({source})"
+    return f"done: added to the log ({source}){scan_words}"
 
 
 def apply_choice(g, reg, cal, settings, alerts, rid, note, from_page):
