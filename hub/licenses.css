@@ -1,0 +1,154 @@
+/* ---- tabs (Hub | Licenses) ---- */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:2px;overflow-x:auto;scrollbar-width:thin}
+.tabs .tab{flex:0 0 auto}   /* four tabs don't fit a phone screen: the strip scrolls instead of the page */
+.tab,:root:not([data-theme="light"]) .tab,:root[data-theme="light"] .tab{font-family:var(--display);font-size:17px;background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px 8px;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.tab[aria-selected="true"],:root:not([data-theme="light"]) .tab[aria-selected="true"],:root[data-theme="light"] .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+.tab:hover{color:var(--ink)}
+.badge{font-family:var(--ui);font-size:12px;font-weight:700;line-height:1;min-width:22px;height:22px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;background:var(--bad);color:#fff}
+:root:not([data-theme="light"]) .badge{color:var(--deep)}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .badge{color:#fff}}
+:root[data-theme="light"] .badge{color:#fff}
+.tabpanel{display:flex;flex-direction:column;gap:18px}
+.tabpanel:focus{outline:none}
+
+/* ---- Licenses ---- */
+.lic-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.lic-head h2{font-family:var(--display);font-weight:400;font-size:24px;margin:0}
+.lic-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-family:var(--ui);font-size:13px;color:var(--muted)}
+.lic-tools a{color:var(--teal)}
+.lic-stock{font-family:var(--ui);font-size:14px;color:var(--muted);margin:0}
+.lic-sec{display:flex;flex-direction:column;gap:10px}
+.lic-sec > h3{font-family:var(--display);font-weight:400;font-size:20px;margin:6px 0 0;color:var(--teal);display:flex;align-items:center;gap:10px}
+.lic-sec > h3 .n{font-family:var(--ui);font-size:13px;color:var(--muted)}
+.lic-sec > .help{margin-top:-4px}
+.lic-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lic-card.prob{border-color:var(--bad);background:var(--bad-bg)}
+.lic-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between}
+.lic-who{font-family:var(--ui);font-size:16px;font-weight:600;margin:0;color:var(--ink)}
+.lic-who .dog{font-weight:400;color:var(--muted)}
+.lic-meta{font-family:var(--ui);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-variant-numeric:tabular-nums}
+.lic-meta b{color:var(--ink);font-weight:600}
+.lic-flags{display:flex;flex-wrap:wrap;gap:6px}
+.lic-flags .chip{font-size:13px}
+.lic-text{margin:0;font-size:16px}
+.lic-addr{margin:0;font-family:var(--ui);font-size:15px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 14px;max-width:420px;user-select:all}
+.lic-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lic-acts .msg{flex-basis:100%}
+a.btn{font-family:var(--ui);font-size:14px;border-radius:5px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--teal);background:var(--teal);color:#fff}
+:root:not([data-theme="light"]) a.btn{color:var(--deep)}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) a.btn{color:#fff}}
+:root[data-theme="light"] a.btn{color:#fff}
+a.btn.ghost,:root:not([data-theme="light"]) a.btn.ghost,:root[data-theme="light"] a.btn.ghost{background:transparent;color:var(--teal)}
+.lic-tools a,.lic-pay a,.lic-recent li a,.lic-acts > a:not(.btn){display:inline-flex;align-items:center;min-height:24px}
+.lic-pay{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;background:var(--bg);font-family:var(--ui);font-size:14px}
+.lic-pay fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.lic-pay legend{font-weight:600;padding:0;margin-bottom:6px;float:left;width:100%}
+.lic-pay label{display:inline-flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+.lic-pay input[type=radio],.lic-pay input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--teal)}
+.lic-pay .row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.lic-pay .field{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.lic-pay .field span{font-weight:600}
+.lic-pay input[type=text],.lic-pay input[type=date]{font-family:var(--ui);font-size:15px;padding:7px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);width:12em}
+.lic-pay .err{color:var(--bad);margin:0}
+.lic-pay a{color:var(--teal)}
+.lic-steps{list-style:none;margin:0;padding:0;font-family:var(--ui);font-size:14px;display:flex;flex-direction:column;gap:6px}
+.lic-steps li{display:flex;gap:10px;align-items:center}
+.lic-steps .mark{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;border:2px solid var(--line);color:var(--muted)}
+.lic-steps .done .mark{background:var(--ok);border-color:var(--ok);color:#fff}
+:root:not([data-theme="light"]) .lic-steps .done .mark{color:var(--deep)}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .lic-steps .done .mark{color:#fff}}
+.lic-steps .now .mark{border-color:var(--warn);border-top-color:transparent}
+.lic-steps .bad .mark{background:var(--bad);border-color:var(--bad);color:#fff}
+.lic-empty{font-family:var(--ui);font-size:15px;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:16px;margin:0}
+.lic-recent summary{font-family:var(--ui);font-size:14px;color:var(--teal);cursor:pointer;min-height:32px;display:flex;align-items:center}
+.lic-recent ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column}
+.lic-recent li{font-family:var(--ui);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.lic-recent li a{color:var(--teal)}
+.lic-recent li button{min-height:36px;padding:6px 12px}
+.lic-recent .msg{flex-basis:100%}
+.lic-recent .grow{flex:1 1 220px}
+@media (prefers-reduced-motion:no-preference){
+  button,a.btn{transition:transform 160ms cubic-bezier(.23,1,.32,1),background .15s,opacity .15s}
+  button:active:not(:disabled),a.btn:active{transform:scale(.97)}
+  .lic-pay{transition:opacity 180ms cubic-bezier(.23,1,.32,1),transform 180ms cubic-bezier(.23,1,.32,1)}
+  @starting-style{.lic-pay{opacity:0;transform:translateY(-4px)}}
+  .lic-steps .now .mark{animation:licspin .9s linear infinite}
+}
+@keyframes licspin{to{transform:rotate(360deg)}}
+@media (max-width:600px){.lic-card{padding:12px}.lic-pay input[type=text],.lic-pay input[type=date]{width:100%}.lic-pay .field{flex:1 1 100%}}
+.lic-nr{margin-top:6px}
+.lic-nr .lic-text{flex-basis:100%;margin:0}
+
+/* ---- quick issue + finish the application ---- */
+.lic-pay select,.lic-pay textarea,.lic-pay input[type=tel],.lic-pay input[type=email]{font-family:var(--ui);font-size:15px;padding:7px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink)}
+.lic-pay input[type=tel],.lic-pay input[type=email]{width:12em}
+.lic-pay textarea{width:100%;max-width:36em;resize:vertical}
+.lic-pay input.short{width:4em}
+.lic-pay input[type=file]{font-family:var(--ui);font-size:14px;min-height:40px}
+.lic-pay .field .opt{font-weight:400;font-style:normal;color:var(--muted)}
+.lic-pay .help{margin-top:-6px}
+.lic-pay .lic-group{flex-direction:column;align-items:stretch}
+.lic-total{font-family:var(--ui);font-size:15px;font-weight:600;margin:0;min-height:1.2em}
+.lic-handed{border-color:var(--ok);background:var(--ok-bg)}
+.lic-bigtag{font-family:var(--display);font-size:40px;line-height:1.1;margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.lic-dups{margin:0;padding-left:20px;font-family:var(--ui);font-size:14px}
+@media (max-width:600px){.lic-pay select,.lic-pay input[type=tel],.lic-pay input[type=email]{width:100%}}
+
+/* ---- Agenda tab (agenda.js); reuses the Licenses card styles ---- */
+.ag-form .field{display:flex;flex-direction:column;gap:4px}
+.ag-form .field span{font-weight:600}
+.ag-form input[type=text],.ag-form textarea{font-family:var(--ui);font-size:15px;padding:7px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;max-width:640px;box-sizing:border-box}
+.ag-form textarea{resize:vertical;line-height:1.45}
+.ag-form .ag-check{display:inline-flex;align-items:flex-start;gap:8px}
+.ag-who{display:flex;flex-direction:column;gap:2px}
+.ag-who p{margin:0;overflow-wrap:anywhere}
+.ag-result{display:flex;flex-direction:column;gap:8px}
+.ag-card .lic-who{font-size:16px}
+
+/* ---- Operator's licenses (oplicenses.js), below dog licenses in the same tab ---- */
+.opl{display:flex;flex-direction:column;gap:18px;border-top:1px solid var(--line);padding-top:22px;margin-top:6px}
+.chip.ok{border-color:var(--ok);color:var(--ok)}
+/* ---- License type switch (licswitch.js) ---- */
+.licswitch{display:flex;flex-wrap:wrap;gap:8px}
+/* the Hub sets button text colors per theme with :root selectors; these match them so the switch keeps its own colors in light and dark */
+.licswitch button,:root:not([data-theme="light"]) .licswitch button,:root[data-theme="light"] .licswitch button{font-family:var(--ui);font-size:16px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);display:inline-flex;align-items:center;gap:8px}
+.licswitch button[aria-pressed="true"],:root:not([data-theme="light"]) .licswitch button[aria-pressed="true"],:root[data-theme="light"] .licswitch button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--surface)}
+.licswitch button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.licpane{display:flex;flex-direction:column;gap:18px}
+.licpane[hidden]{display:none}
+#oplSection.opl{border-top:0;padding-top:0;margin-top:0}
+/* Agenda tab: Word drafts */
+#panel-agenda .ag-sub{ font-size:1rem; margin:1.25rem 0 .5rem; }
+#panel-agenda .ag-link{ margin:0 0 .75rem; }
+#panel-agenda .ag-link input{ width:100%; box-sizing:border-box; }
+/* ---- Print an envelope link (envelope.js) ---- */
+.env-general{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.env-general .help{margin:0}
+/* ---- Find an issued license (licenses.js window.wchLicFind; dog and operator's) ---- */
+.lic-find .lic-find-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px;font-family:var(--ui);font-size:14px}
+.lic-find-label{font-weight:600}
+.lic-find input[type=search]{font-family:var(--ui);font-size:15px;padding:7px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);width:min(22em,100%)}
+.lic-find .help{margin:6px 0 0}
+.lic-find-count{font-family:var(--ui);font-size:13px;color:var(--muted);margin:6px 0 0}
+.lic-find li > .help{flex-basis:100%}
+.lic-find-confirm{flex-basis:100%;display:flex;flex-direction:column;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+.lic-find-confirm .lic-text{font-size:15px}
+.lic-find{border:1px solid var(--line);border-radius:8px;padding:12px 16px;background:var(--surface)}
+.lic-find-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.lic-find-title{font-family:var(--display);font-weight:400;font-size:20px;margin:0;color:var(--teal)}
+/* the Reprint license button looks like the link chips beside it (tablinks.css) */
+button.lic-reprint,:root:not([data-theme="light"]) button.lic-reprint,:root[data-theme="light"] button.lic-reprint{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--teal);font-family:var(--ui);font-size:14px}
+button.lic-reprint:hover,button.lic-reprint[aria-expanded="true"]{border-color:var(--teal);background:var(--tint)}
+/* chosen file with Remove; "open for printing" box; loading button (Dec 28 2026) */
+.lic-chosen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-family:var(--ui);font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 6px 6px 12px;max-width:520px}
+.lic-chosen[hidden]{display:none}
+.lic-chosen-name{flex:1 1 200px;overflow-wrap:anywhere}
+.lic-check{display:flex;align-items:center;gap:8px;font-family:var(--ui);font-size:14px;color:var(--ink);min-height:32px}
+.lic-check input{width:18px;height:18px;margin:0}
+button.lic-loading:disabled{opacity:1;cursor:progress;display:inline-flex;align-items:center;gap:8px}
+.lic-spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:licspin .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.lic-spin{animation-duration:2.4s}}
+.lic-filebox{display:flex;flex-direction:column;gap:6px}
+.lic-filebox[hidden]{display:none}
+.lic-mailbox{display:flex;flex-direction:column;gap:8px}
+.lic-mailbox fieldset[hidden]{display:none}

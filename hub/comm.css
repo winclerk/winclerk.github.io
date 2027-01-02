@@ -1,0 +1,41 @@
+/* ---- Communication tab (comm.js); reuses the Licenses card styles ---- */
+.cm-mock{margin:0}
+.cm-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.cm-opt,:root:not([data-theme="light"]) .cm-opt,:root[data-theme="light"] .cm-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 16px;min-height:64px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.cm-opt:hover{border-color:var(--teal)}
+.cm-opt[aria-pressed="true"],:root:not([data-theme="light"]) .cm-opt[aria-pressed="true"],:root[data-theme="light"] .cm-opt[aria-pressed="true"]{background:var(--tint);border-color:var(--teal)}
+.cm-opt-t{font-family:var(--display);font-size:18px}
+.cm-opt-s{font-family:var(--ui);font-size:13px;color:var(--muted)}
+.cm-body,.cm-result{display:flex;flex-direction:column;gap:12px}
+.cm-form .field{display:flex;flex-direction:column;gap:4px}
+.cm-form .field span{font-weight:600}
+.cm-form select,.cm-form input[type=text],.cm-form input[type=url],.cm-form input[type=number],.cm-form textarea,.cm-copy textarea{font-family:var(--ui);font-size:15px;padding:7px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);max-width:640px;width:100%;box-sizing:border-box}
+.cm-form input[type=number]{width:7em}
+.cm-form textarea,.cm-copy textarea{resize:vertical;line-height:1.45}
+.cm-form .ag-check{display:inline-flex;align-items:center;gap:8px}
+.cm-form .ag-check input{width:18px;height:18px;margin:0;accent-color:var(--teal)}
+.cm-form fieldset label{flex:1 1 100%}
+.cm-hint{font-family:var(--ui);font-size:13px;color:var(--muted);font-weight:400}
+.cm-label{font-family:var(--ui);font-size:14px;font-weight:600;margin:0}
+h4.lic-who{margin:0}
+.cm-facts{margin:0;padding-left:20px;font-family:var(--ui);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.cm-copy,.cm-mail{display:flex;flex-direction:column;gap:6px}
+.cm-copy textarea{background:var(--bg)}
+.cm-checks{list-style:none;margin:0;padding:0;font-family:var(--ui);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.cm-checks li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:32px}
+.cm-checks input{width:18px;height:18px;margin:0;accent-color:var(--teal);flex:none}
+.cm-checks label{cursor:pointer;flex:1 1 200px}
+.cm-checks li.done label{color:var(--muted);text-decoration:line-through}
+.cm-checks a{color:var(--teal)}
+.chip.ok{border-color:var(--ok);color:var(--ok)}
+.cm-duebox > h3{font-family:var(--display);font-weight:400;font-size:20px;margin:6px 0 0;color:var(--teal)}
+.cm-due{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cm-due li{font-family:var(--ui);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cm-due .cm-when{font-weight:600;min-width:120px;font-variant-numeric:tabular-nums}
+.cm-due .grow{flex:1 1 240px}
+.cm-due li.done .grow,.cm-due li.done .cm-when{color:var(--muted)}
+.cm-due button{min-height:36px;padding:6px 12px}
+@media (max-width:600px){.cm-form input[type=number]{width:100%}}
+.cm-confirm{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0}
+.cm-confirm input{margin-top:.2rem}
+.cm-mail .msg a,.lic-card .msg a{margin-left:.25rem}

@@ -60,6 +60,8 @@ from html import escape, unescape
 
 import requests
 
+import board_hub as B
+
 # ── Settings (successor-editable) ─────────────────────────────────────
 HOST          = "townofwinchester54557.sharepoint.com"
 STATUS_SITE   = "/sites/SystemStatus"
@@ -68,6 +70,7 @@ PROCESSED     = "Processed"
 INBOX_FILE    = "Agenda items from minutes.json"
 LIST_FILE     = "Agenda items.json"            # the hub's lists (read only here)
 PLACED_FILE   = "Agenda items placed.json"     # scheduled items this script put in a draft
+OK_FILE       = "Agenda OK.json"               # the chair's OK on each draft agenda (board_hub.py)
 KEEP_PLACED   = 300
 BOARD_DRIVE   = "b!qXvV2QMVGEeYS0NDz3PzmkYy5_iEuSRIsjjIDvzRaaLmKFkBHUqyQqOs_dyh1AVV"
 DRAFT_FOLDER  = "All Town Board Files/Next Meeting/Internal Only"
@@ -704,12 +707,65 @@ def place_scheduled(g):
             print(f"! could not save {PLACED_FILE} ({e.response.status_code if e.response is not None else '?'})")
 
 
+# ── Job 4: the Town Board's side of the staff Hub (board_hub.py) ─────
+# Luke, Jan 2 2027: the board sees the current lists (no names on who suggested what) and the chair can OK
+# the agenda. Writes agenda.json in Board Hub - Internal Only; keeps the chair's OKs in Agenda OK.json.
+def board_agenda(g):
+    hub = B.Board(g.h)
+    hub.ensure()
+    roles = hub.roles()
+    r = hub._req("GET", hub.path("Next Meeting", "Internal Only", base=["All Town Board Files"])
+                 + "/children?$top=200&$select=id,name,webUrl,lastModifiedDateTime,file")
+    r.raise_for_status()
+    drafts = [{"id": i["id"], "name": i["name"], "url": i.get("webUrl", ""), "modified": i.get("lastModifiedDateTime", "")}
+              for i in r.json().get("value", []) if "file" in i and DRAFT_RE.match(i.get("name", ""))]
+    drafts.sort(key=lambda d: d["name"][-19:])
+    text, etag = g.read_work(OK_FILE)
+    try:
+        oks = json.loads(text) if text else {}
+    except ValueError:
+        oks = {}
+    oks = oks if isinstance(oks, dict) else {}
+    by_id = {d["id"]: d for d in drafts}
+    changed = False
+    for (kind, _rid, _ms), it in hub.notes({"agenda-ok"}):
+        note = hub.read_note(it) or {}
+        email, display = B.saved_by(it)
+        d = by_id.get(str(note.get("draft_id") or ""))
+        if B.role_of(roles, email) != "chair":
+            result = "refused: only the chair can OK the agenda"
+        elif not d:
+            result = "refused: that draft agenda isn't in Next Meeting any more"
+        else:
+            oks[d["id"]] = {"name": d["name"], "by": roles["names"].get(email) or display or email,
+                            "at": utc_now(), "modified": d["modified"]}
+            changed = True
+            result = "done: agenda OK recorded"
+        print(f" Board note agenda-ok: {result.split(':')[0]}")
+        hub.file_note(it, note, result)
+    kept = {k: v for k, v in oks.items() if k in by_id}          # drafts that left Next Meeting drop off
+    changed = changed or kept != oks
+    oks = kept
+    if changed:
+        g.put_work((OK_FILE,), json.dumps(oks, indent=1).encode("utf-8"), "application/json")
+    lists_text, _ = g.read_work(LIST_FILE)
+    try:
+        lists = json.loads(lists_text) if lists_text else {}
+    except ValueError:
+        lists = {}
+    hub.write("agenda.json", B.agenda_view(lists, drafts, oks, utc_now()))
+
+
 def main():
     print("Signing in to Microsoft Graph...")
     g = Graph()
     run_notes(g)
     read_minutes(g)
     place_scheduled(g)
+    try:
+        board_agenda(g)
+    except Exception as e:          # the board's copy never stops the agenda work
+        print(f"! board agenda failed: {type(e).__name__}")
 
 
 if __name__ == "__main__":

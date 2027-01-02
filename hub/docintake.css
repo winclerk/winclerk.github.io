@@ -1,0 +1,45 @@
+/* Documents (docintake.js): scans waiting to be named and filed. Even borders all the way round (no one-sided accents). */
+#panel-docs{display:flex;flex-direction:column;gap:12px}
+.di-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#diBody{display:flex;flex-direction:column;gap:12px}
+.di-top{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;justify-content:space-between}
+.di-sum{font-family:var(--ui);font-size:15px;margin:0;align-self:center;flex:1 1 260px}
+.di-drop{display:flex;align-items:center;justify-content:center;text-align:center;flex:1 1 260px;min-height:56px;padding:10px 14px;border:1px dashed var(--teal);border-radius:8px;background:var(--surface);color:var(--teal);font-family:var(--ui);font-size:14px;cursor:pointer}
+.di-drop:hover,.di-drop.over{background:var(--tint)}
+.di-drop:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+
+/* which list: one row of same-size buttons, the picked one filled */
+.di-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.di-views button{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.di-views button[aria-pressed=true],:root:not([data-theme="light"]) .di-views button[aria-pressed=true],:root[data-theme="light"] .di-views button[aria-pressed=true]{background:var(--teal);color:var(--surface)}
+
+.di-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--tint)}
+.di-confirm{font-family:var(--ui);font-size:14px;margin:0;flex:1 1 260px}
+
+.di-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.di-row{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.di-row.open{border-color:var(--teal)}
+.di-head,:root:not([data-theme="light"]) .di-head,:root[data-theme="light"] .di-head{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;color:var(--ink);padding:4px 0;min-height:40px;min-width:0}
+.di-name{font-family:var(--ui);font-size:15px;font-weight:600;overflow-wrap:anywhere;color:var(--ink)}
+.di-meta{font-family:var(--ui);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.di-filed{margin:0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.di-why{grid-column:1/-1}
+.di-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.di-acts button,.di-acts a.openrun,.di-bulk button{min-width:136px;justify-content:center}
+.di-box{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;padding-top:8px}
+.di-box .di-acts{justify-content:flex-start}
+.di-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.di-f{display:flex;flex-direction:column;gap:3px;font-family:var(--ui);font-size:12px;color:var(--muted)}
+.di-f.wide{grid-column:1/-1}
+.di-f input,.di-f select{font-family:var(--ui);font-size:15px;padding:6px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}
+.di-f input:focus-visible,.di-f select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.di-notes{margin:0;padding-left:20px;font-family:var(--ui);font-size:13px;color:var(--warn);display:flex;flex-direction:column;gap:2px}
+.di-text{margin:0;font-family:var(--ui);font-size:13px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-wrap:anywhere}
+.di-text b{color:var(--ink);font-weight:600}
+
+@media (max-width:600px){
+  .di-views{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .di-row{grid-template-columns:1fr}
+  .di-acts{justify-content:flex-start}
+  .di-acts button,.di-acts a.openrun{flex:1 1 136px}
+}

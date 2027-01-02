@@ -58,6 +58,7 @@ from html import escape
 
 import requests
 
+import board_hub as B
 import records_requests as R
 from records_requests import s, clean, clean_block, as_date, chicago_now, now_stamp, today, col_letter, cell
 
@@ -101,7 +102,10 @@ COLUMNS = ["report_id", "received", "source", "status", "problems", "reporter_na
            "injured_who", "injured_name", "injury", "treatment", "work_missed", "damage", "vehicle_unit",
            "property_owner", "police_called", "police_report", "witnesses", "actions_taken", "files",
            "missing_files", "signed_name", "signed_how", "receipt_sent", "reviewed", "closed", "claim_number",
-           "notes", "folder_link", "intake_file"]
+           "notes", "folder_link", "intake_file",
+           # the Town Board's side of the staff Hub (board_hub.py, Luke Jan 2 2027): the supervisor or chair who
+           # may post this incident's status, and the status lines posted ("<time> | <name> | <status>")
+           "board_updater", "status_updates"]
 
 GRAPH = R.GRAPH
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
@@ -932,6 +936,68 @@ def write_view(g, log, results):
     g.upload([VIEW_FILE], json.dumps(view, indent=1).encode("utf-8"), "application/json")
 
 
+# ── The Town Board's side of the staff Hub (board_hub.py) ─────────────
+# Luke, Jan 2 2027: incident reports are view only for the board, "with the exception of me and one other
+# supervisor or the chair (which is decided per incident) who can make changes to update the incidents. The
+# incidents should not have decisions made in them or discussions; they should only update the current status".
+# Staff (John, Adeline) can update too (Luke: "They can update").
+BOARD_FIELDS = ["report_id", "received", "status", "incident_date", "incident_time", "location", "incident_types",
+                "description", "injured_who", "injured_name", "injury", "treatment", "work_missed", "damage",
+                "vehicle_unit", "property_owner", "police_called", "police_report", "witnesses", "actions_taken",
+                "reviewed", "closed", "claim_number"]
+
+
+def board_notes(g, log, results, board):
+    """Status updates and updater picks from the board page (Town Board site > Board Hub - Internal Only > Notes)."""
+    hub = B.Board(g.h)
+    hub.ensure()
+    roles = hub.roles()
+    board["roles"], board["hub"] = roles, hub
+    for (kind, rid, _ms), it in hub.notes({"incident-status", "incident-updater"}):
+        note = hub.read_note(it) or {}
+        email, display = B.saved_by(it)
+        row = log.find(rid)
+        upd, why = B.check_incident_note(kind, note, email, roles, row)
+        if why:
+            result = why
+        elif kind == "incident-updater":
+            log.write(row, {"board_updater": upd["board_updater"]})
+            result = "done: updater set" if upd["board_updater"] else "done: updater cleared"
+        else:
+            stamp = now_stamp()
+            name = roles["names"].get(email) or display or email
+            prev = s(row.get("status_updates"))
+            notes = s(row.get("notes"))
+            log.write(row, {"status_updates": (prev + "\n" if prev else "") + B.status_line(stamp, name, upd["status_text"]),
+                            "notes": (notes + "\n" if notes else "") + f"{stamp}: Status update from {name}: {upd['status_text']}"})
+            result = "done: status posted"
+        print(f" Board note {kind} for {rid}: {result.split(':')[0]}")
+        results.insert(0, {"report_id": rid, "at": now_stamp(), "result": result, "note": it.get("name", "")})
+        hub.file_note(it, note, result)
+
+
+def board_view(g, log, board):
+    """incidents.json for the board page: the reports (no reporter contact details or Clerk's notes),
+       their status lines, who may post them, and the board members staff can pick from."""
+    hub, roles = board.get("hub"), board.get("roles")
+    if not hub:
+        hub = B.Board(g.h)
+        hub.ensure()
+        roles = hub.roles()
+    reports = []
+    for r in log.rows[:200]:
+        v = {k: s(r.get(k)) for k in BOARD_FIELDS}
+        d = as_date(r.get("incident_date"))
+        v["incident_date"] = d.isoformat() if d else v["incident_date"]
+        up = B.norm_email(r.get("board_updater"))
+        v["updater"] = up
+        v["updater_name"] = roles["names"].get(up, "") if up else ""
+        v["status_updates"] = B.parse_status_lines(r.get("status_updates"))
+        reports.append(v)
+    hub.write("incidents.json", {"generated": now_stamp(), "members": B.board_members(roles),
+                                 "status_max": B.STATUS_MAX, "reports": reports})
+
+
 def main():
     print("Incident reports run" + (" (dry run)" if DRY_RUN else ""))
     g = Graph()
@@ -940,11 +1006,14 @@ def main():
         g.ensure_folder(*parts)
     log = Log(g)
     alerts, results = [], []
+    board = {}
     steps = (("hub notes", lambda: process_notes(g, log, results)),
+             ("board notes", lambda: board_notes(g, log, results, board)),
              ("intake", lambda: intake(g, log, alerts)),
              ("clerk email", lambda: clerk_email(g, log, alerts)),
              ("teams", lambda: post_chat(g, log)),
-             ("hub view", lambda: write_view(g, log, results)))
+             ("hub view", lambda: write_view(g, log, results)),
+             ("board view", lambda: board_view(g, log, board)))
     failed = False
     for name, fn in steps:
         try:

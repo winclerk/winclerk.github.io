@@ -1,0 +1,136 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:wght@600;700&display=swap");   /* the sign's font, for the live preview */
+/* This week's hours on the window sign (hours.js), Communication tab */
+.wh-sec{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:4px 0 8px}
+.wh-top h3{font-family:var(--display);font-weight:400;font-size:22px;margin:0;color:var(--teal)}
+/* week buttons (Luke, Dec 27 2026): This week, Previous week, the dates, Next week. Nothing moves as the
+   weeks change: the three buttons are one width (the widest), the dates box is as wide as the longest
+   dates can be (an invisible copy sets it), and This week is only hidden (it keeps its place). */
+.wh-sec{container-type:inline-size;container-name:whsec}
+/* Luke, Dec 27: the heading top left and the week's dates top right, on one line; the buttons
+   This week, Previous week, Next week keep their places (This week is only hidden on this week).
+   phone: heading, then the dates, then the three buttons in equal thirds */
+.wh-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"h h h" "range range range" "this prev next";align-items:center;gap:8px}
+.wh-top h3{grid-area:h}
+.wh-nav{display:contents}
+.wh-nav .wh-this{grid-area:this}.wh-nav .wh-prev{grid-area:prev}.wh-nav .wh-next{grid-area:next}.wh-top .wh-range{grid-area:range}
+.wh-nav button{min-height:44px;width:100%;align-self:stretch;white-space:normal;padding-inline:8px}
+.wh-nav .wh-gone{visibility:hidden}
+.wh-range{display:grid;font-family:var(--ui);font-size:14px;font-weight:600;padding:0 4px;text-align:left}
+.wh-range>span{grid-area:1/1}
+.wh-range-size{visibility:hidden}
+/* middle: heading top left, dates top right; under the dates, This week, Previous week, Next week */
+@container whsec (min-width:640px){
+  .wh-top{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"h range range range" ". this prev next";row-gap:10px}
+  .wh-top .wh-range{justify-self:end;text-align:right}
+  .wh-nav button{width:10em;white-space:nowrap;padding-inline:10px}
+}
+/* wide: all on one line. Heading on the left; This week centered in the space between the heading
+   and Previous week; then Previous week and Next week; the dates in the top right corner */
+@container whsec (min-width:980px){
+  .wh-top{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"h this prev next range"}
+  .wh-nav .wh-this{justify-self:center}
+}
+/* the sign's weekly hours page (Luke, Dec 27): a pop-up window over the faded hub, only while open */
+.wh-staterow{display:flex;align-items:center;justify-content:space-between;gap:8px 16px}
+.wh-staterow .wh-state{flex:1 1 auto}
+.wh-sw{display:flex;flex:none}
+.wh-sw-btn{min-height:44px}
+.wh-sw-dlg{border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;background:var(--surface);color:var(--ink);max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.wh-sw-dlg::backdrop{background:rgba(10,20,20,.6)}
+@media (prefers-reduced-motion:no-preference){.wh-sw-dlg[open]{animation:wh-sw-in .2s ease-out}.wh-sw-dlg[open]::backdrop{animation:wh-sw-fade .2s ease-out}}
+@keyframes wh-sw-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes wh-sw-fade{from{opacity:0}to{opacity:1}}
+.wh-sw-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
+.wh-sw-head h3{margin:0;font-family:var(--display);font-weight:400;font-size:20px;color:var(--teal)}
+.wh-sw-close{min-height:44px;min-width:88px}
+.wh-sw-panel{display:flex;flex-direction:column;align-items:center;gap:8px}
+.wh-sw-cap{margin:0;font-family:var(--ui);font-size:13px;color:var(--muted);max-width:min(52ch,calc(100vw - 60px))}
+.wh-sw-frame{position:relative;width:300px;aspect-ratio:1080/1920;overflow:hidden;background:#0F2626;border:1px solid var(--line);border-radius:8px}
+.wh-sw-frame iframe{position:absolute;left:0;top:0;width:1080px;height:1920px;border:0;transform-origin:0 0;pointer-events:none}
+.wh-state{margin:0;font-family:var(--ui);font-size:13px;color:var(--muted)}
+.wh-tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.wh-tile,:root:not([data-theme="light"]) .wh-tile,:root[data-theme="light"] .wh-tile{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:120px;padding:10px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-family:var(--ui);text-align:center;cursor:pointer}
+.wh-tile:hover{background:var(--tint)}
+.wh-tile[aria-pressed="true"]{border:2px solid var(--teal);background:var(--tint);padding:9px 5px}
+.wh-tile.today .wh-t-day{color:var(--teal)}
+.wh-t-day{font-weight:700;font-size:15px}
+.wh-t-date{font-size:13px;color:var(--muted)}
+.wh-t-text{font-size:12px;line-height:1.35}
+.wh-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.wh-chip{font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;line-height:1.3}
+.wh-chip.hol{background:#8A1F24;color:#fff}
+.wh-chip.cls{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad)}
+.wh-chip.chg{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn)}
+.wh-editor{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:6px;padding:14px 16px;background:var(--bg);font-family:var(--ui);font-size:15px}
+.wh-editor h4{margin:0;font-family:var(--display);font-weight:400;font-size:19px;color:var(--ink)}
+.wh-mode{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 20px}
+.wh-mode legend,.wh-udays legend{font-weight:600;padding:0;margin-bottom:4px}
+.wh-radio,.wh-check{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.wh-radio input,.wh-check input{width:20px;height:20px;margin:0;accent-color:var(--teal)}
+.wh-spans{display:flex;flex-wrap:wrap;gap:6px 28px}
+.wh-span{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wh-span select,.wh-note input{font-family:var(--ui);font-size:15px;min-height:44px;padding:6px 8px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink)}
+.wh-span select:disabled{opacity:.45}
+.wh-note{display:flex;flex-direction:column;gap:4px;max-width:460px}
+.wh-note span{font-weight:600}
+.wh-signline{margin:0}
+.wh-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wh-actions button{min-height:44px}
+.wh-usual{font-family:var(--ui);font-size:14px}
+.wh-usual summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal)}
+.wh-usual-body{display:flex;flex-direction:column;gap:10px;padding:8px 0 0}
+.wh-udays{border:1px solid var(--line);border-radius:6px;margin:0;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+@media (max-width:700px){.wh-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.wh-sec{padding:12px}}
+@media (max-width:420px){.wh-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wh-count{font-family:var(--ui);font-size:13px;color:var(--muted)}
+.wh-count.full{color:var(--bad, #8A1F24);font-weight:600}
+.wh-note .wh-count{font-weight:400}
+/* live preview (Dec 23): the sign's banner at its real proportions (portrait, 1 unit = 1% of the width), and the website's */
+.wh-signline{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.whp-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.whp-top strong{font-family:var(--display);font-weight:400;font-size:17px;color:var(--teal)}
+.whp-top span,.whp-none{font-size:13px;color:var(--muted);margin:0}
+.whp-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.whp-sign,.whp-web{max-width:560px}
+.whp-frame{container-type:inline-size}
+.whp-ban{--u:1cqw;position:relative;overflow:hidden;display:flex;align-items:flex-start;gap:calc(var(--u)*2.6);padding:calc(var(--u)*2.6) calc(var(--u)*3);background:#8A1F24;color:#fff;border-top:calc(var(--u)*.7) solid #A89562;font-family:"Noto Sans",var(--ui),sans-serif;animation:whp-edge 2.5s ease-in-out infinite}
+.whp-ban.teal,.whp-wban.teal{background:#00505A}
+.whp-ban::after,.whp-wban::after{content:"";position:absolute;inset:0 auto 0 0;width:30%;pointer-events:none;z-index:2;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0));animation:whp-sweep 5s ease-in-out infinite}
+.whp-dot{flex:none;width:calc(var(--u)*3);height:calc(var(--u)*3);margin-top:calc(var(--u)*.9);border-radius:50%;background:currentColor;position:relative;z-index:1;animation:whp-pulse 1.6s ease-in-out infinite}
+.whp-text{position:relative;z-index:1;min-width:0;max-width:calc(75% - var(--u)*4.1)}
+.whp-main{font-size:calc(var(--u)*4.1);font-weight:700;line-height:1.18;white-space:nowrap}
+.whp-l{font-size:calc(var(--u)*2.8);font-weight:600;line-height:1.3;white-space:nowrap}
+.whp-l1{font-size:calc(var(--u)*3.4);font-weight:700;line-height:1.22;margin-bottom:calc(var(--u)*.7)}
+.whp-main+.whp-l1{margin-top:calc(var(--u)*.5)}
+.whp-tight{margin-bottom:0}
+.whp-wrap{white-space:normal !important}
+.whp-art{position:absolute;right:-3%;top:50%;width:32%;aspect-ratio:1;transform:translateY(-50%) rotate(-8deg);opacity:.2;pointer-events:none;z-index:0}
+.whp-art svg,.whp-wart svg{display:block;width:100%;height:100%}
+.whp-webtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:4px}
+.whp-webtop .whp-label{margin:0 6px 0 0}
+.whp-when{min-height:36px;padding:4px 10px;font-size:13px}
+.whp-when[aria-pressed="true"]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.whp-wban{position:relative;overflow:hidden;display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-radius:8px 8px 0 0;background:#8A1F24;color:#fff;border-top:5px solid #A89562;font-family:"Noto Sans",var(--ui),sans-serif;animation:whp-edge 2.5s ease-in-out infinite}
+.whp-wdot{flex:none;width:12px;height:12px;margin-top:6px;border-radius:50%;background:currentColor;position:relative;z-index:1;animation:whp-pulse 1.6s ease-in-out infinite}
+.whp-wtext{position:relative;z-index:1;min-width:0;max-width:72%}
+.whp-wmain{margin:0;font-weight:700;font-size:19px;line-height:1.25}
+.whp-wsub{margin:4px 0 0;font-weight:600;font-size:15px;line-height:1.35}
+.whp-wart{position:absolute;right:-3%;top:50%;width:32%;aspect-ratio:1;transform:translateY(-50%) rotate(-8deg);opacity:.2;pointer-events:none;z-index:0}
+/* the sweep starts and ends fully outside the banner, so it never cuts off in a corner (Luke, Dec 23) */
+@keyframes whp-sweep{0%,45%{transform:translateX(-200%) skewX(-20deg)}90%,100%{transform:translateX(450%) skewX(-20deg)}}
+@keyframes whp-edge{0%,100%{border-top-color:#A89562}50%{border-top-color:#FFFFFF}}
+@keyframes whp-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.55}}
+@media (prefers-reduced-motion:reduce){.whp-ban,.whp-ban::after,.whp-dot,.whp-wban,.whp-wban::after,.whp-wdot{animation:none !important}.whp-ban::after,.whp-wban::after{display:none}}
+
+/* last year's hours (Luke, Dec 25 2026): gold box in the day editor and a list under the week; borders match all the way around */
+.wh-ly{display:flex;flex-direction:column;gap:2px;border:1px solid var(--gold,#A59664);border-radius:6px;background:var(--tint);padding:10px 14px}
+.wh-ly b{font-weight:700}
+.wh-ly-same{color:var(--muted);font-size:14px;padding:6px 0}
+.wh-lylist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;padding:10px 16px;background:var(--bg);font-family:var(--ui);font-size:15px}
+.wh-lylist h4{margin:0 0 4px;font-family:var(--display);font-weight:400;font-size:17px;color:var(--ink)}
+.wh-ly-none{margin:0;color:var(--muted);font-size:14px}
+.wh-ly-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:6px 0;border-top:1px solid var(--line)}
+.wh-ly-row:nth-of-type(1){border-top:0}
+.wh-ly-what{line-height:1.35}
+.wh-ly-what small{display:block;color:var(--muted);font-size:13px}
+.wh-wait{margin:0}

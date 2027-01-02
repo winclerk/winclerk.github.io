@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-page="board" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Town Board · Clerk Hub</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="stylesheet" href="../staff/staff.css">
+<link rel="stylesheet" href="board.css">
+<script src="../staff/config.js"></script>
+<script src="../staff/msal-browser.min.js"></script>
+<script src="../staff/graphmcp.js"></script>
+<script src="../staff/staff.js"></script>
+</head>
+<body>
+<header class="bh-top">
+  <img class="bh-logo" src="../logo.png" width="49" height="32" alt="Town of Winchester, Wisconsin">
+  <h1>Town Board</h1>
+  <span class="bh-who" id="bhWho"></span>
+  <a class="bh-hub" id="bhHub" href="../" hidden>Clerk Hub</a>
+</header>
+<main class="bh-main">
+  <p class="bh-lead">For the chair and supervisors. What you send here goes to the Clerk, and other board members don't see it. Decisions and discussion belong at a noticed meeting.</p>
+
+  <section class="bh-card" aria-labelledby="bhAgendaH">
+    <h2 id="bhAgendaH">Agenda items</h2>
+    <p class="bh-help">The Clerk's current lists. Suggest an item below and it goes to the Clerk by email; it shows here once the Clerk adds it.</p>
+    <div id="bhLists" aria-live="polite"><p class="bh-help">Loading…</p></div>
+    <form class="bh-form" id="bhSuggest" novalidate>
+      <label for="bhSugText">Suggest an agenda item</label>
+      <textarea id="bhSugText" maxlength="200" rows="2" aria-describedby="bhSugErr bhSugHelp"></textarea>
+      <p class="bh-help" id="bhSugHelp">Up to 200 characters. It's emailed from your Town account to the Clerk's office only.</p>
+      <p class="bh-err" id="bhSugErr" aria-live="polite"></p>
+      <div class="bh-acts"><button type="submit" id="bhSugGo">Send to the Clerk</button></div>
+      <p class="bh-msg" id="bhSugMsg" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="bh-card" aria-labelledby="bhDraftH">
+    <h2 id="bhDraftH">Draft agenda</h2>
+    <p class="bh-help" id="bhDraftHelp">The next meeting's draft. The chair can mark it OK; the Clerk sees the OK.</p>
+    <div id="bhDrafts" aria-live="polite"><p class="bh-help">Loading…</p></div>
+  </section>
+
+  <section class="bh-card" aria-labelledby="bhQH">
+    <h2 id="bhQH">Quorum notices</h2>
+    <p class="bh-help">Post a notice when a quorum of the board may be at a meeting or event. It goes in the Town Board site's Quorum Notices list under your name, and GitHub makes the notice and posts it on the records portal and the window sign, usually within 30 minutes. You and the Clerk get the PDF by email.</p>
+    <form class="bh-form" id="bhQForm" novalidate>
+      <label for="bhQTitle">Meeting or event</label>
+      <input id="bhQTitle" maxlength="120" autocomplete="off">
+      <label for="bhQHost">Hosted by (optional)</label>
+      <input id="bhQHost" maxlength="120" autocomplete="off">
+      <div class="bh-two">
+        <div><label for="bhQStart">Starts</label><input id="bhQStart" type="datetime-local"></div>
+        <div><label for="bhQEnd">Ends (optional)</label><input id="bhQEnd" type="datetime-local"></div>
+      </div>
+      <label for="bhQPlace">Place</label>
+      <input id="bhQPlace" maxlength="120" autocomplete="off">
+      <label for="bhQAddr">Street address, city (optional)</label>
+      <input id="bhQAddr" maxlength="160" autocomplete="off">
+      <label for="bhQPurpose">What the meeting is about</label>
+      <textarea id="bhQPurpose" maxlength="1000" rows="3"></textarea>
+      <div id="bhQCauseBox" hidden>
+        <label for="bhQCause">Good cause for short notice</label>
+        <textarea id="bhQCause" maxlength="500" rows="2" aria-describedby="bhQCauseHelp"></textarea>
+        <p class="bh-help" id="bhQCauseHelp">It starts in less than 24 hours, so the law needs a reason. It's printed on the notice.</p>
+      </div>
+      <label for="bhQSigner">Your title</label>
+      <select id="bhQSigner"><option>Town Chair</option><option>Town Supervisor</option><option>Town Clerk</option></select>
+      <p class="bh-err" id="bhQErr" aria-live="polite"></p>
+      <div class="bh-acts"><button type="submit" id="bhQGo">Post the notice</button></div>
+      <p class="bh-msg" id="bhQMsg" aria-live="polite"></p>
+    </form>
+    <h3>Your notices</h3>
+    <div id="bhQRows" aria-live="polite"><p class="bh-help">Loading…</p></div>
+  </section>
+
+  <section class="bh-card" aria-labelledby="bhIncH">
+    <h2 id="bhIncH">Incident reports</h2>
+    <p class="bh-help">View only. For each incident the Clerk picks one supervisor or the chair who can post status updates, along with the Clerk's office. A status update says what has happened since, and nothing else.</p>
+    <div id="bhIncidents" aria-live="polite"><p class="bh-help">Loading…</p></div>
+  </section>
+  <p class="bh-foot" id="bhFoot"></p>
+</main>
+<script src="board.js"></script>
+</body>
+</html>

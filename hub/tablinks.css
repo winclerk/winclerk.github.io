@@ -1,0 +1,7 @@
+/* ---- Tab links (tablinks.js): each section's links in a row of buttons under its heading ---- */
+.tl-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.tl-chips a.tl-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--teal);text-decoration:none;font-family:var(--ui);font-size:14px}
+.tl-chips a.tl-link:hover{border-color:var(--teal);background:var(--tint)}
+.tl-chips a.tl-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ai-box .tl-chips a.tl-link{background:var(--bg)}
+.tl-ext{width:14px;height:14px;flex:none}

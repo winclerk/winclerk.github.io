@@ -1,0 +1,86 @@
+/* ---- Home dashboard, Layout 1 (Luke, Dec 27): greeting band + Needs you groups + quick access (dashboard.js) ----
+   Every border goes all the way round (no dividers, no one-sided borders). */
+/* Sizes follow the space the dashboard actually has (container queries), not the window, so the side menu,
+   a zoomed browser or a narrow window can't squeeze the rows. Narrow layout first; wider ones below. */
+.dash{display:flex;flex-direction:column;gap:16px;container-type:inline-size;container-name:dash}
+.dash-greet{background:var(--tint);border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:4px}
+.dash-date{margin:0;font-family:var(--ui);font-size:13px;color:var(--muted)}
+.dash-hello{margin:0;font-family:var(--display);font-size:24px;line-height:1.3;color:var(--ink)}
+.dash-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dash-chips:empty{display:none}
+.dash-chip,:root:not([data-theme="light"]) .dash-chip,:root[data-theme="light"] .dash-chip{min-height:44px;padding:0 16px;border-radius:999px;font-weight:600;font-size:14px;background:var(--tint);border:1px solid var(--teal);color:var(--teal)}
+.dash-chip.g-red,:root:not([data-theme="light"]) .dash-chip.g-red,:root[data-theme="light"] .dash-chip.g-red{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.dash-chip.g-wait,:root:not([data-theme="light"]) .dash-chip.g-wait,:root[data-theme="light"] .dash-chip.g-wait{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.dash-chip.g-later,:root:not([data-theme="light"]) .dash-chip.g-later,:root[data-theme="light"] .dash-chip.g-later{background:var(--surface);border-color:var(--teal);color:var(--teal)}
+.dash-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.dash-main{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;container-type:inline-size;container-name:needs}
+.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.dash-head h2{font-family:var(--display);font-weight:400;font-size:24px;color:var(--teal);margin:0}
+.dash-when{font-family:var(--ui);font-size:13px;color:var(--muted)}
+.dash-groups{display:flex;flex-direction:column;gap:16px}
+.dash-groups:empty{display:none}
+.dash-group{display:flex;flex-direction:column;gap:8px;scroll-margin-top:calc(var(--bar-h,56px) + 12px)}
+.dash-gtitle{margin:0;font-family:var(--ui);font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--teal)}
+.g-red .dash-gtitle{color:var(--bad)}
+.g-wait .dash-gtitle{color:var(--warn)}
+.dash-list{list-style:none;margin:0;padding:0;font-family:var(--ui);font-size:15px;display:flex;flex-direction:column;gap:8px}
+/* a row: narrow = tag and dismiss on top, the words full width, the button under them;
+   wide = tag | words | button | dismiss on one line */
+.dash-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tag x" "text text" "go go";align-items:center;gap:8px 12px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.dash-row > .dash-tag{grid-area:tag;justify-self:start}
+.dash-row > .dash-text{grid-area:text}
+.dash-row > .dash-go{grid-area:go;justify-self:start}
+.dash-row > .dash-x{grid-area:x}
+.g-red .dash-row{background:var(--bad-bg)}
+.dash-tag{min-width:8.5em;white-space:nowrap;text-align:center;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600;background:var(--tint);color:var(--teal)}
+.dash-tag.red{background:var(--surface);color:var(--bad)}
+.dash-tag.amber{background:var(--warn-bg);color:var(--warn)}
+.dash-text{margin:0;min-width:0;font-family:var(--ui);font-size:15px;line-height:1.4;overflow-wrap:break-word}
+.dash-go{min-width:10em;padding-inline:14px;text-align:center;min-height:44px;white-space:nowrap}
+@container needs (min-width: 720px){
+  .dash-row{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tag text go x";gap:12px 14px}
+  .dash-row > .dash-tag{justify-self:stretch;min-width:9em}
+}
+.dash-empty{padding:6px 0;color:var(--muted)}
+.dash-tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-family:var(--ui);font-size:14px;display:flex;flex-direction:column;gap:8px}
+.dash-tile h3{font-family:var(--display);font-weight:400;font-size:18px;color:var(--teal);margin:0}
+.dash-tile dl{margin:0;display:flex;flex-direction:column;gap:6px}
+.dash-tile dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
+.dash-tile dt{color:var(--ink)}
+.dash-tile dt{min-width:0}
+.dash-tile dd{margin:0 0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.dash-tilego{align-self:flex-start;min-height:44px}
+.dash-quiet{margin:0;color:var(--muted)}
+.dash-dates{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dash-dates li{display:flex;gap:10px;min-width:0}
+.dash-dates li span:last-child{min-width:0;overflow-wrap:break-word}
+.dash-dates .d{flex:none;width:52px;font-weight:600}
+.dash-files summary{cursor:pointer;color:var(--teal);min-height:32px;display:flex;align-items:center}
+.dash-files ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dash-files li{display:flex;flex-direction:column;padding:6px 8px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.dash-where{font-size:12px;color:var(--muted)}
+.dash-links{margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.dash-link{display:inline-flex;align-items:center;min-height:32px;color:var(--teal)}
+/* quick access: below Needs you as a row of tiles when space is short; a column on the right when there's room */
+.dash-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;align-items:start}
+@container dash (min-width: 960px){
+  .dash-cols{grid-template-columns:minmax(0,1fr) 280px}
+  .dash-side{display:flex;flex-direction:column}
+}
+@container dash (max-width: 560px){
+  .dash-greet{padding:14px}
+  .dash-hello{font-size:20px}
+  .dash-main{padding:14px}
+}
+/* dismiss with undo (Dec 23) */
+.dash-x,:root:not([data-theme="light"]) .dash-x,:root[data-theme="light"] .dash-x{flex:none;width:44px;height:44px;min-height:44px;padding:0;display:inline-grid;place-items:center;border-color:var(--line);color:var(--muted)}
+.dash-x:hover{color:var(--ink);border-color:var(--teal)}
+.dash-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.dash-back{padding:12px 0 2px}
+.dash-undo{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);padding:8px 8px 8px 16px;background:var(--deep);color:#F2F5F4;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-family:var(--ui);font-size:15px;overflow:hidden}
+.dash-undo-msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-undo-btn,:root:not([data-theme="light"]) .dash-undo-btn,:root[data-theme="light"] .dash-undo-btn{flex:none;min-width:11em;min-height:44px;background:#F2F5F4;border-color:#F2F5F4;color:#1F3A3D;font-weight:600}
+.dash-undo-time{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#C4B584;transform-origin:left}
+@media (prefers-reduced-motion:no-preference){.dash-undo.run .dash-undo-time{animation:dashUndo 5s linear forwards}}
+@keyframes dashUndo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+

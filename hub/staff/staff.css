@@ -1,0 +1,33 @@
+/* Staff Hub additions (staff.js). Winchester teal and gold; every border matches on all sides
+   and the logo has no box around it (Town design rules). */
+.sh-gate{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;
+  background:var(--bg,#F5F7F6);font-family:var(--ui,"Segoe UI",system-ui,sans-serif);color:var(--ink,#1E2B2B)}
+.sh-gate[hidden]{display:none}
+.sh-card{max-width:420px;width:100%;text-align:center;background:var(--surface,#fff);
+  border:1px solid var(--line,#D9E1DF);border-radius:12px;padding:32px 28px}
+.sh-logo{display:block;margin:0 auto 12px;border:0;outline:0;background:none}
+.sh-card h1{font-family:var(--display,"Electrolize","Segoe UI",sans-serif);font-weight:400;font-size:1.6rem;
+  color:var(--teal,#00505A);margin:0 0 16px}
+.sh-card p{margin:0 0 12px;font-size:1rem;line-height:1.45}
+.sh-help{color:var(--muted,#5C6B6A);font-size:.9rem}
+.sh-msg{color:var(--bad,#A23B2A)}
+.sh-btn{font:inherit;font-weight:600;min-width:160px;min-height:44px;padding:10px 20px;border-radius:8px;cursor:pointer;
+  color:#fff;background:var(--teal,#00505A);border:1px solid var(--teal,#00505A)}
+.sh-btn:hover{background:var(--deep,#193C3C);border-color:var(--deep,#193C3C)}
+.sh-btn:focus-visible,.sh-out:focus-visible,a.sh-out:focus-visible{outline:3px solid var(--gold,#A59664);outline-offset:2px}
+.sh-small{min-width:0;min-height:36px;padding:6px 14px}
+.sh-chip{position:fixed;right:12px;bottom:12px;z-index:900;display:flex;gap:10px;align-items:center;
+  background:var(--surface,#fff);border:1px solid var(--line,#D9E1DF);border-radius:999px;padding:6px 8px 6px 14px;
+  font:13px/1.2 var(--ui,"Segoe UI",system-ui,sans-serif);color:var(--muted,#5C6B6A)}
+.sh-out{font:inherit;color:var(--teal,#00505A);background:none;border:1px solid var(--line,#D9E1DF);border-radius:999px;
+  padding:4px 10px;cursor:pointer}
+.sh-note{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:901;width:min(560px,calc(100% - 24px));
+  display:flex;gap:14px;align-items:center;background:var(--surface,#fff);border:1px solid var(--gold,#A59664);
+  border-radius:10px;padding:12px 14px;font:14px/1.45 var(--ui,"Segoe UI",system-ui,sans-serif);color:var(--ink,#1E2B2B)}
+.sh-note p{margin:0}
+/* Claude-only parts of the Hub: the workflow Run tiles, Ask Claude (records requests, fire and street signs) and Sync now */
+html.staff-hub #grid, html.staff-hub #grid + p.help, html.staff-hub .rr-ai-btn, html.staff-hub button.fs-ai, html.staff-hub .fs-aibox,
+html.staff-hub #syncNowBtn{display:none !important}
+@media print{.sh-chip,.sh-note,.sh-gate{display:none !important}}
+
+a.sh-out{text-decoration:none;display:inline-block}
