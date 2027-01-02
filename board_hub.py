@@ -13,7 +13,7 @@ Where it lives (Town Board site, All Town Board Files/Board Hub - Internal Only;
 publishes a folder with "Internal Only" in its name):
   agenda.json       written by agenda_items.py: the lists (text only) and the draft agendas with the chair's OK
   incidents.json    written by incident_reports.py: the reports the board may read, with status updates
-  Notes/            what the board page saves: agenda-ok-<ms>.json, statement-<ms>.json (board_statements.py), incident-status-<IR number>-<ms>.json,
+  Notes/            what the board page saves: agenda-ok-<ms>.json, report-<ms>.json (board_reports.py), incident-status-<IR number>-<ms>.json,
                     incident-updater-<IR number>-<ms>.json. Each is checked, applied and filed in Notes/Processed
                     with its result.
 
@@ -47,7 +47,7 @@ STATUS_MAX = 300            # characters in one status update
 DRY_RUN = os.environ.get("DRY_RUN", "") == "1"
 
 IR_ID = r"IR-\d{8}-\d{2,3}"
-NOTE_RE = re.compile(r"^(agenda-ok|statement|incident-status|incident-updater)-(?:(" + IR_ID + r")-)?(\d{10,15})\.json$")
+NOTE_RE = re.compile(r"^(agenda-ok|report|incident-status|incident-updater)-(?:(" + IR_ID + r")-)?(\d{10,15})\.json$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
@@ -100,7 +100,7 @@ def parse_note_name(name):
     kind, rid, ms = m.group(1), m.group(2) or "", m.group(3)
     if kind.startswith("incident") and not rid:
         return None
-    if kind in ("agenda-ok", "statement") and rid:
+    if kind in ("agenda-ok", "report") and rid:
         return None
     return kind, rid, ms
 

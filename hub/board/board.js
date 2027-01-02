@@ -215,9 +215,9 @@ function updaterForm(r, members){
   return f;
 }
 
-/* ---------- statements before a meeting (Luke, Jan 2 2027: "submit their statements prior to the meeting; should
+/* ---------- reports before a meeting (Luke, Jan 2 2027: "submit their statements prior to the meeting; should
    offer the option to drag and drop their own file or copy and paste into a block that'll format it into a
-   document"). Saved in Notes; board_statements.py files it for the Clerk and makes the document. ---------- */
+   document", then "not a statement--it's a report"). Saved in Notes; board_reports.py files it for the Clerk and makes the document. ---------- */
 const S_EXT = /\.(docx|doc|pdf|odt|rtf|txt)$/i, S_MAX = 4 * 1024 * 1024;
 function draftMeeting(name){ const m = /^Agenda_([A-Za-z]{1,4})TBM_(\d{4})(\d{2})(\d{2})_DRAFT/i.exec(name || ""); return m ? { date:m[2] + "-" + m[3] + "-" + m[4], kind:/^S/i.test(m[1]) ? "S" : "R" } : null; }
 function meetingLabel(m){ const [y, mo, d] = m.date.split("-").map(Number); return (m.kind === "S" ? "Special" : "Regular") + " meeting, " + new Date(y, mo - 1, d).toLocaleDateString([], { month:"long", day:"numeric", year:"numeric" }); }
@@ -233,7 +233,7 @@ function fillMeetings(){
 }
 function sHow(){ return (document.querySelector('input[name="bhSHow"]:checked') || {}).value || "paste"; }
 function b64(buf){ let s = ""; const a = new Uint8Array(buf); for(let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
-function wireStatements(){
+function wireReports(){
   const f = $("bhSForm"), err = $("bhSErr"), msg = $("bhSMsg"), go = $("bhSGo"), drop = $("bhSDrop"), input = $("bhSFile");
   let file = null;
   const showHow = () => { $("bhSPasteBox").hidden = sHow() !== "paste"; $("bhSFileBox").hidden = sHow() !== "file"; err.textContent = ""; };
@@ -259,21 +259,21 @@ function wireStatements(){
       meeting = { date:$("bhSDate").value, kind:$("bhSKind").value };
     } else { const [d, k] = $("bhSMeeting").value.split("|"); meeting = { date:d, kind:k }; }
     const text = $("bhSText").value.trim();
-    if(sHow() === "paste" && !text){ err.textContent = "Paste or type your statement first."; $("bhSText").focus(); return; }
+    if(sHow() === "paste" && !text){ err.textContent = "Paste or type your report first."; $("bhSText").focus(); return; }
     if(sHow() === "file" && !file){ err.textContent = "Choose or drop your file first."; $("bhSFile").focus(); return; }
     go.disabled = true; go.textContent = "Sending…"; msg.textContent = ""; msg.className = "bh-msg";
-    const ms = Date.now(), note = { kind:"statement", meeting_date:meeting.date, meeting_kind:meeting.kind, title:$("bhSTitle").value.trim().slice(0, 100) };
+    const ms = Date.now(), note = { kind:"report", meeting_date:meeting.date, meeting_kind:meeting.kind, title:$("bhSTitle").value.trim().slice(0, 100) };
     let res;
     if(sHow() === "file"){
-      const id = await notesFolder(), ext = file.name.split(".").pop().toLowerCase(), name = "statement-" + ms + "-upload." + ext;
+      const id = await notesFolder(), ext = file.name.split(".").pop().toLowerCase(), name = "report-" + ms + "-upload." + ext;
       let buf = null;
       try{ buf = file.arrayBuffer ? await file.arrayBuffer() : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(file); }); }catch(x){}
       if(!id || !buf){ res = { ok:false, why:!id ? "The Board Hub's Notes folder isn't there yet, or this account can't open it." : "The file couldn't be read." }; }
       else{
         const up = await call("sharepoint_upload_file", { driveId:BOARD_DRIVE, parentItemId:id, filename:name, conflictBehavior:"fail", contentBase64:b64(buf), expectedBytes:buf.byteLength });
-        res = up.err ? { ok:false, why:"Nothing was sent. " + errText(up.err) } : await saveNote("statement-" + ms + ".json", Object.assign(note, { file:name, file_name:file.name.slice(0, 120) }));
+        res = up.err ? { ok:false, why:"Nothing was sent. " + errText(up.err) } : await saveNote("report-" + ms + ".json", Object.assign(note, { file:name, file_name:file.name.slice(0, 120) }));
       }
-    } else res = await saveNote("statement-" + ms + ".json", Object.assign(note, { text }));
+    } else res = await saveNote("report-" + ms + ".json", Object.assign(note, { text }));
     go.disabled = false; go.textContent = "Send to the Clerk";
     if(!res.ok){ msg.className = "bh-msg bad"; msg.textContent = res.why; return; }
     f.reset(); file = null; delete $("bhSMeeting").dataset.chosen; $("bhSFileName").textContent = "Word, PDF, OpenDocument, RTF or text, up to 4 MB."; showHow(); fillMeetings();
@@ -371,7 +371,7 @@ async function load(){
   $("bhFoot").textContent = gen ? "GitHub last brought these up to date " + when(gen) + "." : "";
 }
 async function start(){
-  wireSuggest(); wireQuorum(); wireStatements(); fillMeetings();
+  wireSuggest(); wireQuorum(); wireReports(); fillMeetings();
   const mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
   if(!mcp) return;
   st.mcp = mcp; st.me = window.STAFF_HUB_USER || null;

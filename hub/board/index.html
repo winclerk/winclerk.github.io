@@ -45,8 +45,8 @@
   </section>
 
   <section class="bh-card" aria-labelledby="bhSH">
-    <h2 id="bhSH">Statement for a meeting</h2>
-    <p class="bh-help">Send your statement before the meeting. It goes to the Clerk's office only, and you get the PDF by email, usually within 30 minutes. Other board members don't see it.</p>
+    <h2 id="bhSH">Report for a meeting</h2>
+    <p class="bh-help">Send your report before the meeting. It goes to the Clerk's office only, and you get the PDF by email, usually within 30 minutes. Other board members don't see it.</p>
     <form class="bh-form" id="bhSForm" novalidate>
       <label for="bhSMeeting">Meeting</label>
       <select id="bhSMeeting"></select>
@@ -56,14 +56,14 @@
       </div>
       <label for="bhSTitle">Title (optional)</label>
       <input id="bhSTitle" maxlength="100" autocomplete="off" aria-describedby="bhSTitleHelp">
-      <p class="bh-help" id="bhSTitleHelp">Left blank, it's "Supervisor's Statement" or "Chair's Statement".</p>
+      <p class="bh-help" id="bhSTitleHelp">Left blank, it's "Supervisor's Report" or "Chair's Report".</p>
       <fieldset class="bh-how">
         <legend>How you'll send it</legend>
         <label class="bh-radio"><input type="radio" name="bhSHow" value="paste" checked> Paste or type it</label>
         <label class="bh-radio"><input type="radio" name="bhSHow" value="file"> Use my own file</label>
       </fieldset>
       <div id="bhSPasteBox">
-        <label for="bhSText">Your statement</label>
+        <label for="bhSText">Your report</label>
         <textarea id="bhSText" rows="10" maxlength="20000" aria-describedby="bhSTextHelp"></textarea>
         <p class="bh-help" id="bhSTextHelp">It's made into a document on the Town's letterhead. A short line ending in a colon, or in capitals, becomes a heading; lines starting with a dash become bullets.</p>
       </div>

@@ -15,13 +15,13 @@ The Town Board chair and supervisors get their own page, **https://records.winch
 - **Quorum notices:** the chair and supervisors post their own notices (Luke: "the chairman and supervisors
   should also have the ability to post a quorum notice from their logins"). The page adds a row to the Town
   Board site's Quorum Notices list under their name, and the existing quorum notice job posts it as before.
-- **Statements:** before a meeting, the chair and supervisors send their statement by pasting it (it's made
+- **Reports:** before a meeting, the chair and supervisors send their report by pasting it (it's made
   into a document on the newest Communication template in TEMPLATES) or by dropping in their own file (Word,
-  PDF, OpenDocument, RTF or text, up to 4 MB). GitHub files it in Next Meeting > Internal Only > Statements as
-  `Statement_RTBM_<date>_Supervisor-<Last name>` (.docx and .pdf, or the PDF they sent) and emails the PDF to
-  clerk@winchester.wi.gov and the member only (`board_statements.py`, with the quorum notice runs, every 30
-  minutes, 6 AM to 10 PM). A second statement for the same meeting replaces the first. You decide when a
-  statement goes in the packet.
+  PDF, OpenDocument, RTF or text, up to 4 MB). GitHub files it in Next Meeting > Internal Only > Reports as
+  `Report_RTBM_<date>_Supervisor-<Last name>` (.docx and .pdf, or the PDF they sent) and emails the PDF to
+  clerk@winchester.wi.gov and the member only (`board_reports.py`, with the quorum notice runs, every 30
+  minutes, 6 AM to 10 PM). A second report for the same meeting replaces the first. You decide when a
+  report goes in the packet.
 - **Incident reports:** view only, without the reporter's contact details or the Clerk's notes. For each
   incident, staff pick one supervisor or the chair who can post short status updates, along with staff (Luke,
   John, Adeline). Status updates have no replies or discussion. They also go into the report's notes in the Hub.
@@ -125,9 +125,9 @@ its name. Then:
 1. On **Board Hub - Internal Only** > **Manage access** > **Advanced settings** > **Stop Inheriting Permissions**.
 2. Give the `Clerk Hub users` group and Luke **Edit**, and the chair and each supervisor **Read**.
 3. On **Notes** inside it, stop inheriting again and give the chair and each supervisor **Edit** too. That's where
-   the page saves an agenda OK, a status update or a statement until GitHub picks it up (within 30 minutes).
+   the page saves an agenda OK, a status update or a report until GitHub picks it up (within 30 minutes).
 4. On **Notes > Processed**, stop inheriting and remove the chair and supervisors, so only staff see what was
-   sent. (GitHub keeps no statement text there, but it keeps the rest of each note.)
+   sent. (GitHub keeps no report text there, but it keeps the rest of each note.)
 5. For the draft agenda link to open, the chair needs **Read** on Next Meeting > Internal Only. Without it,
    the chair can still press OK but can't open the draft from the page.
 6. Board members already add rows to the **Quorum Notices** list in SharePoint; the page needs nothing more.
@@ -169,7 +169,7 @@ Hub in one folder, and open a pull request with what changed:
 `hub/board/` is the staff Hub's own page and isn't copied from the Clerk Hub.
 
 Checks: `node tools/test_staff_hub.js` (no packages needed), `python3 tools/test_board_hub.py` and
-`python3 tools/test_board_statements.py`.
+`python3 tools/test_board_reports.py`.
 
 ## Turning it off
 
