@@ -1,4 +1,4 @@
-"""Read-only (Jan 2 re-run 2): saves the website's pages and posts (rendered content) and the
+"""Read-only (Jan 2 re-run 3): saves the website's pages and posts (rendered content) and the
 home page, then prints them (base64) to the log. Changes nothing."""
 import base64, io, json, tarfile, time, urllib.request
 SITE = "https://winchesterwi.com"
@@ -12,6 +12,13 @@ def get(url, tries=5):
         except Exception as ex:
             err = ex; time.sleep(8 * (i + 1))
     print("FETCHFAIL", url, str(err)[:150], flush=True); return None, {}
+
+import re as _re
+for _u in (SITE + "/?cb=" + str(int(time.time())), SITE + "/permits/?cb=" + str(int(time.time()))):
+    _b, _h = get(_u)
+    _t = (_b or b"").decode("utf-8", "replace")
+    print("CHECK", _u, "bytes", len(_t), "cache", _h.get("X-LiteSpeed-Cache", _h.get("x-litespeed-cache")), flush=True)
+    for _m in _re.finditer(r"var NEW_URL[^;]*;", _t): print("NEWURL", _m.group(0), flush=True)
 out = {}
 for kind in ("pages", "posts"):
     items, page = [], 1
