@@ -673,10 +673,29 @@ function hasDocNumbers(docs) {
   return n > 0 && n >= (docs || []).length / 2;
 }
 
+// What Title A–Z goes by: the name as shown, without a leading type word
+// or number. "2026-10 Town Roads Ordinance" -> "Town Roads Ordinance",
+// "Ordinance 2018 01 Building (Amended...)" -> "Building (Amended...)".
+function titleSortText(title, doc) {
+  let t = String(title || '').trim();
+  const type = doc ? getDocType(doc.filename) : null;
+  const words = ['ordinance', 'resolution', 'policy', 'notice'].concat(type ? [type.label.toLowerCase()] : []);
+  for (let i = 0; i < 3; i++) {
+    const before = t;
+    const w = /^([A-Za-z]+)[\s:_-]+/.exec(t);
+    if (w && words.indexOf(w[1].toLowerCase()) !== -1 && t.length > w[0].length) t = t.slice(w[0].length);
+    t = t.replace(/^(?:No\.?\s*)?\d{1,4}[\s_-]+\d{1,3}(?=\s)\s+/i, '');
+    if (t === before) break;
+  }
+  return t.trim() || String(title || '');
+}
+
 // Sorts any list of documents. labelFn gives the title shown on the row.
 function sortDocs(docs, order, labelFn) {
   const label = labelFn || (d => docLabel(d));
-  const byTitle = (a, b) => label(a).localeCompare(label(b), undefined, { numeric: true, sensitivity: 'base' });
+  const titles = new Map((docs || []).map(d => [d, titleSortText(label(d), d)]));
+  const byTitle = (a, b) => titles.get(a).localeCompare(titles.get(b), undefined, { numeric: true, sensitivity: 'base' })
+    || label(a).localeCompare(label(b), undefined, { numeric: true, sensitivity: 'base' });
   const num = d => docNumber(d);
   const byNumDesc = (a, b) => {
     const x = num(a), y = num(b);
@@ -1945,6 +1964,7 @@ function initFolderView(opts) {
     groups.sort((a, b) => (/supersed/i.test(a.name) - /supersed/i.test(b.name)) || a.name.localeCompare(b.name));
     const openGroups = !mainDocs.length;   // nothing else to show: open them
 
+    const noun = lib.name.toLowerCase();
     const chips = libraries.map(l => {
       const n = (l.documents || []).length;
       const on = l === lib;
@@ -1952,10 +1972,16 @@ function initFolderView(opts) {
     }).join('');
 
     const mainLabel = groups.some(g => /supersed/i.test(g.name)) ? 'Current documents' : 'Documents';
+    // The Sort menu sits at the right end of the list heading (Luke, Jan
+    // 2027); with no main list it goes beside the filter box instead.
+    const sortHtml = docs.length > 1 ? sortControlHtml('fv-sort', choices, order, noun) : '';
     const mainHtml = mainDocs.length
-      ? `<div class="fv-list-head">
-           <div class="section-label">${mainLabel}</div>
-           <div class="fv-list-note">${SORT_LABELS[order]} &middot; ${docCountText(mainDocs.length)}</div>
+      ? `<div class="fv-list-head${sortHtml ? ' has-sort' : ''}">
+           <div class="fv-list-title">
+             <div class="section-label">${mainLabel}</div>
+             <div class="fv-list-note">${docCountText(mainDocs.length)}</div>
+           </div>
+           ${sortHtml}
          </div>
          <div class="file-list fv-main">${mainDocs.map(d => renderFileRow(d)).join('')}</div>`
       : (groups.length ? '' : '<div class="file-list"><div class="no-docs">No documents posted yet.</div></div>');
@@ -1969,7 +1995,6 @@ function initFolderView(opts) {
         <div class="file-list">${sortedDocs(g.docs, order).map(d => renderFileRow(d)).join('')}</div>
       </details>`).join('');
 
-    const noun = lib.name.toLowerCase();
     view.innerHTML = `
       <div class="page-body fv" id="lib-${folderSlug(lib.name)}">
         <div class="fv-toolbar">
@@ -1983,7 +2008,7 @@ function initFolderView(opts) {
               <span class="fv-filter-icon">${SEARCH_SVG}</span>
               <input type="search" placeholder="Filter ${escHtml(noun)}" aria-label="Filter ${escHtml(noun)}" autocomplete="off">
             </label>
-            ${docs.length > 1 ? sortControlHtml('fv-sort', choices, order, noun) : ''}
+            ${mainDocs.length ? '' : sortHtml}
           </div>` : ''}
         </div>
         ${mainHtml}

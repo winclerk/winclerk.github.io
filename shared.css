@@ -1347,6 +1347,8 @@ footer > * + *::before {
 .fv-list-head .section-label { margin-bottom: 0; }
 .fv-list-head[hidden] { display: none; }
 .fv-list-note { font-size: 12px; color: var(--text-muted); }
+.fv-list-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.fv-list-head.has-sort { align-items: center; flex-wrap: wrap; }
 .fv-groups {
   display: flex;
   flex-direction: column;
@@ -1407,6 +1409,9 @@ footer > * + *::before {
   .fv-chips::-webkit-scrollbar { display: none; }
   .fv-filter { width: 100%; }
   .fv-list-head { flex-direction: column; gap: 4px; }
+  .fv-list-head.has-sort { align-items: stretch; gap: 10px; }
+  .fv-list-head .sort-control { width: 100%; }
+  .fv-list-head .sort-select { flex: 1; min-width: 0; }
 }
 
 /* ---------- Sort menus (sortControlHtml in shared.js) ----------
