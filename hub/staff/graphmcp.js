@@ -24,6 +24,13 @@ const PAGE = 200;                       // folder entries per page, like the con
 const TEXT_EXT = /\.(json|txt|csv|tsv|md|xml|html?|log|ya?ml)$/i;
 const ID_RE = /^[A-Za-z0-9]{20,48}$/;
 const TZ_WINDOWS = "Central Standard Time";   // the Hub's calendar times are Central, like Luke's Outlook
+const SEND_TO = ["clerk@winchester.wi.gov"];   // the board page's agenda suggestions go here and nowhere else
+/* The Town Board site's "Quorum Notices" list (quorum_notices.py posts each row as a notice). The board page adds
+   and cancels rows with the member's own sign-in, the same as adding them in SharePoint (Luke, Jan 2 2027). */
+const QUORUM_SITE = "townofwinchester54557.sharepoint.com:/sites/TownBoard:";
+const QUORUM_LIST = "Quorum Notices";
+const QUORUM_FIELDS = ["Title", "Host", "StartTime", "EndTime", "Place", "Address", "Purpose", "GoodCause", "SignerTitle", "NoticeAction"];
+const QUORUM_SHOW = QUORUM_FIELDS.concat(["NoticeStatus", "NoticeFile"]);
 
 function mcpError(code, message){ const e = new Error(message || code); e.code = code; return e; }
 function textResult(text, payload){
@@ -102,7 +109,7 @@ function createGraphMcp(opts){
   const watches = new Map();
   const onDenied = opts.onDenied || (() => {});      // told about each read SharePoint refused as not shared (403) or not there (404)
 
-  async function graph(method, url, { body, headers, raw, okStatus } = {}){
+  async function graph(method, url, { body, headers, raw, okStatus, once } = {}){
     for(let attempt = 0; attempt < 3; attempt++){
       let token;
       try{ token = await getToken(); }catch(e){ throw mcpError("needs_reauth", "Sign in again"); }
@@ -110,7 +117,7 @@ function createGraphMcp(opts){
       if(body !== undefined && !ArrayBuffer.isView(body) && typeof body !== "string"){ h["Content-Type"] = "application/json"; body = JSON.stringify(body); }
       let res;
       try{ res = await fetchFn(url, { method, headers:h, body }); }
-      catch(e){ if(attempt < 2){ await sleep(800 * (attempt + 1)); continue; } throw mcpError("server_unavailable", "Microsoft 365 didn't answer"); }
+      catch(e){ if(attempt < 2 && !once){ await sleep(800 * (attempt + 1)); continue; } throw mcpError("server_unavailable", "Microsoft 365 didn't answer"); }
       if(res.status === 401) throw mcpError("needs_reauth", "Sign in again");
       if((res.status === 429 || res.status >= 500) && attempt < 2){
         const wait = Math.min(8000, (+(res.headers && res.headers.get && res.headers.get("Retry-After")) || (attempt + 1)) * 1000);
@@ -276,10 +283,68 @@ function createGraphMcp(opts){
     return textResult(JSON.stringify(out), out);
   }
 
+  /* ---------- board page only (hub/board/) ---------- */
+  async function getItem(input){                 // { uri } -> { id, name, webUrl, folder }
+    const p = parseFileUri(input && input.uri);
+    if(!p) throw mcpError("tool_error", "Only SharePoint and OneDrive files");
+    const it = await graph("GET", itemUrl(p) + "?$select=id,name,webUrl,folder,file,lastModifiedDateTime");
+    const out = { id:it.id, name:it.name, webUrl:it.webUrl, folder:!!it.folder, modified:it.lastModifiedDateTime, uri:"file:///" + p.drive + "/" + it.id };
+    return textResult(JSON.stringify(out), out);
+  }
+  async function sendMail(input){                // only to the Clerk's office (SEND_TO), from the person's own mailbox
+    const to = String(input && input.to || "").toLowerCase();
+    if(!SEND_TO.includes(to)) throw mcpError("tool_error", "The board page only sends mail to the Clerk's office.");
+    await graph("POST", GRAPH + "/me/sendMail", { body:{ message:{ subject:String(input.subject || "").slice(0, 200),
+      body:{ contentType:"Text", content:String(input.body || "").slice(0, 4000) }, toRecipients:[{ emailAddress:{ address:to } }] }, saveToSentItems:true }, once:true });   // once: a send that timed out may have gone, so it isn't sent again
+    return textResult(JSON.stringify({ sent:true, to }), { sent:true, to });
+  }
+
+  let quorumBase = null;
+  async function quorumUrl(){
+    if(!quorumBase){
+      const site = await graph("GET", GRAPH + "/sites/" + QUORUM_SITE + "?$select=id");
+      quorumBase = GRAPH + "/sites/" + enc(site.id) + "/lists/" + enc(QUORUM_LIST);
+    }
+    return quorumBase;
+  }
+  function quorumFields(input){
+    const f = {};
+    for(const k of QUORUM_FIELDS) if(input && input[k] != null && String(input[k]).trim() !== "") f[k] = String(input[k]).slice(0, k === "Purpose" || k === "GoodCause" ? 2000 : 255);
+    return f;
+  }
+  async function quorumRows(){                   // the signed-in person's own rows, newest meeting first
+    const base = await quorumUrl(), me = await graph("GET", GRAPH + "/me?$select=mail,userPrincipalName");
+    const mine = [String(me.mail || ""), String(me.userPrincipalName || "")].map(x => x.toLowerCase()).filter(Boolean);
+    let url = base + "/items?$top=200&$expand=fields($select=" + QUORUM_SHOW.join(",") + ")&$select=id,createdBy,createdDateTime", rows = [];
+    for(let n = 0; url && n < 10; n++){
+      const r = await graph("GET", url);
+      rows = rows.concat(r.value || []);
+      url = r["@odata.nextLink"] || null;
+    }
+    const out = rows.filter(r => { const u = (r.createdBy && r.createdBy.user) || {}; return mine.includes(String(u.email || u.userPrincipalName || "").toLowerCase()); })
+      .map(r => Object.assign({ id:r.id, created:r.createdDateTime }, ...QUORUM_SHOW.map(k => ({ [k]:(r.fields || {})[k] || "" }))))
+      .sort((a, b) => String(b.StartTime).localeCompare(String(a.StartTime)));
+    return textResult(JSON.stringify(out), out);
+  }
+  async function quorumAdd(input){
+    const f = quorumFields(input);
+    if(!f.Title || !f.StartTime || !f.Place || !f.Purpose || !f.SignerTitle) throw mcpError("tool_error", "The meeting, start, place, what it's about and your title are needed.");
+    f.NoticeAction = f.NoticeAction === "Not yet (draft)" ? "Not yet (draft)" : "Post it";
+    const it = await graph("POST", (await quorumUrl()) + "/items", { body:{ fields:f }, once:true });
+    return textResult(JSON.stringify({ id:it.id }), { id:it.id });
+  }
+  async function quorumCancel(input){
+    const id = String(input && input.id || "");
+    if(!/^\d+$/.test(id)) throw mcpError("tool_error", "Which notice?");
+    await graph("PATCH", (await quorumUrl()) + "/items/" + id + "/fields", { body:{ NoticeAction:"Cancel it" } });
+    return textResult(JSON.stringify({ id, cancelled:true }), { id, cancelled:true });
+  }
+
   const TOOLS = {
     get_me:getMe, read_resource:readResource, sharepoint_folder_search:folderSearch,
     sharepoint_upload_file:upload, sharepoint_update_file:update,
-    outlook_create_draft:createDraft, outlook_calendar_search:calendarSearch
+    outlook_create_draft:createDraft, outlook_calendar_search:calendarSearch,
+    get_item:getItem, send_mail:sendMail, quorum_rows:quorumRows, quorum_add:quorumAdd, quorum_cancel:quorumCancel
   };
 
   async function callTool(server, tool, input){

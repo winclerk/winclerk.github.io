@@ -14,7 +14,7 @@
 .sh-btn{font:inherit;font-weight:600;min-width:160px;min-height:44px;padding:10px 20px;border-radius:8px;cursor:pointer;
   color:#fff;background:var(--teal,#00505A);border:1px solid var(--teal,#00505A)}
 .sh-btn:hover{background:var(--deep,#193C3C);border-color:var(--deep,#193C3C)}
-.sh-btn:focus-visible,.sh-out:focus-visible{outline:3px solid var(--gold,#A59664);outline-offset:2px}
+.sh-btn:focus-visible,.sh-out:focus-visible,a.sh-out:focus-visible{outline:3px solid var(--gold,#A59664);outline-offset:2px}
 .sh-small{min-width:0;min-height:36px;padding:6px 14px}
 .sh-chip{position:fixed;right:12px;bottom:12px;z-index:900;display:flex;gap:10px;align-items:center;
   background:var(--surface,#fff);border:1px solid var(--line,#D9E1DF);border-radius:999px;padding:6px 8px 6px 14px;
@@ -29,3 +29,5 @@
 html.staff-hub #grid, html.staff-hub #grid + p.help, html.staff-hub .rr-ai-btn, html.staff-hub button.fs-ai, html.staff-hub .fs-aibox,
 html.staff-hub #syncNowBtn{display:none !important}
 @media print{.sh-chip,.sh-note,.sh-gate{display:none !important}}
+
+a.sh-out{text-decoration:none;display:inline-block}

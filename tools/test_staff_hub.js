@@ -198,6 +198,24 @@ async function main(){
   err = null; try{ await mcp2.callTool("Microsoft 365", "read_resource", { uri:"file:///" + D + "/01UVO6XCUJ2S3LR5DZ5RGIOHRT5FVNOJRF" }); }catch(e){ err = e; }
   ok(err && err.code === "tool_error" && seen.length === 1 && /^404 .*01UVO6XCUJ2S3LR5DZ5RGIOHRT5FVNOJRF/.test(seen[0]), "refused reads are reported");
 
+  // board page: mail goes to the Clerk's office only, and is sent once
+  err = null; try{ await mcp.callTool("Microsoft 365", "send_mail", { to:"someone@example.com", subject:"x", body:"y" }); }catch(e){ err = e; }
+  ok(err && err.code === "tool_error" && !G.state.sent.length, "send_mail refuses any address but the Clerk's office");
+  r = await mcp.callTool("Microsoft 365", "send_mail", { to:"Clerk@winchester.wi.gov", subject:"Agenda item", body:"Snowplow" });
+  ok(r.payload.sent && G.state.sent.length === 1 && G.state.sent[0].message.toRecipients[0].emailAddress.address === "clerk@winchester.wi.gov", "send_mail sends to the Clerk's office");
+  // board page: Quorum Notices rows, the person's own only
+  err = null; try{ await mcp.callTool("Microsoft 365", "quorum_add", { Title:"Dinner" }); }catch(e){ err = e; }
+  ok(err && err.code === "tool_error" && !G.state.listItems.length, "quorum_add needs the required fields");
+  r = await mcp.callTool("Microsoft 365", "quorum_add", { Title:"Dinner", StartTime:"2027-01-10T00:00:00Z", Place:"Hall", Purpose:"Social", SignerTitle:"Town Supervisor",
+                                                        NoticeStatus:"Posted", NoticeAction:"whatever", Extra:"x" });
+  const li = G.state.listItems[0];
+  ok(li && li.fields.NoticeAction === "Post it" && !("NoticeStatus" in li.fields) && !("Extra" in li.fields), "quorum_add writes only the form's fields");
+  G.state.listItems.push({ id:"2", createdBy:{ user:{ email:"other@example.gov" } }, fields:{ Title:"Theirs", StartTime:"2027-01-11T00:00:00Z" } });
+  r = await mcp.callTool("Microsoft 365", "quorum_rows", {});
+  ok(r.payload.length === 1 && r.payload[0].Title === "Dinner", "quorum_rows lists only the person's own rows");
+  await mcp.callTool("Microsoft 365", "quorum_cancel", { id:li.id });
+  ok(li.fields.NoticeAction === "Cancel it", "quorum_cancel sets Cancel it");
+
   // watchTool replays and stops
   let got = 0; const stop = mcp.watchTool("Claude Code Remote", "list_triggers", { limit:50 }, ev => { if(ev.type === "data") got++; }, { refetchInterval:60000 });
   await new Promise(ok => setTimeout(ok, 20)); stop();

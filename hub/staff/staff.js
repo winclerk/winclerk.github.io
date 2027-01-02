@@ -8,6 +8,8 @@
 "use strict";
 const cfg = window.STAFF_HUB_CONFIG || {};
 const NOTICE_KEY = "wchStaffHubNotice1";
+const ROOT = document.documentElement.dataset.root || "";          // "../" on the board page (hub/board/)
+const ON_BOARD = document.documentElement.dataset.page === "board";
 document.documentElement.classList.add("staff-hub");
 
 let resolveMcp;
@@ -69,12 +71,18 @@ function showGate(kind, detail){
     }
     gate.replaceChildren();
     const card = el("div", "sh-card");
-    const logo = el("img", "sh-logo"); logo.src = "logo.png"; logo.alt = "Town of Winchester, Wisconsin"; logo.width = 98; logo.height = 64;
+    const logo = el("img", "sh-logo"); logo.src = ROOT + "logo.png"; logo.alt = "Town of Winchester, Wisconsin"; logo.width = 98; logo.height = 64;
     const h = el("h1", null, "Clerk Hub"); h.id = "shTitle";
     card.append(logo, h);
     if(kind === "setup"){
       card.append(el("p", null, "The Clerk Hub's Microsoft sign-in isn't set up yet."),
                   el("p", "sh-help", "The Clerk finishes it in Microsoft Entra (STAFF-HUB-SETUP.md in the Town's GitHub repository)."));
+    } else if(kind === "norole"){
+      card.append(el("p", null, "You're signed in, but your account doesn't have a Clerk Hub role yet."),
+                  el("p", "sh-help", "Ask the Town Clerk to add you."));
+      const o = el("button", "sh-btn sh-small", "Sign out"); o.type = "button";
+      o.addEventListener("click", () => pca.logoutRedirect({ account, postLogoutRedirectUri:location.origin + location.pathname }));
+      card.append(o);
     } else if(kind === "busy"){
       card.append(el("p", null, "Signing you in…"));
     } else {
@@ -118,13 +126,14 @@ async function getToken(){
 
 function accountChip(){
   onBody(() => {
-    const chip = el("div", "sh-chip");
+    const chip = el("aside", "sh-chip"); chip.setAttribute("aria-label", "Your account");
     chip.append(el("span", "sh-who", account.name || account.username));
+    if(!ON_BOARD){ const b = el("a", "sh-out", "Town Board page"); b.href = "board/"; chip.append(b); }   // staff see what the board sees
     const out = el("button", "sh-out", "Sign out"); out.type = "button";
     out.addEventListener("click", () => pca.logoutRedirect({ account, postLogoutRedirectUri:location.origin + location.pathname }));
     chip.append(out);
     document.body.append(chip);
-    let seen = false; try{ seen = localStorage.getItem(NOTICE_KEY) === "1"; }catch(e){}
+    let seen = ON_BOARD; try{ seen = seen || localStorage.getItem(NOTICE_KEY) === "1"; }catch(e){}
     if(!seen){
       const n = el("div", "sh-note"); n.setAttribute("role", "status");
       n.append(el("p", null, "This is the Clerk Hub with your own Microsoft sign-in. Buttons that need Claude (running workflows, Ask Claude) stay in the Clerk's Hub, and what you save here is picked up at GitHub's next run, usually within 30 minutes on weekdays."));
@@ -152,6 +161,17 @@ async function start(){
   pca.setActiveAccount(account);
   try{ await getToken(); }
   catch(e){ showGate("signin", errorText(e)); return; }
+  /* Roles on the Entra app (STAFF-HUB-SETUP.md): Staff gets the whole Hub; Chair and Supervisor get the
+     board page (Luke, Jan 2 2027). What each can change is checked again by GitHub (board_hub.py). */
+  const roles = ((account.idTokenClaims && account.idTokenClaims.roles) || []).map(String);
+  const who = { staff:roles.includes("Staff"), chair:roles.includes("Chair"), supervisor:roles.includes("Supervisor") };
+  window.STAFF_HUB_USER = Object.freeze({ name:account.name || "", email:String(account.username || "").toLowerCase(), roles:Object.freeze(roles.slice()),
+                                          staff:who.staff, chair:who.chair, supervisor:who.supervisor });
+  if(!ON_BOARD && !who.staff){
+    if(who.chair || who.supervisor){ location.replace("board/"); return; }
+    showGate("norole"); return;
+  }
+  if(ON_BOARD && !(who.staff || who.chair || who.supervisor)){ showGate("norole"); return; }
   hideGate();
   accountChip();
   resolveMcp(WinchesterGraphMcp.createGraphMcp({ getToken, onDenied:noteDenied }));

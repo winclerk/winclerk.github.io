@@ -27,15 +27,33 @@ function makeFakeGraph(){
              json:async () => JSON.parse(text), text:async () => text };
   }
   const state = { me:{ id:"u1", displayName:"Test Person", mail:"test@example.gov", userPrincipalName:"test@example.gov", jobTitle:"Tester" },
-                  events:[], messages:[], searchHits:[], failNext:0 };
+                  events:[], messages:[], sent:[], searchHits:[], listItems:[], failNext:0 };
 
   async function fetch(url, opts){
     opts = opts || {}; const method = (opts.method || "GET").toUpperCase();
     calls.push({ method, url, body:opts.body });
     if(state.failNext > 0){ state.failNext--; return res(503, { error:{ message:"busy" } }); }
     if(!/^Bearer tok/.test(opts.headers && opts.headers.Authorization || "")) return res(401, { error:{ message:"no token" } });
-    const u = new URL(url), p = decodeURIComponent(u.pathname.replace(/^\/v1\.0/, ""));
+    const u = new URL(url);
+    let p = decodeURIComponent(u.pathname.replace(/^\/v1\.0/, ""));
     let m;
+    // path addressing: /drives/{d}/root:/a/b:[/rest] -> /drives/{d}/items/{id}[/rest]
+    if((m = /^\/drives\/([^/]+)\/root:\/(.+?):(\/.*)?$/.exec(p)) && !/^:\//.test(m[3] || "") && drives[m[1]]){
+      const D = drives[m[1]]; let cur = D.items[D.root];
+      for(const part of m[2].split("/")){ cur = cur && Object.values(D.items).find(c => c.parent === cur.id && c.name === part); }
+      if(!cur) return res(404, { error:{ message:"itemNotFound" } });
+      p = "/drives/" + m[1] + "/items/" + cur.id + (m[3] || "");
+    }
+    // the Town Board site's Quorum Notices list
+    if(/^\/sites\/[^/]+:\/sites\/TownBoard:$/.test(p)) return res(200, { id:"site-townboard" });
+    if((m = /^\/sites\/site-townboard\/lists\/Quorum Notices\/items(?:\/(\d+)(\/fields)?)?$/.exec(p))){
+      if(!m[1] && method === "GET") return res(200, { value:state.listItems.map(x => Object.assign({}, x)) });
+      if(!m[1] && method === "POST"){ const b = JSON.parse(opts.body); const it = { id:String(state.listItems.length + 1), createdDateTime:"2027-01-02T12:00:00Z",
+        createdBy:{ user:{ email:state.me.mail, displayName:state.me.displayName } }, fields:b.fields }; state.listItems.push(it); return res(201, it); }
+      const it = state.listItems.find(x => x.id === m[1]); if(!it) return res(404, { error:{ message:"itemNotFound" } });
+      if(m[2] && method === "PATCH"){ Object.assign(it.fields, JSON.parse(opts.body)); return res(200, it.fields); }
+    }
+    if(p === "/me/sendMail" && method === "POST"){ state.sent.push(JSON.parse(opts.body)); return res(202, ""); }
     if(p === "/me") return res(200, state.me);
     if(p === "/me/messages" && method === "POST"){ const b = JSON.parse(opts.body); const msg = Object.assign({ id:"m" + state.messages.length, webLink:"https://outlook.office.com/mail/drafts/id/x" }, b); state.messages.push(msg); return res(201, msg); }
     if(p === "/me/calendarView"){ const s = Date.parse(u.searchParams.get("startDateTime")), e = Date.parse(u.searchParams.get("endDateTime")); return res(200, { value:state.events.filter(ev => Date.parse(ev.start.dateTime) >= s && Date.parse(ev.start.dateTime) <= e) }); }

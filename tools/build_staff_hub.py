@@ -11,7 +11,7 @@ paths the Claude page serves, sign/ included), then open a pull request with wha
     python3 tools/build_staff_hub.py /path/to/hub-files 1798702564-507a
 
 The second argument is the Claude Hub version the files came from; it goes in hub/HUB-VERSION.txt.
-Files in hub/ that the Hub no longer has are removed, except hub/staff/ and what this script makes.
+Files in hub/ that the Hub no longer has are removed, except hub/staff/, hub/board/ (the Town Board page) and what this script makes.
 No Claude, no credits.
 """
 import os
@@ -21,7 +21,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "hub")
-KEEP = {"staff", "manifest.webmanifest", "HUB-VERSION.txt", "icon-192.png", "icon-512.png"}
+KEEP = {"staff", "board", "manifest.webmanifest", "HUB-VERSION.txt", "icon-192.png", "icon-512.png"}
 MARK = "<!-- Staff Hub: Microsoft 365 sign-in in place of Claude (tools/build_staff_hub.py) -->"
 HEAD_ADD = "\n".join([
     MARK,

@@ -6,6 +6,7 @@ window.STAFF_HUB_CONFIG = {
   tenant: "winchester.wi.gov",
   // What the Hub may do as the signed-in person, and nothing more than they can already do themselves:
   // read and save SharePoint and OneDrive files they can open, draft mail in their own mailbox,
-  // read their own calendar.
-  scopes: ["User.Read", "Files.ReadWrite.All", "Mail.ReadWrite", "Calendars.Read"]
+  // read their own calendar; on the board page, send an agenda suggestion to the Clerk's office only and add or
+  // cancel their own rows in the Town Board site's Quorum Notices list (Sites.ReadWrite.All).
+  scopes: ["User.Read", "Files.ReadWrite.All", "Sites.ReadWrite.All", "Mail.ReadWrite", "Mail.Send", "Calendars.Read"]
 };
