@@ -44,6 +44,43 @@
     <div id="bhDrafts" aria-live="polite"><p class="bh-help">Loading…</p></div>
   </section>
 
+  <section class="bh-card" aria-labelledby="bhSH">
+    <h2 id="bhSH">Report for a meeting</h2>
+    <p class="bh-help">Send your report before the meeting. It goes to the Clerk's office only, and you get the PDF by email, usually within 30 minutes. Other board members don't see it.</p>
+    <form class="bh-form" id="bhSForm" novalidate>
+      <label for="bhSMeeting">Meeting</label>
+      <select id="bhSMeeting"></select>
+      <div class="bh-two" id="bhSOther" hidden>
+        <div><label for="bhSDate">Meeting date</label><input id="bhSDate" type="date"></div>
+        <div><label for="bhSKind">Kind of meeting</label><select id="bhSKind"><option value="R">Regular</option><option value="S">Special</option></select></div>
+      </div>
+      <label for="bhSTitle">Title (optional)</label>
+      <input id="bhSTitle" maxlength="100" autocomplete="off" aria-describedby="bhSTitleHelp">
+      <p class="bh-help" id="bhSTitleHelp">Left blank, it's "Supervisor's Report" or "Chair's Report".</p>
+      <fieldset class="bh-how">
+        <legend>How you'll send it</legend>
+        <label class="bh-radio"><input type="radio" name="bhSHow" value="paste" checked> Paste or type it</label>
+        <label class="bh-radio"><input type="radio" name="bhSHow" value="file"> Use my own file</label>
+      </fieldset>
+      <div id="bhSPasteBox">
+        <label for="bhSText">Your report</label>
+        <textarea id="bhSText" rows="10" maxlength="20000" aria-describedby="bhSTextHelp"></textarea>
+        <p class="bh-help" id="bhSTextHelp">It's made into a document on the Town's letterhead. A short line ending in a colon, or in capitals, becomes a heading; lines starting with a dash become bullets.</p>
+      </div>
+      <div id="bhSFileBox" hidden>
+        <div class="bh-drop" id="bhSDrop">
+          <p>Drop your file here, or</p>
+          <label class="bh-pick" for="bhSFile">Choose a file</label>
+          <input id="bhSFile" type="file" accept=".docx,.doc,.pdf,.odt,.rtf,.txt" class="bh-visually-hidden">
+          <p class="bh-help" id="bhSFileName" aria-live="polite">Word, PDF, OpenDocument, RTF or text, up to 4 MB.</p>
+        </div>
+      </div>
+      <p class="bh-err" id="bhSErr" aria-live="polite"></p>
+      <div class="bh-acts"><button type="submit" id="bhSGo">Send to the Clerk</button></div>
+      <p class="bh-msg" id="bhSMsg" aria-live="polite"></p>
+    </form>
+  </section>
+
   <section class="bh-card" aria-labelledby="bhQH">
     <h2 id="bhQH">Quorum notices</h2>
     <p class="bh-help">Post a notice when a quorum of the board may be at a meeting or event. It goes in the Town Board site's Quorum Notices list under your name, and GitHub makes the notice and posts it on the records portal and the window sign, usually within 30 minutes. You and the Clerk get the PDF by email.</p>

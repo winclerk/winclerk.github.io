@@ -45,3 +45,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui)}
 .bh-pill{display:inline-block;border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:0 10px;font-size:.85rem;margin-left:6px}
 .bh-foot{color:var(--muted);font-size:.85rem}
 @media (max-width:600px){.bh-who{display:none}.bh-two{grid-template-columns:1fr}.bh-dl{grid-template-columns:1fr}}
+.bh-how{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;display:flex;gap:18px;flex-wrap:wrap}
+.bh-how legend{font-weight:600;padding:0 4px}
+.bh-radio{font-weight:400 !important;display:flex;gap:6px;align-items:center;min-height:32px}
+.bh-drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;background:var(--tint)}
+.bh-drop.over{border-color:var(--teal)}
+.bh-drop p{margin:4px 0}
+.bh-pick{display:inline-block;font-weight:600;color:var(--teal);border:1px solid var(--teal);border-radius:8px;padding:6px 14px;cursor:pointer}
+.bh-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0}
+.bh-drop:has(#bhSFile:focus-visible) .bh-pick{outline:3px solid var(--gold);outline-offset:2px}

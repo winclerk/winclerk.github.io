@@ -215,6 +215,72 @@ function updaterForm(r, members){
   return f;
 }
 
+/* ---------- reports before a meeting (Luke, Jan 2 2027: "submit their statements prior to the meeting; should
+   offer the option to drag and drop their own file or copy and paste into a block that'll format it into a
+   document", then "not a statement--it's a report"). Saved in Notes; board_reports.py files it for the Clerk and makes the document. ---------- */
+const S_EXT = /\.(docx|doc|pdf|odt|rtf|txt)$/i, S_MAX = 4 * 1024 * 1024;
+function draftMeeting(name){ const m = /^Agenda_([A-Za-z]{1,4})TBM_(\d{4})(\d{2})(\d{2})_DRAFT/i.exec(name || ""); return m ? { date:m[2] + "-" + m[3] + "-" + m[4], kind:/^S/i.test(m[1]) ? "S" : "R" } : null; }
+function meetingLabel(m){ const [y, mo, d] = m.date.split("-").map(Number); return (m.kind === "S" ? "Special" : "Regular") + " meeting, " + new Date(y, mo - 1, d).toLocaleDateString([], { month:"long", day:"numeric", year:"numeric" }); }
+function fillMeetings(){
+  const sel = $("bhSMeeting"), keep = sel.value;
+  const seen = new Set(), opts = [];
+  for(const d of (st.agenda && st.agenda.drafts) || []){ const m = draftMeeting(d.name); if(m && !seen.has(m.date + m.kind)){ seen.add(m.date + m.kind); opts.push(m); } }
+  sel.replaceChildren();
+  for(const m of opts) sel.append(new Option(meetingLabel(m), m.date + "|" + m.kind));
+  sel.append(new Option("Another meeting", "other"));
+  if(sel.dataset.chosen && [...sel.options].some(o => o.value === keep)) sel.value = keep;   // keep the member's own pick
+  $("bhSOther").hidden = sel.value !== "other";
+}
+function sHow(){ return (document.querySelector('input[name="bhSHow"]:checked') || {}).value || "paste"; }
+function b64(buf){ let s = ""; const a = new Uint8Array(buf); for(let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+function wireReports(){
+  const f = $("bhSForm"), err = $("bhSErr"), msg = $("bhSMsg"), go = $("bhSGo"), drop = $("bhSDrop"), input = $("bhSFile");
+  let file = null;
+  const showHow = () => { $("bhSPasteBox").hidden = sHow() !== "paste"; $("bhSFileBox").hidden = sHow() !== "file"; err.textContent = ""; };
+  f.querySelectorAll('input[name="bhSHow"]').forEach(r => r.addEventListener("change", showHow));
+  $("bhSMeeting").addEventListener("change", () => { $("bhSMeeting").dataset.chosen = "1"; $("bhSOther").hidden = $("bhSMeeting").value !== "other"; });
+  const take = fl => {
+    file = null; err.textContent = "";
+    if(!fl) return;
+    if(!S_EXT.test(fl.name)){ err.textContent = "That kind of file can't be used. Use Word, PDF, OpenDocument, RTF or text."; $("bhSFileName").textContent = "No file chosen."; return; }
+    if(fl.size > S_MAX){ err.textContent = "That file is over 4 MB. Save a smaller copy, or paste the text instead."; $("bhSFileName").textContent = "No file chosen."; return; }
+    file = fl; $("bhSFileName").textContent = "Ready to send: " + fl.name;
+  };
+  input.addEventListener("change", () => take(input.files && input.files[0]));
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]));
+  f.addEventListener("input", e => { if(e.target.id !== "bhSFile") err.textContent = ""; });
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    let meeting = null;
+    if($("bhSMeeting").value === "other"){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test($("bhSDate").value)){ err.textContent = "Pick the meeting date."; $("bhSDate").focus(); return; }
+      meeting = { date:$("bhSDate").value, kind:$("bhSKind").value };
+    } else { const [d, k] = $("bhSMeeting").value.split("|"); meeting = { date:d, kind:k }; }
+    const text = $("bhSText").value.trim();
+    if(sHow() === "paste" && !text){ err.textContent = "Paste or type your report first."; $("bhSText").focus(); return; }
+    if(sHow() === "file" && !file){ err.textContent = "Choose or drop your file first."; $("bhSFile").focus(); return; }
+    go.disabled = true; go.textContent = "Sending…"; msg.textContent = ""; msg.className = "bh-msg";
+    const ms = Date.now(), note = { kind:"report", meeting_date:meeting.date, meeting_kind:meeting.kind, title:$("bhSTitle").value.trim().slice(0, 100) };
+    let res;
+    if(sHow() === "file"){
+      const id = await notesFolder(), ext = file.name.split(".").pop().toLowerCase(), name = "report-" + ms + "-upload." + ext;
+      let buf = null;
+      try{ buf = file.arrayBuffer ? await file.arrayBuffer() : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(file); }); }catch(x){}
+      if(!id || !buf){ res = { ok:false, why:!id ? "The Board Hub's Notes folder isn't there yet, or this account can't open it." : "The file couldn't be read." }; }
+      else{
+        const up = await call("sharepoint_upload_file", { driveId:BOARD_DRIVE, parentItemId:id, filename:name, conflictBehavior:"fail", contentBase64:b64(buf), expectedBytes:buf.byteLength });
+        res = up.err ? { ok:false, why:"Nothing was sent. " + errText(up.err) } : await saveNote("report-" + ms + ".json", Object.assign(note, { file:name, file_name:file.name.slice(0, 120) }));
+      }
+    } else res = await saveNote("report-" + ms + ".json", Object.assign(note, { text }));
+    go.disabled = false; go.textContent = "Send to the Clerk";
+    if(!res.ok){ msg.className = "bh-msg bad"; msg.textContent = res.why; return; }
+    f.reset(); file = null; delete $("bhSMeeting").dataset.chosen; $("bhSFileName").textContent = "Word, PDF, OpenDocument, RTF or text, up to 4 MB."; showHow(); fillMeetings();
+    msg.className = "bh-msg ok"; msg.textContent = "Sent. The Clerk's office gets it, and you get the PDF by email, usually within 30 minutes. Sending another for the same meeting replaces this one.";
+  });
+}
+
 /* ---------- quorum notices (Luke, Jan 2 2027: "the chairman and supervisors should also have the ability to
    post a quorum notice from their logins"). Adds a row to the Town Board site's Quorum Notices list with the
    member's own sign-in; quorum_notices.py checks it again, makes the notice and posts it. ---------- */
@@ -300,12 +366,12 @@ async function load(){
   const [a, i] = await Promise.all([readJson("agenda.json"), readJson("incidents.json")]);
   st.err.agenda = a.err || null; st.agenda = a.err ? st.agenda : a.value;
   st.err.incidents = i.err || null; st.incidents = i.err ? st.incidents : i.value;
-  renderLists(); renderDrafts(); renderIncidents(); loadQuorum();
+  renderLists(); renderDrafts(); renderIncidents(); fillMeetings(); loadQuorum();
   const gen = [st.agenda && st.agenda.generated, st.incidents && st.incidents.generated].filter(Boolean).sort()[0];
   $("bhFoot").textContent = gen ? "GitHub last brought these up to date " + when(gen) + "." : "";
 }
 async function start(){
-  wireSuggest(); wireQuorum();
+  wireSuggest(); wireQuorum(); wireReports(); fillMeetings();
   const mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
   if(!mcp) return;
   st.mcp = mcp; st.me = window.STAFF_HUB_USER || null;
