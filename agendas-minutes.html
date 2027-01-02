@@ -551,6 +551,24 @@ function setupFilters(items) {
   }
   wire(document.getElementById('type-filter'), 'type', 'type');
   wire(bodyBar, 'body', 'body');
+  applyBodyFromUrl(bodyBar);
+}
+
+// A link can open this page already set to one meeting body, for example
+// agendas-minutes.html?body=Broadband%20Committee (used when a retired
+// website page, like the Broadband Committee page, redirects here).
+// Matches the body's full name or its button text, ignoring case; an unknown
+// name leaves the page on "All bodies".
+function applyBodyFromUrl(bodyBar) {
+  const wanted = (new URLSearchParams(location.search).get('body') || '').trim().toLowerCase();
+  if (!wanted) return;
+  const btn = Array.from(bodyBar.querySelectorAll('.filter-btn')).find(b =>
+    b.dataset.body !== 'all' &&
+    (b.dataset.body.toLowerCase() === wanted || b.textContent.trim().toLowerCase() === wanted));
+  if (!btn) return;
+  bodyBar.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.body = btn.dataset.body;
 }
 
 async function init() {
