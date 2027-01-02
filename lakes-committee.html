@@ -238,7 +238,10 @@
 
     <div class="page-section split">
       <section>
-        <div class="section-label">Lake reports &amp; studies</div>
+        <div class="list-head">
+          <div class="section-label">Lake reports &amp; studies</div>
+          <div id="doc-sort-slot"></div>
+        </div>
         <div class="file-list">
           <div id="doc-top"></div>
           <div class="more" id="doc-more" inert><div class="more-inner" id="doc-rest"></div></div>
@@ -257,7 +260,10 @@
     </div>
 
     <section class="page-section" id="pres-section" hidden>
-      <div class="section-label">Presentations</div>
+      <div class="list-head">
+        <div class="section-label">Presentations</div>
+        <div id="pres-sort-slot"></div>
+      </div>
       <div class="file-list">
         <div id="pres-top"></div>
         <div class="more" id="pres-more" inert><div class="more-inner" id="pres-rest"></div></div>
@@ -266,7 +272,10 @@
     </section>
 
     <section class="page-section quick-section">
-      <div class="section-label">Recent meetings — agendas &amp; minutes</div>
+      <div class="list-head">
+        <div class="section-label">Recent meetings — agendas &amp; minutes</div>
+        <div id="meeting-sort-slot"></div>
+      </div>
       <div id="quick-list"></div>
       <div class="see-all-wrap">
         <button type="button" class="see-all" id="see-all" hidden></button>
@@ -612,7 +621,7 @@
   function renderMeetings() {
     // Last 36 months here; older meetings and yearly archives go in
     // "Older meetings" (shared.js).
-    const { recent, older } = splitByWindow(MEETINGS, m => m.date);
+    const { recent, older } = splitByWindow(orderMeetings(MEETINGS, m => m.date, sorts.meetings), m => m.date);
     const list = showAll ? recent : recent.slice(0, RECENT);
     document.getElementById('quick-list').innerHTML = recent.length
       ? list.map(meetingCard).join('')
@@ -622,7 +631,8 @@
     btn.textContent = showAll ? 'Show recent meetings only' : `See all meetings (${recent.length})`;
     btn.setAttribute('aria-expanded', String(showAll));
     document.getElementById('older-slot').innerHTML =
-      olderMeetingsHtml(older.map(meetingCard).join(''), older.filter(m => isFullDate(m.date)).length, LAKES_ARCHIVE);
+      olderMeetingsHtml(older.map(meetingCard).join(''), older.filter(m => isFullDate(m.date)).length,
+        sorts.meetings === 'oldest' ? LAKES_ARCHIVE.slice().reverse() : LAKES_ARCHIVE);
   }
 
   document.getElementById('see-all').addEventListener('click', () => {
@@ -663,7 +673,8 @@
   /* ---------- Lake reports (newest first; 5 shown) ---------- */
   function docRow(it) {
     const e = ext(it.file);
-    const when = it.date && isFullDate(it.date) ? `<div class="file-date">${esc(shortDate(it.date))}</div>` : '';
+    const when = it.dateText ? `<div class="file-date">${esc(it.dateText)}</div>`
+      : it.date && isFullDate(it.date) ? `<div class="file-date">${esc(shortDate(it.date))}</div>` : '';
     return `
       <div class="file-row">
         <div class="file-left">
@@ -674,17 +685,39 @@
       </div>`;
   }
 
+  // Reports and presentations in the order picked on their Sort menu
+  // (shared.js sortDocs reads the date from the file name).
+  // A file named with only a year (Report_..._2022.pdf) shows that year.
+  const sortItems = (items, order) =>
+    sortDocs(items.map(it => Object.assign({ filename: it.file }, it)), order, it => it.name)
+      .map(it => Object.assign({}, it, { dateText: docDateInfo(it).text }));
+
   function renderDocs() {
-    const top = DOC_ITEMS.slice(0, RECENT);
-    const rest = DOC_ITEMS.slice(RECENT);
+    const docs = sortItems(DOC_ITEMS, sorts.docs);
+    const top = docs.slice(0, RECENT);
+    const rest = docs.slice(RECENT);
     setupExpander('doc', top.map(docRow).join(''), rest.map(docRow).join(''), rest.length);
     const pres = document.getElementById('pres-section');
     pres.hidden = !PRES_ITEMS.length;
     if (PRES_ITEMS.length) {
-      setupExpander('pres', PRES_ITEMS.slice(0, RECENT).map(docRow).join(''),
-        PRES_ITEMS.slice(RECENT).map(docRow).join(''), Math.max(0, PRES_ITEMS.length - RECENT));
+      const talks = sortItems(PRES_ITEMS, sorts.pres);
+      setupExpander('pres', talks.slice(0, RECENT).map(docRow).join(''),
+        talks.slice(RECENT).map(docRow).join(''), Math.max(0, talks.length - RECENT));
     }
   }
+
+  /* ---------- Sort menus (newest first unless picked otherwise) ---------- */
+  const sorts = {
+    meetings: sortPref('lakes-committee.html:meetings', MEETING_SORTS),
+    docs: sortPref('lakes-committee.html:reports', DOC_SORTS),
+    pres: sortPref('lakes-committee.html:presentations', DOC_SORTS)
+  };
+  document.getElementById('meeting-sort-slot').outerHTML = sortControlHtml('meeting-sort', MEETING_SORTS, sorts.meetings, 'meetings');
+  document.getElementById('doc-sort-slot').outerHTML = sortControlHtml('doc-sort', DOC_SORTS, sorts.docs, 'lake reports and studies');
+  document.getElementById('pres-sort-slot').outerHTML = sortControlHtml('pres-sort', DOC_SORTS, sorts.pres, 'presentations');
+  wireSort('meeting-sort', 'lakes-committee.html:meetings', v => { sorts.meetings = v; showAll = false; renderMeetings(); });
+  wireSort('doc-sort', 'lakes-committee.html:reports', v => { sorts.docs = v; renderDocs(); });
+  wireSort('pres-sort', 'lakes-committee.html:presentations', v => { sorts.pres = v; renderDocs(); });
 
   /* ---------- Representatives ---------- */
   function personHtml(p) {

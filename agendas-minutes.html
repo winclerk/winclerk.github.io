@@ -81,6 +81,8 @@
       color: var(--text-muted);
       margin: 4px 0 20px;
     }
+    .am-head { margin: 8px 0 20px; }
+    .am-head .result-count { margin: 0; }
     .year-section { margin-bottom: 32px; }
     .year-section:last-child,
     .year-section:has(+ .see-all-wrap) { margin-bottom: 0; }
@@ -183,7 +185,10 @@
         <button class="filter-btn active" data-body="all">All bodies</button>
       </div>
     </div>
-    <div class="result-count" id="result-count" aria-live="polite"></div>
+    <div class="list-head am-head">
+      <div class="result-count" id="result-count" aria-live="polite"></div>
+      <div id="sort-slot"></div>
+    </div>
 
     <div id="doc-list">
       <div class="no-docs">Loading&hellip;</div>
@@ -209,7 +214,9 @@
 // New files appear automatically after each sync.
 
 // showAll: false shows the 5 most recent meetings, true shows every one.
-const state = { items: [], archive: [], type: 'all', body: 'all', showAll: false };
+const state = { items: [], archive: [], type: 'all', body: 'all', showAll: false,
+  // Sort menu: newest (default) or oldest meeting first, remembered.
+  order: sortPref('agendas-minutes.html', MEETING_SORTS) };
 
 // Records Archive › Meeting Minutes Archive folders, and the meeting body
 // each one belongs to on this page.
@@ -445,7 +452,7 @@ function renderRow(it) {
 
 function renderList() {
   const list = document.getElementById('doc-list');
-  const shown = state.items.filter(it =>
+  const shown = orderMeetings(state.items, meetingKey, state.order).filter(it =>
     (state.type === 'all' || it.type === state.type) &&
     (state.body === 'all' || it.body === state.body));
 
@@ -484,7 +491,8 @@ function renderList() {
 
   list.innerHTML = (recent.length ? byYearHtml(visible) : '<div class="no-docs">No meetings in the last three years match these filters.</div>')
     + seeAllHtml(totalMeetings, state.showAll)
-    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey), archiveFor());
+    + olderMeetingsHtml(byYearHtml(older), countMeetings(older, meetingKey),
+      state.order === 'oldest' ? archiveFor().slice().reverse() : archiveFor());
 }
 
 function renderStats(allItems) {
@@ -554,6 +562,8 @@ async function init() {
     state.items = collectItems(data);
     document.getElementById('stat-tiles-container').innerHTML = renderStats(state.items);
     setupFilters(state.items);
+    document.getElementById('sort-slot').outerHTML = sortControlHtml('am-sort', MEETING_SORTS, state.order, 'meetings');
+    wireSort('am-sort', 'agendas-minutes.html', v => { state.order = v; state.showAll = false; renderList(); });
     document.getElementById('doc-list').addEventListener('click', e => {
       if (!e.target.closest('.see-all')) return;
       state.showAll = !state.showAll;
