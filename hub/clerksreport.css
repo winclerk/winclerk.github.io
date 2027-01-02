@@ -1,0 +1,38 @@
+/* Agenda tab: Clerk's report (clerksreport.js). Same look as the agenda item lists; every border matches on all sides. */
+.cr-box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0 20px;display:flex;flex-direction:column;gap:10px}
+.cr-box .lic-head h2{font-size:21px}
+#crBody{display:flex;flex-direction:column;gap:10px}
+.cr-links{display:flex;flex-wrap:wrap;gap:6px 14px}
+.cr-group{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.cr-group summary{font-family:var(--display);font-size:17px;color:var(--teal);cursor:pointer;min-height:36px;display:flex;align-items:center}
+.cr-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.cr-row{display:grid;grid-template-columns:32px 1fr auto;gap:4px 10px;align-items:start;padding:8px 6px;border-radius:6px}
+.cr-row.on{background:var(--tint)}
+.cr-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal);margin:2px 0 0;cursor:pointer}
+.cr-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cr-text{font-family:var(--ui);font-size:15px;color:var(--ink);overflow-wrap:anywhere;cursor:pointer}
+.cr-meta{font-family:var(--ui);font-size:12px;color:var(--muted)}
+.cr-rep{font-family:var(--ui);font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn);border-radius:4px;padding:0 6px;align-self:flex-start}
+.cr-tools{display:flex;gap:6px}
+.cr-tools button,.cr-acts button{min-height:32px;min-width:84px;padding:0 10px;font-size:13px}
+.cr-edit{font-family:var(--ui);font-size:15px;padding:6px 9px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box;resize:vertical}
+.cr-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.cr-none{font-family:var(--ui);font-size:14px;color:var(--muted);margin:4px 0 6px}
+.cr-calbar{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px}
+.cr-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cr-add select,.cr-add input{font-family:var(--ui);font-size:15px;padding:6px 9px;min-height:40px;border:1px solid var(--muted);border-radius:5px;background:var(--surface);color:var(--ink)}
+.cr-add input{flex:1 1 240px}
+.cr-add button{min-width:84px}
+.cr-dock{position:sticky;bottom:0;z-index:5;background:var(--deep);color:#F2F5F4;border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.cr-count{font-family:var(--ui);font-size:14px}
+.cr-dacts{display:flex;flex-wrap:wrap;gap:8px}
+.cr-dacts button{min-width:170px}
+.cr-dock button,:root:not([data-theme="light"]) .cr-dock button,:root[data-theme="light"] .cr-dock button{background:#F2F5F4;color:#193C3C;border-color:#F2F5F4}
+.cr-dock button.ghost,:root:not([data-theme="light"]) .cr-dock button.ghost,:root[data-theme="light"] .cr-dock button.ghost{background:transparent;color:#F2F5F4;border-color:#6f8f8d}
+.cr-dock button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){
+  .cr-box{padding:12px}
+  .cr-row{grid-template-columns:28px 1fr}
+  .cr-tools{grid-column:2}
+  .cr-dacts button{min-width:0;flex:1 1 140px}
+}
