@@ -1914,8 +1914,12 @@ function initFolderView(opts) {
   // Sort menu: one remembered choice per folder ("Number" only where the
   // files are numbered, e.g. Ordinances). Files whose name has only a
   // year show that year instead of the day they were put on SharePoint.
+  // Folders listed in NUMBER_FIRST open in number order (Luke, Jan 2027:
+  // Ordinances by number); other numbered folders open newest first.
+  const NUMBER_FIRST = ['Ordinances'];
   function sortChoices(lib) {
-    return hasDocNumbers(lib.documents) ? DOC_SORTS.concat('number') : DOC_SORTS;
+    if (!hasDocNumbers(lib.documents)) return DOC_SORTS;
+    return NUMBER_FIRST.indexOf(lib.name) !== -1 ? ['number'].concat(DOC_SORTS) : DOC_SORTS.concat('number');
   }
   function sortKey(lib) { return pageFile + ':' + folderSlug(lib.name); }
   function sortedDocs(list, order) {
