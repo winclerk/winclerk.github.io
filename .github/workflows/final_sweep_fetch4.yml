@@ -1,0 +1,14 @@
+name: Final sweep - save website pages and posts (read-only)
+on:
+  push:
+    branches: [final-sweep-scan]
+    paths: [tools/final_sweep_fetch4.py]
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u tools/final_sweep_fetch4.py
