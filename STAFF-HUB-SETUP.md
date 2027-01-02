@@ -69,9 +69,9 @@ them closed to Adeline (Jan 2, 2027: "Close it to Adeline"). Do this before shar
 
 1. In Records Archive > Documents > Internal Only, select **Short Term Rental Tax Returns** > **Manage access**
    (or **⋯** > **Manage access**) > **Advanced settings**.
-2. **Stop Inheriting Permissions** > **OK**.
-3. Remove every group and person except the Clerk (Luke) and John Grimmer (the site's Owners group can stay
-   if only Luke is in it). Don't add the `Clerk Hub users` group here.
+2. **Stop Inheriting Permissions** > **OK**. The folder keeps the people who can open it today, and the
+   `Clerk Hub users` group you add to Internal Only afterwards won't reach it.
+3. Check that John Grimmer can open it, and don't add the `Clerk Hub users` group or Adeline here.
 
 GitHub's returns job keeps working: it uses its own app permission, not these. In the staff Hub, the returns
 section then tells anyone else that returns are open only to the Treasurer and the Clerk.
