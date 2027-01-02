@@ -6,6 +6,7 @@ name: Quorum notices
 #  - right after every portal sync
 #  - on demand: Actions > Quorum notices > Run workflow (tick "Dry run" to read the list
 #    and report without posting, emailing or changing anything)
+# The same runs file the chair's and supervisors' statements from the Town Board page (board_statements.py).
 # When it posts or takes down a notice it starts the portal sync, so the portal and the
 # window sign pick it up right away. Nothing is committed and logs show counts only (public repo).
 
@@ -59,3 +60,12 @@ jobs:
           DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
           TEST_NOTICE:         ${{ github.event.inputs.test_notice == 'true' && '1' || '' }}
         run: python quorum_notices.py
+
+      - name: File board members' statements
+        if: ${{ !cancelled() }}
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          DRY_RUN:             ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+        run: python board_statements.py
