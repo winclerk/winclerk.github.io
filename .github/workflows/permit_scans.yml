@@ -1,0 +1,58 @@
+name: Permit paper scans
+
+# Files the scans of paper permit applications that the Clerk Hub uploads (see permit_scans.py) and writes
+# scans-view.json for the Hub's Driveway permits part (Records Archive > Permits > 2026 and Newer > Permit
+# Applications).
+#  - It starts whenever the portal sync ("Sync SharePoint to data.json") is started, which covers the Clerk
+#    Hub's upload (it asks Make to run Portal sync) and Make's hourly Portal sync schedule.
+#  - It also runs every hour on weekdays during the work day.
+# The permit trackers are only read. Logs show permit numbers only (public repo). Runs never overlap.
+# No Claude and no credits.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync SharePoint to data.json"]
+    types: [requested]
+  schedule:
+    - cron: '35 13-23 * * 1-5'
+
+concurrency:
+  group: permit-scans
+  cancel-in-progress: false
+
+jobs:
+  permit_scans:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests openpyxl
+
+      - name: Test permit_scans.py and the dog paper scans
+        run: python tools/test_paper_scans.py
+
+      - name: Run permit_scans.py
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          PYTHONUNBUFFERED:    "1"
+        run: python permit_scans.py
+
+      - name: Email the Clerk if this run failed
+        if: failure()
+        env:
+          AZURE_TENANT_ID:     ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID:     ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: python notify_failure.py "Permit paper scans" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
