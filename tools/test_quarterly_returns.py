@@ -314,5 +314,11 @@ check("main: Clerk email listed the new return", any(m[1].startswith("Short Term
 check("main: test mode on, all mail to the Clerk", all(m[0] == Q.TEST_TO for m in gm.mail))
 check("main: note filed", (Q.NOTES, Q.NOTES_DONE, "note-paid-1798800000000.json") in gm.files)
 
+# folder links open the library's folder view (Luke, Jan 1 2027: the plain folder address wouldn't open)
+_fl = Q.folder_view_link("https://x.sharepoint.com/sites/RecordsArchive/Shared%20Documents/Internal%20Only/A%20B/QTR-1")
+check("folder link is the folder view", _fl == "https://x.sharepoint.com/sites/RecordsArchive/Shared%20Documents/Forms/AllItems.aspx"
+      "?id=%2Fsites%2FRecordsArchive%2FShared%20Documents%2FInternal%20Only%2FA%20B%2FQTR-1")
+check("folder link left alone when it isn't a site address", Q.folder_view_link("") == "" and Q.folder_view_link("(dry run)") == "(dry run)")
+
 print("\n" + ("All passed" if not fails else f"{fails} failed"))
 sys.exit(1 if fails else 0)
